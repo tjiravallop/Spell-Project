@@ -1,0 +1,409 @@
+// Procedural overlays adapted from the approved Fill, Blast and Shield Detonate Lab revisions.
+// The battlefield supplies the actors, positions and event progress.
+const painters = new WeakMap();
+const castTimings = Object.freeze({ fill: 660, blast: 680, detonate: 820 });
+
+export function approvedSpellVfxTime(event) {
+  return Object.hasOwn(castTimings, event.spellVfx) ? castTimings[event.spellVfx] : null;
+}
+
+export function approvedSpellVfxContact(event, arrival) {
+  const peak = event.spellVfx === 'blast' ? 0.43 : event.spellVfx === 'detonate' ? 0.39 : null;
+  return peak === null ? arrival : peak + arrival * (1 - peak);
+}
+
+export function withApprovedSpellVfx(events, parsed, reducedMotion) {
+  if (reducedMotion || !parsed?.ok) return events;
+  const recipe = parsed.ids?.join(' ');
+  const kind = recipe === 'fill blood' ? 'fill' : recipe === 'blast' ? 'blast' : recipe === 'blast shield fire' ? 'detonate' : null;
+  if (!kind) return events;
+  const index = events.findIndex(event => kind === 'fill'
+    ? event.type === 'heal' && event.source === 'player' && event.target === 'player'
+    : event.type === 'blast' && (kind === 'blast' ? event.element === 'blast' : event.target === 'player' && event.element === 'fire'));
+  if (index < 0) return events;
+  const tagged = [...events];
+  let i = index;
+  do {
+    tagged[i] = { ...events[i], spellVfx: kind };
+    i += 1 + (events[i].effectCount ?? 0);
+  } while (kind === 'detonate' && events[i]?.type === 'blast' && events[i].target === 'player' && events[i].element === 'fire');
+  return tagged;
+}
+
+export function drawApprovedSpellVfx(ctx, kind, x, y, t) {
+  let paint = painters.get(ctx);
+  if (!paint) {
+    paint = makePainter(ctx);
+    painters.set(ctx, paint);
+  }
+  const anchor = kind === 'fill' ? 142 : kind === 'blast' ? 186 : 160;
+  const scale = kind === 'fill' ? 0.88 : kind === 'blast' ? 0.76 : 0.64;
+  ctx.save();
+  try {
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.translate(-anchor, -139);
+    paint[kind](Math.min(1, Math.max(0, t)));
+  } finally {
+    ctx.restore();
+  }
+}
+
+function makePainter(g) {
+ const tau=Math.PI*2;
+ const clamp=t=>Math.min(1,Math.max(0,t));
+ const step=(t,a,b)=>clamp((t-a)/(b-a));
+ const ease=t=>1-(1-clamp(t))**3;
+ const fade=(t,a,b)=>1-step(t,a,b);
+ const mix=(a,b,t)=>a+(b-a)*t;
+ const rnd=(i,k=0)=>{const n=Math.sin(i*127.1+k*311.7)*43758.5453;return n-Math.floor(n);};
+ const at=(x,y,rx,ry,a)=>[x+Math.cos(a)*rx,y+Math.sin(a)*ry];
+ const floor=139;
+ const ruby=['#341425','#59112e','#930e37','#c81143','#ed2954','#ff7690','#fff0e4'];
+ const silver=['#383442','#615870','#8c819f','#b2a7cc','#d8cdee','#f3ecff','#fffaff'];
+ const ember=['#381c1a','#6e291d','#a3421d','#e46220','#ff8c27','#ffc358','#fff1b6'];
+
+ function px(x,y,c,w=1,h=w){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h);}
+ function dot(x,y,r,c,alpha=1){
+  if(alpha<=0)return;
+  g.globalAlpha=alpha;
+  for(let j=-Math.ceil(r);j<=r;j++){
+   const n=Math.floor(Math.sqrt(Math.max(0,r*r-j*j)));
+   if(Math.abs(j)<=r)px(x-n,y+j,c,2*n+1,1);
+  }
+  g.globalAlpha=1;
+ }
+ function line(a,b,c,alpha=1,width=1){
+  if(alpha<=0)return;
+  let [x,y]=a.map(Math.round);
+  const [X,Y]=b.map(Math.round),dx=Math.abs(X-x),dy=-Math.abs(Y-y),sx=x<X?1:-1,sy=y<Y?1:-1;
+  let err=dx+dy;
+  g.fillStyle=c;g.globalAlpha=alpha;
+  for(;;){
+   g.fillRect(x,y,width,width);
+   if(x===X&&y===Y)break;
+   const e=err*2;
+   if(e>=dy){err+=dy;x+=sx;}
+   if(e<=dx){err+=dx;y+=sy;}
+  }
+  g.globalAlpha=1;
+ }
+ function path(pts){
+  g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(Math.round(x),Math.round(y)):g.moveTo(Math.round(x),Math.round(y)));g.closePath();
+ }
+ function poly(pts,c,alpha=1){if(alpha<=0)return;path(pts);g.fillStyle=c;g.globalAlpha=alpha;g.fill();g.globalAlpha=1;}
+ function arc(cx,cy,rx,ry,from,to,c,alpha=1,width=1){
+  let prev=at(cx,cy,rx,ry,from);
+  const n=Math.max(4,Math.ceil(Math.abs(to-from)*Math.max(rx,ry)*.60));
+  for(let j=1;j<=n;j++){
+   const p=at(cx,cy,rx,ry,mix(from,to,j/n));
+   line(prev,p,c,alpha,width);prev=p;
+  }
+ }
+ function spark(x,y,size,palette,alpha){
+  if(alpha<=0)return;
+  dot(x,y,size+1,palette[3],alpha*.24);
+  line([x-size,y],[x+size,y],palette[4],alpha);
+  line([x,y-size],[x,y+size],palette[5],alpha);
+  dot(x,y,size>2?1:0,palette[6],alpha);
+ }
+ function fineStroke(points,color,alpha=1,width=1){
+  if(alpha<=0)return;
+  g.beginPath();
+  g.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++)g.lineTo(...points[i]);
+  g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.lineCap='round';
+  g.globalAlpha=alpha;g.stroke();g.globalAlpha=1;
+ }
+ function halo(x,y,r,color,alpha){
+  if(alpha<=0||r<=0)return;
+  const light=g.createRadialGradient(x,y,0,x,y,r);
+  light.addColorStop(0,color);light.addColorStop(1,color+'00');
+  g.fillStyle=light;g.globalAlpha=alpha;g.fillRect(x-r,y-r,2*r,2*r);g.globalAlpha=1;
+ }
+ function flow(a,b,bend,t){
+  const u=1-t;
+  return [mix(a[0],b[0],t),mix(a[1],b[1],t)+bend*4*t*u];
+ }
+ function flare(x,y,a,start,end,w,palette,alpha,seed){
+  if(alpha<=0)return;
+  const axis=at(0,0,1,1,a), normal=[-axis[1],axis[0]];
+  const point=(d,k)=>[x+axis[0]*d+normal[0]*k,y+axis[1]*d+normal[1]*k];
+  const reach=end-start;
+  const bend=(rnd(seed,16)-.5)*w;
+  const left=[],right=[],core=[];
+  for(let i=0;i<=12;i++){
+   const u=i/12,d=start+reach*u;
+   const sway=bend*Math.sin(Math.PI*u)+Math.sin(i*2.1+seed)*w*.12*u;
+   const breadth=w*Math.sin(Math.PI*u)**.83*(.30+.70*u);
+   left.push(point(d,sway-breadth*(.78+rnd(i+seed,1)*.30)));
+   right.push(point(d,sway+breadth*(.57+rnd(i+seed,3)*.40)));
+   if(i<=9)core.push(point(d,sway));
+  }
+  poly([...left,...right.reverse()],palette[2],alpha*.52);
+  fineStroke(left.slice(2,11),palette[3],alpha*.68,1.2);
+  fineStroke(core,palette[5],alpha*.91,1.35);
+  fineStroke(core.slice(0,6),palette[6],alpha*.90,.75);
+  for(let i=0;i<8;i++){
+   const u=.24+rnd(i+seed,4)*.86,k=(rnd(i+seed,5)-.5)*w*2.7;
+   dot(...point(start+reach*u,k),0,palette[i%4===0?6:3],alpha*(.24+rnd(i+seed,6)*.61));
+  }
+ }
+ function fill(t){
+  const x=142,y=floor,close=ease(step(t,.57,.79)),wind=ease(step(t,.02,.34)),peak=step(t,.15,.47),out=fade(t,.74,1);
+  const orbX=mix(x+24,x+1,close),orbY=mix(y-36-20*peak,y-30,close),radius=(2+13*peak)*(1-.8*close);
+  const strands=pass=>{
+   for(let j=0;j<5;j++){
+    let prev;
+    for(let i=0;i<=52;i++){
+     const v=i/52, a=v*tau*(.72+j*.058)+j*1.07-t*1.8;
+     const reach=(.19+v*.81)*(1-.80*close)*(73+j*5)*(1-.24*wind);
+     const orbit=step(t,.21,.43);
+     const direction=j*tau/5+v*.41+t*.8;
+     const hx=orbX+mix(Math.cos(direction),Math.cos(a),orbit)*reach;
+     const hy=orbY+mix(Math.sin(direction)*.65,Math.sin(a)*.37,orbit)*reach+v*(j-1.6)*15*orbit;
+     const front=Math.sin(a)>.12, weight=Math.sin(v*Math.PI)*out*ease(t/.13);
+     const pos=[hx,hy];
+     if(i&&front===pass){
+      const thickness=(.8+peak*(j%2?1.4:4.3)*Math.sin(v*Math.PI))*(.8+.2*Math.sin(i*.35+j));
+      const shift=Math.sin(v*8+j)*thickness*.24;
+      fineStroke([prev,pos],ruby[2],weight*.33,thickness+1.8);
+      fineStroke([[prev[0],prev[1]+shift],[hx,hy+shift]],ruby[3],weight*.66,thickness);
+      fineStroke([[prev[0],prev[1]-thickness*.21],[hx,hy-thickness*.21]],ruby[4],weight*(.31+.45*peak),Math.max(.55,thickness*.30));
+      if((i+j*3)%12<4)fineStroke([prev,pos],ruby[5],weight*.63,.66);
+      if((i+j*2)%13===0){
+       halo(hx,hy,5,ruby[4],weight*.37);
+       spark(hx,hy,1+(j%3===0?1:0),ruby,weight*.79);
+      }
+      if(i%2===0){
+       const offset=(rnd(i,j)-.5)*(5+thickness);
+       dot(hx+offset,hy+offset*.64,0,ruby[i%7?3:5],weight*(.33+rnd(i,j+1)*.54));
+      }
+     }
+     prev=pos;
+    }
+   }
+  };
+  strands(false);strands(true);
+  const presence=ease(t/.13)*out;
+  for(let i=0;i<44;i++){
+   const a=rnd(i,1)*tau+t*(i%2?-1.2:1.2),dist=(20+rnd(i,2)*79)*(1-.73*close);
+   const p=at(orbX,orbY,dist,dist*.70,a);
+   const glow=(.42+.58*Math.abs(Math.sin(t*17+i)))*presence;
+   dot(...p,rnd(i,3)>.89?1:0,ruby[i%4===0?5:3],glow);
+  }
+  halo(orbX,orbY,radius+16,ruby[3],presence*.50);
+  halo(orbX-2,orbY-4,radius+6,ruby[4],presence*.42);
+  for(let gy=-Math.ceil(radius);gy<=radius;gy++)for(let gx=-Math.ceil(radius);gx<=radius;gx++){
+   const nx=gx/radius,ny=gy/radius,z2=1-nx*nx-ny*ny;
+   if(z2<0)continue;
+   const z=Math.sqrt(z2);
+   const lighting=Math.max(0,-nx*.31-ny*.47+z*.72);
+   const falloff=(1-z)**2.5;
+   const glint=Math.max(0,-nx*.34-ny*.55+z*.73)**32;
+   const texture=Math.sin(nx*16+ny*5+t*12)*Math.sin(ny*17-z*9)*.31+rnd(gx+23,gy+25)*.35;
+   const band=Math.max(1,Math.min(6,Math.floor(1+lighting*2.3+glint*3.5+falloff*2.3+texture)));
+   g.globalAlpha=presence*(.74+z*.26);
+   px(orbX+gx,orbY+gy,ruby[band]);
+   g.globalAlpha=1;
+  }
+  if(radius>3){
+   for(let k=0;k<4;k++){
+    const points=Array.from({length:31},(_,i)=>{
+     const angle=mix(.19,4.74,i/30)+t*6+k*.61;
+     return at(orbX,orbY,radius*(1+.12*k),radius*(.43+k*.15),angle);
+    });
+    fineStroke(points,ruby[3+k%3],presence*(.67-k*.09),.68+k%2*.34);
+   }
+   for(let i=0;i<37;i++){
+    const a=rnd(i,1)*tau+t*4,d=radius*(.51+rnd(i,2)*.90);
+    dot(...at(orbX,orbY,d,d,a),0,ruby[i%5?5:6],presence*(.38+rnd(i,3)*.55));
+   }
+  }
+  spark(orbX-radius*.23,orbY-radius*.49,Math.round(2+radius*.26+3*close),ruby,presence);
+ }
+ function pressureRim(x,y,rx,u,flash,back){
+  const angle=back?Math.PI:0;
+  const life=fade(u,.14,.96), count=back?19:27;
+  for(let j=0;j<count;j++){
+   const start=angle+j*Math.PI/count;
+   const reach=(.071+rnd(j,24)*.12)*(flash>.2?1:.67);
+   const radial=rx*(.90+rnd(j,22)*.16);
+   const points=Array.from({length:9},(_,k)=>{
+    const a=start+reach*k/8;
+    return at(x,y+(rnd(j,23)-.5)*(2.8+flash*3),radial,8.7+Math.sin(a*4+u*9)*1.3,a);
+   });
+   const alpha=life*(.43+rnd(j,25)*.56)*(back?.65:1);
+   fineStroke(points,silver[flash>.2?3:2],alpha,flash*(back?2:4)+.75);
+   fineStroke(points.slice(1,8),silver[flash>.3?6:4],alpha*(.55+.45*flash),flash*1.5+.50);
+   if(j%3!==1){
+    const p=points[3],side=Math.sign(p[0]-x);
+    fineStroke([p,[p[0]+side*(7+13*flash),p[1]+rnd(j,28)*2]],silver[3],alpha*.69,.70);
+    dot(p[0]+side*(9+14*flash),p[1]+1,0,silver[4],alpha*.54);
+   }
+  }
+ }
+ function blast(t){
+  const x=186,y=floor,hit=.43,u=step(t,hit,.98),gather=ease(t/.16)*fade(t,.40,.48),expand=ease(u);
+  const flash=t>=hit?fade(u,.10,.36):0,rx=mix(17,118,ease(u*3.15));
+  for(let i=0;i<5;i++){
+   const a=t*6+i*1.14, r=41-i*6-12*step(t,.14,hit);
+   const points=Array.from({length:21},(_,j)=>at(x,y-18,r+.45*Math.sin(j*.9),r*.86,a+j*.068));
+   fineStroke(points,silver[i%2?3:4],gather*(.31+i*.11),.70+i*.16);
+   for(let j=4;j<18;j+=4)dot(...points[j],0,silver[5],gather*.52);
+  }
+  if(t<hit){
+   spark(86,y-31,2,silver,gather);
+   spark(x,y-1,3,silver,gather*.92);
+   return;
+  }
+  pressureRim(x,y-2,rx,u,flash,true);
+  for(let i=0;i<23;i++){
+   const a=Math.PI+.11+i*(Math.PI-.22)/22+(rnd(i,3)-.5)*.10;
+   const l=24+rnd(i,8)*66,wide=i%4===1||i%7===0;
+   if(wide)flare(x,y-4,a,14+u*29,27+l*(.56+expand*.65),3+rnd(i,2)*6,silver,flash*.95,i);
+   else line(at(x,y-5,21+u*l,12+u*l,a),at(x,y-5,37+l*expand,19+l*expand,a),silver[i%3===0?6:3],flash*.76);
+  }
+  for(let i=0;i<4;i++){
+   const r=(34+i*14)*(.70+expand*.35);
+   dot(x,y-10,r*.42,silver[2+i],flash*(.14-i*.025));
+  }
+  pressureRim(x,y-2,rx,u,flash,false);
+  for(let i=0;i<45;i++){
+   const side=i%2?1:-1, vy=10+rnd(i,2)*71;
+   const dx=side*(9+rnd(i,1)*108)*expand,dy=-Math.sin(u*Math.PI*.94)*vy-(i%4);
+   const strength=fade(u,.45+rnd(i,9)*.31,1)*ease(u/.14);
+   const p=[x+dx,y+dy];
+   line(p,[p[0]-side*(1+rnd(i,5)*(1+3*flash)),p[1]+rnd(i,3)*(1+3*flash)],silver[i%6===0?5:3],strength*(i%3!==0&&i%4!==0?.46:1),i%12===0?2:1);
+  }
+  spark(x,y-3,Math.round(5+14*flash),silver,flash);
+ }
+ const hex=Array.from({length:6},(_,i)=>[Math.cos(i*tau/6),Math.sin(i*tau/6)]);
+ const cells=[];
+ for(let a=-4;a<=4;a++)for(let b=0;b<6;b++){
+  const x=a*18,y=-b*21-(Math.abs(a%2)*10.5)+5;
+  if((x/79)**2+(y/67)**2<1.38)cells.push({x,y,seed:cells.length});
+ }
+ function fireCell(x,y,r,angle,alpha,heat,j,fracture=0){
+  if(alpha<=0)return;
+  const vertices=hex.map(([a,b],i)=>{
+   const h=r*(1+fracture*(rnd(j,i)-.44)*.48);
+   return [x+h*(a*Math.cos(angle)-b*Math.sin(angle)),y+h*(a*Math.sin(angle)+b*Math.cos(angle))];
+  });
+  const corners=vertices.flatMap((a,i)=>{
+   const b=vertices[(i+1)%6],u=.29+rnd(j,i+8)*.36;
+   const mid=mixPoint(a,b,u),chip=(rnd(j,i+17)-.38)*r*.23*fracture;
+   mid[0]+=(x-mid[0])*chip/r;mid[1]+=(y-mid[1])*chip/r;
+   return [a,mid];
+  });
+  g.save();path(corners);g.clip();
+  const depth=g.createLinearGradient(x-r*.5,y-r,x+r*.45,y+r);
+  depth.addColorStop(0,ember[1]);depth.addColorStop(.44,'#57241d');
+  depth.addColorStop(.81,ember[2+j%2]);depth.addColorStop(1,ember[4]);
+  g.fillStyle=depth;g.globalAlpha=alpha*.89;g.fillRect(x-r*2,y-r*2,r*4,r*4);g.globalAlpha=1;
+  const pivot=[x+(rnd(j,2)-.5)*r*.6,y+(rnd(j,3)-.5)*r*.5];
+  for(let i=0;i<6;i++){
+   if((i+j)%3===0)poly([vertices[i],corners[i*2+1],pivot,vertices[(i+5)%6]],ember[0],alpha*.27);
+   if((i+j)%3===1)poly([vertices[i],corners[i*2+1],pivot],ember[3],alpha*.21);
+  }
+  for(let i=0;i<27;i++){
+   const xx=x+(rnd(i,j+3)-.5)*r*2,yy=y+(rnd(i,j+29)-.5)*r*2;
+   g.globalAlpha=alpha*(.12+rnd(i,j+18)*.26);
+   px(xx,yy,ember[i%7===0?5:i%4===0?3:1],i%8===0?2:1,1);
+   g.globalAlpha=1;
+  }
+  for(let i=0;i<3;i++){
+   const a=corners[(j+i*4)%12],b=i===0?pivot:mixPoint(pivot,corners[(j+5)%12],.38);
+   const c=mixPoint(a,b,.43);
+   c[0]+=(rnd(j,i+36)-.5)*r*.33;c[1]+=(rnd(j,i+52)-.5)*r*.29;
+   fineStroke([a,c,b],ember[1],alpha*.72,2);
+   fineStroke([a,c,b],ember[heat>.52?5:4],alpha*(.35+heat*.49),.59);
+   if(i%2===0){
+    const branch=[c[0]+(rnd(j,i+6)-.5)*r*.79,c[1]-r*.19];
+    fineStroke([c,branch,mixPoint(branch,b,.3)],ember[4],alpha*.48,.57);
+   }
+  }
+  g.restore();
+  for(let i=0;i<corners.length;i++){
+   const a=corners[i],b=corners[(i+1)%corners.length],hot=(Math.floor(i/2)+j)%5===0||i===3;
+   fineStroke([a,b],ember[hot?4:2],alpha*(hot?.62:.51),hot?2.4:1.3);
+   fineStroke([a,b],ember[hot?(heat>.54?6:5):4],alpha*(hot?.90:.53),hot?.95:.61);
+   if(hot&&heat>.58)dot(...mixPoint(a,b,.74),0,ember[6],alpha*.86);
+  }
+ }
+ function detonate(t){
+  const x=160,y=floor,trigger=.39,u=step(t,trigger,1),lift=ease(t/.22),fragment=ease(u),flash=t<trigger?0:fade(u,.10,.43);
+  const rx=75+5*lift,ry=62+6*lift;
+  const dome=Array.from({length:69},(_,i)=>at(x,y,rx,ry,Math.PI+i*Math.PI/68));
+  if(t<trigger){
+   g.save();path(dome);g.clip();
+   poly(dome,ember[2],lift*.22);
+   for(const cell of cells)fireCell(x+cell.x,y+cell.y,12.3,0,lift*.90,.37+step(t,.19,trigger)*.55,cell.seed);
+   g.restore();
+   for(let k=0;k<3;k++)arc(x,y,rx+k,ry+k,Math.PI,tau,ember[5-k],lift*(.93-k*.25));
+   line([x-rx,y],[x+rx,y],ember[5],lift*.84,2);
+   return;
+  }
+  for(let i=0;i<6;i++){
+   const r=(19+i*13)*(.63+fragment*.48);
+   if(i<4)halo(x,y-4,46-i*8,ember[i+2],flash*(.14+.068*i));
+   arc(x,y,r,r*.61,Math.PI,tau,ember[5-i%3],flash*(.65-i*.074),i<2?2:1);
+  }
+  for(let i=0;i<31;i++){
+   const a=Math.PI+.03+i*(Math.PI-.06)/30,l=35+rnd(i,1)*87;
+   if(i%4===0)flare(x,y,a,12+i%4,28+l*(.58+fragment*.59),3+rnd(i,7)*7,ember,flash,i);
+   else line(at(x,y,12,13,a),at(x,y,l,l*.77,a),ember[3+i%3],flash*(.57+rnd(i,2)*.43),i%8===0?2:1);
+  }
+  for(const {x:cx,y:cy,seed:i} of cells){
+   const r=Math.hypot(cx/80,cy/69);
+   if(r<.38||r>1.13||cy>4||r<.66&&i%3===0)continue;
+   const a=Math.atan2(cy-5,cx), force=25+rnd(i,2)*63;
+   const xx=x+cx+Math.cos(a)*force*fragment,yy=y+cy+Math.sin(a)*force*.69*fragment+u*u*33;
+   const alpha=fade(u,.40+rnd(i,7)*.34,.96);
+   if(yy>y+1)continue;
+   const size=12*(1.10-rnd(i,5)*.44)*(1-u*.55);
+   fireCell(xx,yy,size,(rnd(i,8)-.5)*fragment*1.47,alpha,.97-u*.84,i,fragment);
+   if(flash>.02){
+    const inner=at(xx,yy,size*.92,size*.92,a+Math.PI);
+    const tail=at(x,y,Math.max(13,Math.hypot(xx-x,yy-y)-33),Math.max(13,Math.hypot(xx-x,yy-y)-33),a);
+    line(tail,inner,ember[4],flash*.64,2);
+    spark(...inner,1+(i%4===0?2:0),ember,flash*(.71+rnd(i,4)*.29));
+   }
+   if(i%4===0)spark(xx,yy,2,ember,alpha*.63);
+  }
+  for(let d of [-1,1])for(let i=0;i<16;i++){
+   const reach=(36+89*fragment)*(1-i*.029),rise=3+rnd(i,6)*26;
+   const start=[x+d*(7+i*2),y],tip=[x+d*reach,y-rise*(.51+fragment*.57)];
+   const strength=fade(u,.12+rnd(i,2)*.37,.80)*(i%3===0?1:fade(u,.28,.59));
+   const bend=3+rnd(i,7)*7,points=Array.from({length:9},(_,j)=>flow(start,tip,bend,j/8));
+   fineStroke(points,ember[2+i%4],strength*(.52+flash*.48),.75+flash*(i%4===0?2.2:.65));
+   if(i%3===0)fineStroke(points.slice(1,7),ember[6],strength*flash*.9,.80);
+   for(let j=3;j<8;j+=2)dot(points[j][0]+d*(2+rnd(i,j)*4),points[j][1]-1,0,ember[5],strength*.64);
+  }
+  for(let i=0;i<56;i++){
+   const a=Math.PI+.09+rnd(i,1)*(Math.PI-.18),speed=21+rnd(i,6)*126;
+   const q=at(x,y,speed*fragment,speed*.88*fragment,a);q[1]+=35*u*u;
+   if(q[1]>y+1)continue;
+   const power=fade(u,.33+rnd(i,3)*.46,1)*ease(u/.16);
+   if(i%8===0)spark(...q,1+(i%3),ember,power);
+   else dot(...q,i%4===0?1:0,ember[3+i%3],power);
+  }
+  line([x-100*fragment,y],[x+100*fragment,y],ember[3],fade(u,.28,.96),2);
+  line([x-65*fragment,y],[x+65*fragment,y],ember[6],flash*.96,2);
+  halo(x,y-6,30,ember[4],flash*.51);
+  halo(x,y-4,16,ember[6],flash*.72);
+  for(let i=0;i<11;i++){
+   const side=i%2?1:-1;
+   const offset=(8+rnd(i,28)*101)*fragment;
+   const a=[x+side*offset,y],b=[x+side*(offset+6+rnd(i,31)*15),y-2-rnd(i,30)*11];
+   const heat=flash*(.52+rnd(i,32)*.48);
+   const points=Array.from({length:8},(_,j)=>flow(a,b,2.1,j/7));
+   fineStroke(points,ember[4],heat,1.4);
+   fineStroke(points.slice(0,6),ember[6],heat*.91,.70);
+   halo(a[0],a[1],5,ember[4],heat*.43);
+  }
+  spark(x,y-3,Math.round(5+12*flash),ember,flash*.86);
+ }
+ function mixPoint(a,b,u){return [mix(a[0],b[0],u),mix(a[1],b[1],u)];}
+ return { fill, blast, detonate };
+}

@@ -1,3 +1,4 @@
+import { approvedSpellVfxTime, approvedSpellVfxContact, drawApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
 import { ENEMIES, FLOOR21_START_ROOM, FLOOR30_BOSS_ROOM, FLOOR40_BOSS_ROOM, FLOOR50_BOSS_ROOM, FLOOR60_BOSS_ROOM, FLOOR70_BOSS_ROOM, RELIC_DRAFT_CATALOG, getFloorInfo } from './run.js';
 import { elementFamily, FUSION_COMPONENTS } from './words.js';
@@ -352,7 +353,7 @@ export class Battlefield {
       const ultBonus = (event.ultimate && event.type === 'attack') ? 180 : event.type === 'boss-phase' ? 280 : 0;
       const wardHold = event.type === 'projectile' && event.blocked ? 160 : 0;
       const baseStep = this.settings.reducedMotion ? (action ? 200 : 110) : (action ? 520 : 260) + wardHold + ultBonus;
-      this.duration += Math.round(baseStep / speed);
+      this.duration += Math.round((approvedSpellVfxTime(event) ?? baseStep) / speed);
       return this.duration;
     });
     const minDuration = Math.round((this.settings.reducedMotion ? 500 : 1500) / speed);
@@ -483,7 +484,7 @@ export class Battlefield {
           const index = enemies.findIndex(enemy => enemy.id === hit.damage.target);
           hit.x = curPositions[index] ?? center;
           hit.labelLift = index % 2 === 1 ? 14 : 0;
-          hit.arrival = this.blastArrival(hit.x, center);
+          hit.arrival = approvedSpellVfxContact(ev, this.blastArrival(hit.x, center));
         }
         ev.hits.sort((a, b) => a.arrival - b.arrival);
         for (const { damage, statuses, arrival } of ev.hits) {
@@ -1775,7 +1776,9 @@ export class Battlefield {
         const center = blastX;
         const elem = event.element ?? 'blast';
         const blastMult = vfxScale(event);
-        if (elem === 'meteor' && !this.settings.reducedMotion && fraction < 0.38) {
+        if (event.spellVfx) {
+          drawApprovedSpellVfx(g, event.spellVfx, center, 146, fraction);
+        } else if (elem === 'meteor' && !this.settings.reducedMotion && fraction < 0.38) {
           const descent = fraction / 0.38;
           const mx = Math.round(center - 44 * (1 - descent));
           const my = Math.round(6 + 118 * descent);
@@ -1798,7 +1801,7 @@ export class Battlefield {
           this.drawExplosionVfx(center, 126, fraction, event.targets, positions, elem, scale, event.elements?.[1], Boolean(event.devastation));
           if (!this.settings.reducedMotion && elem === 'meteor') this.drawSpecialVfx('meteor', center, 140, (fraction - 0.38) / 0.62, blastMult);
         }
-        if (!this.settings.reducedMotion && elem !== 'meteor' && elem !== 'blackhole') {
+        if (!event.spellVfx && !this.settings.reducedMotion && elem !== 'meteor' && elem !== 'blackhole') {
           this.drawBlastAccents(center, 126, fraction, blastMult, event.elements?.length ? event.elements : [elem], Boolean(event.devastation), event.target === 'player');
         }
         for (const { damage, arrival, x: hitX, labelLift } of event.hits) {
@@ -1826,8 +1829,9 @@ export class Battlefield {
 
       if (event.type === 'heal') {
         const px = event.target === 'player' ? 51 : x;
-        this.drawHealVfx(px, 146, fraction, now, event);
-        if (event.source === 'player' && !this.settings.reducedMotion) this.drawHealingSigil(px, 146, fraction, event.healKind, vfxScale(event));
+        if (event.spellVfx === 'fill') drawApprovedSpellVfx(g, 'fill', px, 146, fraction);
+        else this.drawHealVfx(px, 146, fraction, now, event);
+        if (!event.spellVfx && event.source === 'player' && !this.settings.reducedMotion) this.drawHealingSigil(px, 146, fraction, event.healKind, vfxScale(event));
         const healEdge = event.healKind === 'grand' ? C[31] : event.source !== 'player' ? C[22] : C[26];
         if (!this.hpNumbersInHud) this.drawFloatingPopup(px, 96 - Math.round(fraction * 12), `+${event.amount} HP`, C[9], healEdge);
       }
