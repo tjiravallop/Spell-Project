@@ -23,9 +23,25 @@ function powerFor(event) {
   return event.grand ? 'grand' : event.large ? 'large' : 'normal';
 }
 
+function usesNeutralArt(event) {
+  return (event.form === 'storm' && event.element === 'storm')
+    || (event.form === 'shot' && event.shellBlast && event.element === 'blast');
+}
+
+function neutralize(ctx, width, height) {
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const rgba = pixels.data;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (!rgba[i + 3]) continue;
+    const luma = Math.round(rgba[i] * .2126 + rgba[i + 1] * .7152 + rgba[i + 2] * .0722);
+    rgba[i] = rgba[i + 1] = rgba[i + 2] = luma;
+  }
+  ctx.putImageData(pixels, 0, 0);
+}
+
 export function hasBattleShape(event, reducedMotion) {
   return !reducedMotion && event?.type === 'projectile' && forms.has(event.form)
-    && (basic.includes(event.element) || (event.element && Object.hasOwn(art().VFX_DATA.elements, event.element)));
+    && (usesNeutralArt(event) || basic.includes(event.element) || (event.element && Object.hasOwn(art().VFX_DATA.elements, event.element)));
 }
 
 function drawExact(g, o, t) {
@@ -56,7 +72,8 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
   const elements = [...new Set(event.elements?.length ? event.elements : [event.element])]
     .filter(id => Object.hasOwn(VFX_DATA.elements, id));
   const fused = elements.length === 2 ? getFusedElementFromComponents(...elements) : null;
-  const element = fused ?? elements[0] ?? event.element;
+  const neutralArt = usesNeutralArt(event);
+  const element = neutralArt ? 'fire' : fused ?? elements[0] ?? event.element;
   const blend = elements.length > 1 && !fused ? elements : null;
   const list = back ? [target, back] : [target];
   const battleScene = { start, main:target, next:back, list, ts:list,
@@ -77,7 +94,8 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
     drawExact(context, options, t);
   }
   if (!(target.ward && !back && t >= battleScene.hitAt)) {
-    VFXComposer.recolor(context, blend ?? [element]);
+    if (neutralArt) neutralize(context, canvas.width, canvas.height);
+    else VFXComposer.recolor(context, blend ?? [element]);
   }
   ctx.save();
   try {

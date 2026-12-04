@@ -1742,7 +1742,7 @@ export class Battlefield {
             for (const modifier of event.visualModifiers ?? []) {
               if (travel < 1) this.drawModifierVfx(modifier, event.form === 'storm' ? x : px, event.form === 'storm' ? 110 : py, fraction, false);
             }
-            if (event.form === 'storm' && event.element === 'storm') this.drawNeutralStormVfx(x, fraction, projScale);
+            if (!labShape && event.form === 'storm' && event.element === 'storm') this.drawNeutralStormVfx(x, fraction, projScale);
             if (event.shellBlast && travel < 1) this.drawBlastAccents(px, py, fraction, projScale, event.elements, false, false);
             for (const element of labShape ? [] : event.elements ?? [event.element]) {
               if (travel < 1) {
