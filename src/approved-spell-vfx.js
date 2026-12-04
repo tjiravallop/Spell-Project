@@ -1,32 +1,48 @@
+import { registerAdditionalSpellVfx } from './additional-spell-vfx.js';
+
 // Procedural overlays adapted from the approved Fill, Blast and Shield Detonate Lab revisions.
 // The battlefield supplies the actors, positions and event progress.
 const painters = new WeakMap();
-const castTimings = Object.freeze({ fill: 660, blast: 680, detonate: 820 });
+const visuals = Object.freeze({
+  fill: { recipe: 'fill blood', ms: 660, x: 142, scale: .88, type: 'heal' },
+  blast: { recipe: 'blast', ms: 680, x: 186, scale: .76, type: 'blast', element: 'blast', peak: .43 },
+  detonate: { recipe: 'blast shield fire', ms: 820, x: 160, scale: .64, type: 'blast', element: 'fire', target: 'player', peak: .39 },
+  blackhole: { recipe: 'blackhole', ms: 880, x: 191, scale: .84, type: 'blackhole-open' },
+  death: { recipe: 'death', ms: 860, x: 186, scale: .87, type: 'damage', element: 'death', peak: .48 },
+  timestop: { recipe: 'timestop', ms: 940, x: 160, scale: 1, type: 'timestop' },
+  ascension: { recipe: 'ascension', ms: 980, x: 160, scale: .86, type: 'ascension' },
+  meteor: { recipe: 'meteor', ms: 950, x: 196, scale: .85, type: 'blast', element: 'meteor', peak: .58 },
+  heal: { recipe: 'heal self', ms: 730, x: 160, scale: .83, type: 'heal' },
+  empower: { recipe: 'empower fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'empower' },
+  bless: { recipe: 'bless fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'bless' },
+});
+const keysByRecipe = new Map(Object.entries(visuals).map(([id, data]) => [data.recipe, id]));
 
 export function approvedSpellVfxTime(event) {
-  return Object.hasOwn(castTimings, event.spellVfx) ? castTimings[event.spellVfx] : null;
+  return visuals[event.spellVfx]?.ms ?? null;
 }
 
 export function approvedSpellVfxContact(event, arrival) {
-  const peak = event.spellVfx === 'blast' ? 0.43 : event.spellVfx === 'detonate' ? 0.39 : null;
-  return peak === null ? arrival : peak + arrival * (1 - peak);
+  const peak = visuals[event.spellVfx]?.peak;
+  return peak === undefined ? arrival : peak + arrival * (1 - peak);
 }
 
 export function withApprovedSpellVfx(events, parsed, reducedMotion) {
   if (reducedMotion || !parsed?.ok) return events;
-  const recipe = parsed.ids?.join(' ');
-  const kind = recipe === 'fill blood' ? 'fill' : recipe === 'blast' ? 'blast' : recipe === 'blast shield fire' ? 'detonate' : null;
+  const kind = keysByRecipe.get(parsed.ids?.join(' '));
   if (!kind) return events;
-  const index = events.findIndex(event => kind === 'fill'
-    ? event.type === 'heal' && event.source === 'player' && event.target === 'player'
-    : event.type === 'blast' && (kind === 'blast' ? event.element === 'blast' : event.target === 'player' && event.element === 'fire'));
+  const { type, source, target, element } = visuals[kind];
+  const matches = event => event?.type === type && (!source || event.source === source)
+    && (!target || event.target === target) && (!element || event.element === element)
+    && (type !== 'heal' || (event.source === 'player' && event.target === 'player'));
+  const index = events.findIndex(matches);
   if (index < 0) return events;
   const tagged = [...events];
   let i = index;
   do {
     tagged[i] = { ...events[i], spellVfx: kind };
     i += 1 + (events[i].effectCount ?? 0);
-  } while (kind === 'detonate' && events[i]?.type === 'blast' && events[i].target === 'player' && events[i].element === 'fire');
+  } while (kind === 'detonate' && matches(events[i]));
   return tagged;
 }
 
@@ -36,8 +52,7 @@ export function drawApprovedSpellVfx(ctx, kind, x, y, t) {
     paint = makePainter(ctx);
     painters.set(ctx, paint);
   }
-  const anchor = kind === 'fill' ? 142 : kind === 'blast' ? 186 : 160;
-  const scale = kind === 'fill' ? 0.88 : kind === 'blast' ? 0.76 : 0.64;
+  const { x: anchor, scale } = visuals[kind];
   ctx.save();
   try {
     ctx.translate(x, y);
@@ -99,6 +114,14 @@ function makePainter(g) {
    const p=at(cx,cy,rx,ry,mix(from,to,j/n));
    line(prev,p,c,alpha,width);prev=p;
   }
+ }
+ function wedge(x,y,a,start,end,w,palette,alpha){
+  const head=at(x,y,end,end,a),tail=at(x,y,start,start,a);
+  const side=k=>[head[0]+Math.sin(a)*w*k,head[1]-Math.cos(a)*w*k];
+  poly([tail,side(-1),side(1)],palette[2],alpha);
+  const core=at(x,y,mix(start,end,.68),mix(start,end,.68),a);
+  const dx=Math.sin(a)*w*.47,dy=-Math.cos(a)*w*.47;
+  poly([tail,[core[0]+dx,core[1]+dy],[core[0]-dx,core[1]-dy]],palette[5],alpha);
  }
  function spark(x,y,size,palette,alpha){
   if(alpha<=0)return;
@@ -405,5 +428,8 @@ function makePainter(g) {
   spark(x,y-3,Math.round(5+12*flash),ember,flash*.86);
  }
  function mixPoint(a,b,u){return [mix(a[0],b[0],u),mix(a[1],b[1],u)];}
- return { fill, blast, detonate };
+ const effects = { fill, blast, detonate };
+ const helpers = { tau, clamp, step, ease, fade, mix, mixPoint, rnd, at, px, dot, line, path, poly, arc, wedge, spark, floor, g };
+ registerAdditionalSpellVfx({ helpers, register(id, { draw }) { effects[id] = draw; } });
+ return effects;
 }

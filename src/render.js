@@ -1288,7 +1288,8 @@ export class Battlefield {
     if (event?.type === 'blackhole-open') {
       const openScale = vfxScale(event) * (this.settings.reducedMotion ? 1 : Math.max(0.25, progress));
       this.drawGravityWell(this.puddleX(event.slot), openScale, now);
-      if (!this.settings.reducedMotion) this.drawSpecialVfx('blackhole', this.puddleX(event.slot), 140, progress, vfxScale(event));
+      if (event.spellVfx === 'blackhole') drawApprovedSpellVfx(g, 'blackhole', this.puddleX(event.slot), 146, progress);
+      else if (!this.settings.reducedMotion) this.drawSpecialVfx('blackhole', this.puddleX(event.slot), 140, progress, vfxScale(event));
     }
     if (!playing && this.target?.startsWith('slot-')) {
       this.pixelEllipse(this.puddleX(Number(this.target.at(-1))), 150, 15, 4, elementColor.blackhole, false);
@@ -1816,7 +1817,8 @@ export class Battlefield {
         const color = elementColor[elem] ?? ELEMENT_IMPACT.fire.primary;
         const dmgScale = vfxScale(event);
         if (event.amount > 0 && !this.settings.reducedMotion) {
-          if (elem === 'death') {
+          if (event.spellVfx === 'death') drawApprovedSpellVfx(g, 'death', x, 146, fraction);
+          else if (elem === 'death') {
             this.drawDeathVfx(x, 122, fraction, now);
             this.drawSpecialVfx('death', x, 122, fraction, dmgScale);
           } else {
@@ -1827,9 +1829,12 @@ export class Battlefield {
         this.drawDamagePopup(x, this.settings.reducedMotion ? 0 : fraction, event, color);
       }
 
+      if (event.spellVfx === 'timestop') drawApprovedSpellVfx(g, 'timestop', 160, 139, fraction);
+      if (event.spellVfx === 'ascension') drawApprovedSpellVfx(g, 'ascension', 51, 146, fraction);
+
       if (event.type === 'heal') {
         const px = event.target === 'player' ? 51 : x;
-        if (event.spellVfx === 'fill') drawApprovedSpellVfx(g, 'fill', px, 146, fraction);
+        if (event.spellVfx) drawApprovedSpellVfx(g, event.spellVfx, px, 146, fraction);
         else this.drawHealVfx(px, 146, fraction, now, event);
         if (!event.spellVfx && event.source === 'player' && !this.settings.reducedMotion) this.drawHealingSigil(px, 146, fraction, event.healKind, vfxScale(event));
         const healEdge = event.healKind === 'grand' ? C[31] : event.source !== 'player' ? C[22] : C[26];
@@ -1840,7 +1845,8 @@ export class Battlefield {
         const px = 51;
         const elem = event.element ?? event.families?.[0] ?? 'fire';
         const pal = ELEMENT_IMPACT[elem] ?? ELEMENT_IMPACT.fire;
-        if (!this.settings.reducedMotion) {
+        if (event.spellVfx) drawApprovedSpellVfx(g, event.spellVfx, px, 146, fraction);
+        else if (!this.settings.reducedMotion) {
           const ringR = Math.round(10 + fraction * 14);
           this.pixelCircle(px, 128, ringR, pal.primary, false, event.grand ? 3 : 2);
           this.pixelCircle(px, 128, Math.max(4, ringR - 4), pal.core, false, 1);
