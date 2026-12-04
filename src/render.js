@@ -1,3 +1,4 @@
+import { hasBattleShape, drawBattleShape, drawBattleShield, drawBattleWard } from './battle-shape-vfx.js';
 import { approvedSpellVfxTime, approvedSpellVfxContact, drawApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
 import { ENEMIES, FLOOR21_START_ROOM, FLOOR30_BOSS_ROOM, FLOOR40_BOSS_ROOM, FLOOR50_BOSS_ROOM, FLOOR60_BOSS_ROOM, FLOOR70_BOSS_ROOM, RELIC_DRAFT_CATALOG, getFloorInfo } from './run.js';
@@ -1321,11 +1322,12 @@ export class Battlefield {
     const drawGrandHealth = grandBehindActors
       ? this.drawSummonSprite(activeSummon, summonAnchor.x, summonAnchor.baseline, frame, event, progress, true) : null;
 
+    const labShape = hasBattleShape(event, this.settings.reducedMotion);
     const isCastingEvent = ['projectile', 'shield', 'shield-delay', 'heal', 'blast', 'fizzle', 'blackhole-open', 'timestop', 'ascension', 'summon', 'summon_invoke'].includes(event?.type)
       || (event?.type === 'damage' && event.element === 'death');
     const playerPose = isCastingEvent ? 'cast' : event?.type === 'attack' && impact && event.amount > 0 ? 'hurt' : this.state?.player.hp === 0 ? 'dead' : 'idle';
     g.fillStyle = C[0]; g.fillRect(38, 146, 27, 3);
-    if (isCastingEvent && event.type !== 'fizzle' && !this.settings.reducedMotion) {
+    if (!labShape && isCastingEvent && event.type !== 'fizzle' && !this.settings.reducedMotion) {
       const castColor = elementColor[event?.element] ?? (event?.type === 'heal' ? C[26] : event?.type === 'shield' ? C[27] : C[31]);
       this.drawCasterAura(now, castColor, progress);
     }
@@ -1349,28 +1351,33 @@ export class Battlefield {
         restored: Boolean(protection.restored),
       };
       const shieldScale = shieldOpts.grand ? 5 : shieldOpts.large ? 2 : 1;
-      const outerLayers = Math.max(protection.layers - 1, front?.[1] ? 1 : 0);
-      for (let layer = outerLayers; layer > 0; layer--) {
-        const element = protection.layerEffects?.[layer]?.[0] ?? secondaryElem;
-        const outerW = Math.round((42 + 6 * layer) * shieldScale);
-        const outerTop = 148 - Math.round((45 + 4 * layer) * shieldScale);
-        this.barrier(51, outerTop, outerW, elementColor[element] ?? C[26], false, element, now, shieldCasting ? progress : 1, true, shieldOpts);
-      }
       const shieldBroke = shieldHit && protection.layers > (event.protection?.layers ?? 0);
-      const shieldImpact = shieldHit && protection.layers > 0 && event.type === 'attack' && !this.settings.reducedMotion
-        && drawCombatSprite(g, combatSpriteSheets.shieldBlock, Math.max(0, (progress - 0.62) / 0.38) * (shieldBroke ? 1 : 0.40), 51, 146, 0.76 * shieldScale);
-      if (!shieldImpact || !shieldBroke) {
-        const baseDomeW = shieldOpts.shieldKind === 'guard' ? 34 : 42;
-        const baseDomeH = shieldOpts.shieldKind === 'guard' ? 38 : 45;
-        const domeW = Math.round(baseDomeW * shieldScale);
-        const domeTop = 148 - Math.round(baseDomeH * shieldScale);
-        this.barrier(51, domeTop, domeW, elementColor[primaryElem] ?? (shieldOpts.shieldKind === 'guard' ? C[14] : C[27]), shieldHit && !shieldImpact && !this.settings.reducedMotion, primaryElem, now, shieldCasting && !this.settings.reducedMotion ? progress : 1, false, shieldOpts);
-      }
-      if (shieldCasting && primaryElem === 'veil' && !this.settings.reducedMotion) this.drawSpecialVfx('veil', 51, 120, progress, shieldScale);
-      if (shieldCasting && !event.secondary && primaryElem !== 'veil' && !this.settings.reducedMotion) {
-        const shieldElements = [...new Set((protection.layerEffects ?? []).flat().filter(Boolean))];
-        if (!shieldElements.length && ELEMENT_IMPACT[primaryElem]) shieldElements.push(primaryElem);
-        this.drawShieldCastVfx(51, 119, progress, shieldScale, shieldElements, shieldOpts.shieldKind, protection.layers ?? 1);
+      const labShield = drawBattleShield(g, 51, 146, { ...protection, shieldKind: shieldOpts.shieldKind }, {
+        cast: shieldCasting, hit: shieldHit, progress, now, reducedMotion: this.settings.reducedMotion,
+      });
+      if (!labShield) {
+        const outerLayers = Math.max(protection.layers - 1, front?.[1] ? 1 : 0);
+        for (let layer = outerLayers; layer > 0; layer--) {
+          const element = protection.layerEffects?.[layer]?.[0] ?? secondaryElem;
+          const outerW = Math.round((42 + 6 * layer) * shieldScale);
+          const outerTop = 148 - Math.round((45 + 4 * layer) * shieldScale);
+          this.barrier(51, outerTop, outerW, elementColor[element] ?? C[26], false, element, now, shieldCasting ? progress : 1, true, shieldOpts);
+        }
+        const shieldImpact = shieldHit && protection.layers > 0 && event.type === 'attack' && !this.settings.reducedMotion
+          && drawCombatSprite(g, combatSpriteSheets.shieldBlock, Math.max(0, (progress - 0.62) / 0.38) * (shieldBroke ? 1 : 0.40), 51, 146, 0.76 * shieldScale);
+        if (!shieldImpact || !shieldBroke) {
+          const baseDomeW = shieldOpts.shieldKind === 'guard' ? 34 : 42;
+          const baseDomeH = shieldOpts.shieldKind === 'guard' ? 38 : 45;
+          const domeW = Math.round(baseDomeW * shieldScale);
+          const domeTop = 148 - Math.round(baseDomeH * shieldScale);
+          this.barrier(51, domeTop, domeW, elementColor[primaryElem] ?? (shieldOpts.shieldKind === 'guard' ? C[14] : C[27]), shieldHit && !shieldImpact && !this.settings.reducedMotion, primaryElem, now, shieldCasting && !this.settings.reducedMotion ? progress : 1, false, shieldOpts);
+        }
+        if (shieldCasting && primaryElem === 'veil' && !this.settings.reducedMotion) this.drawSpecialVfx('veil', 51, 120, progress, shieldScale);
+        if (shieldCasting && !event.secondary && primaryElem !== 'veil' && !this.settings.reducedMotion) {
+          const shieldElements = [...new Set((protection.layerEffects ?? []).flat().filter(Boolean))];
+          if (!shieldElements.length && ELEMENT_IMPACT[primaryElem]) shieldElements.push(primaryElem);
+          this.drawShieldCastVfx(51, 119, progress, shieldScale, shieldElements, shieldOpts.shieldKind, protection.layers ?? 1);
+        }
       }
       const shieldName = protection.element === 'veil' ? 'ม่าน' : protection.element === 'brace' ? 'โล่ยืนหยัด' : shieldOpts.grand ? 'มหาโล่' : 'โล่';
       this.barrierLabel(51, 79, shieldHit ? `กัน ${playerAbsorbed}${shieldBroke ? ` · ${shieldName}แตก` : ''}` : `${shieldName} ${protection.amount}`, shieldHit ? C[9] : C[8]);
@@ -1644,11 +1651,16 @@ export class Battlefield {
           const py = startY;
           const frontHit = this.settings.reducedMotion || fraction >= frontContactFrac;
           const backHit = this.settings.reducedMotion || fraction >= backContactFrac;
-          if (!this.settings.reducedMotion && fraction < 0.35) {
+          if (!labShape && !this.settings.reducedMotion && fraction < 0.35) {
             this.drawCastSigil(startX, startY, event.element, fraction / 0.35, projScale, secondColor, Boolean(event.elements?.[1]));
           }
           // Single continuous spear flying through front enemy to back enemy
-          this.drawSpearVfx(startX, startY, backTarget, px, py, travel, fraction, event, secondColor, now, backContactFrac, {
+          if (labShape) {
+            drawBattleShape(g, event, { x:startX, y:startY },
+              { x, y:startY, contactX:frontTarget, ward:event.blocked, slot:eventTargetIndex },
+              fraction,
+              { x:backX, y:startY, contactX:backTarget, ward:event.pierceHit.blocked, slot:backIdx });
+          } else this.drawSpearVfx(startX, startY, backTarget, px, py, travel, fraction, event, secondColor, now, backContactFrac, {
             frontHit,
             frontTargetX: frontTarget,
             frontImpactFrac: frontHit ? Math.min(1, (fraction - frontContactFrac) / Math.max(0.12, 1 - frontContactFrac)) : 0,
@@ -1659,7 +1671,7 @@ export class Battlefield {
             for (const modifier of event.visualModifiers ?? []) {
               if (travel < 1) this.drawModifierVfx(modifier, px, py, fraction, false);
             }
-            for (const element of event.elements ?? [event.element]) {
+            for (const element of labShape ? [] : event.elements ?? [event.element]) {
               if (travel < 1) {
                 this.drawHybridVfx(element, px, py, fraction, projScale, false);
                 this.drawAscendedVfx(element, px, py, fraction, projScale, false);
@@ -1701,10 +1713,13 @@ export class Battlefield {
           const arcLift = event.form === 'shot' ? Math.sin(travel * Math.PI) * 16 : 0;
           const py = Math.round(startY + (impactY - startY) * travel - arcLift);
 
-          if (!this.settings.reducedMotion && fraction < 0.4 && pierceFromIdx < 0) {
+          if (!labShape && !this.settings.reducedMotion && fraction < 0.4 && pierceFromIdx < 0) {
             this.drawCastSigil(startX, startY, event.element, fraction / 0.4, projScale, secondColor, Boolean(event.elements?.[1]));
           }
-          if (event.form === 'beam') {
+          if (labShape) {
+            drawBattleShape(g, event, { x:startX, y:startY },
+              { x:impactX, y:impactY, contactX:target, ward:event.blocked, slot:eventTargetIndex }, fraction);
+          } else if (event.form === 'beam') {
             this.drawBeamVfx(startX, startY, px, event.element, secondColor, Boolean(event.elements?.[1]), fraction, now, event);
           } else if (event.form === 'wave') {
             this.drawWaveVfx(startX, x, color, secondColor, Boolean(event.elements?.[1]), travel, event.element, now, Boolean(event.grand), projScale);
@@ -1729,7 +1744,7 @@ export class Battlefield {
             }
             if (event.form === 'storm' && event.element === 'storm') this.drawNeutralStormVfx(x, fraction, projScale);
             if (event.shellBlast && travel < 1) this.drawBlastAccents(px, py, fraction, projScale, event.elements, false, false);
-            for (const element of event.elements ?? [event.element]) {
+            for (const element of labShape ? [] : event.elements ?? [event.element]) {
               if (travel < 1) {
                 const vx = event.form === 'storm' ? x : px;
                 const vy = event.form === 'storm' ? 110 : py;
@@ -1746,7 +1761,7 @@ export class Battlefield {
           }
           if (impact && event.damage) {
             const sinceHit = this.settings.reducedMotion ? 0 : Math.max(0, (fraction - 0.65) / 0.35);
-            if (event.form === 'wave' && event.damage.amount > 0 && !this.settings.reducedMotion) {
+            if (!labShape && event.form === 'wave' && event.damage.amount > 0 && !this.settings.reducedMotion) {
               this.drawHitBurstVfx(x, 126, color, sinceHit, event.element, now, projScale);
             }
             this.drawDamagePopup(x, sinceHit, event.damage, color);
@@ -4213,7 +4228,7 @@ export class Battlefield {
   drawEnemyWard(x, top, width, layers) {
     const g = this.ctx;
     const pal = ELEMENT_IMPACT.ward;
-    this.barrier(x, top, width, pal.primary, false, 'ward');
+    drawBattleWard(g, x, top, width, 148, false);
     for (let i = 0; i < layers; i++) {
       const px = x + (i - (layers - 1) / 2) * 7;
       this.pixelDiamond(px, 150, 2, pal.secondary, pal.rim);
