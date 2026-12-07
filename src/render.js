@@ -1,7 +1,7 @@
 import { blessingElements, drawBlessStatus, drawBuffApplication, drawCastGlyph, drawEmpoweredRelease, empoweredElements } from './player-cast-vfx.js';
 import { drawBlastImpact, usesBlastImpact } from './blast-impact-vfx.js';
 import { hasBattleShape, drawBattleShape, drawBattleShield, drawBattleWard } from './battle-shape-vfx.js';
-import { approvedSpellVfxTime, approvedSpellVfxContact, drawApprovedSpellVfx } from './approved-spell-vfx.js';
+import { approvedSpellVfxTime, approvedSpellVfxContact, blackholeVfxProfile, drawApprovedSpellVfx, markBlackholeVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
 import { ENEMIES, FLOOR21_START_ROOM, FLOOR30_BOSS_ROOM, FLOOR40_BOSS_ROOM, FLOOR50_BOSS_ROOM, FLOOR60_BOSS_ROOM, FLOOR70_BOSS_ROOM, RELIC_DRAFT_CATALOG, getFloorInfo } from './run.js';
 import { elementFamily, FUSION_COMPONENTS } from './words.js';
@@ -288,7 +288,7 @@ export class Battlefield {
   animate(combatEvents, onEvent, onComplete = null) {
     const grouped = [];
     for (let i = 0; i < combatEvents.length; i++) {
-      const event = combatEvents[i];
+      const event = markBlackholeVfx(combatEvents[i], this.settings.reducedMotion);
       const next = combatEvents[i + 1];
       if (['projectile', 'chain-lightning', 'magma-erupt'].includes(event.type) && !event.blocked && next?.type === 'damage' && next.target === event.target) {
         grouped.push({ ...event, damage: next });
@@ -391,7 +391,7 @@ export class Battlefield {
     const curWards = Object.fromEntries(enemies.map(e => [e.id, e.ward]));
     const oldPuddles = new Set(this.state?.magmaPuddles);
     const newPuddles = new Set();
-    let oldBlackhole = this.state?.blackhole?.slot;
+    let oldBlackhole = this.state?.blackhole;
     let newBlackhole;
     const initialSummon = this.state?.player?.summon || this.state?.summon;
     let curSummon = initialSummon && initialSummon.hp > 0 ? { ...initialSummon } : null;
@@ -405,7 +405,7 @@ export class Battlefield {
         protection: curProtection,
         wards: { ...curWards },
         puddles: new Set([...oldPuddles, ...newPuddles]),
-        blackholes: new Set([oldBlackhole, newBlackhole].filter(slot => slot !== undefined)),
+        blackholes: new Map([oldBlackhole, newBlackhole].filter(Boolean).map(well => [well.slot, well])),
         summon: curSummon ? { ...curSummon } : null,
       });
       const ev = this.events[i];
@@ -473,7 +473,7 @@ export class Battlefield {
         }
         if (ev.type === 'magma-puddle') newPuddles.add(ev.slot);
         if (ev.type === 'magma-erupt') oldPuddles.delete(ev.slot);
-        if (ev.type === 'blackhole-open') newBlackhole = ev.slot;
+        if (ev.type === 'blackhole-open') newBlackhole = ev;
         if (ev.type === 'blast' && ev.element === 'blackhole') oldBlackhole = undefined;
         if ((ev.type === 'dispel' || (ev.type === 'projectile' && ev.blocked)) && ev.target) {
           const removed = ev.type === 'dispel' ? ev.amount : 1;
@@ -1288,14 +1288,21 @@ export class Battlefield {
     for (const slot of snap?.puddles ?? this.state?.magmaPuddles ?? []) {
       this.drawMagmaPuddle(this.puddleX(slot));
     }
-    const blackholes = snap?.blackholes ?? (this.state?.blackhole ? [this.state.blackhole.slot] : []);
-    const bhScale = vfxScale(this.state?.blackhole);
-    for (const slot of blackholes) this.drawGravityWell(this.puddleX(slot), bhScale, now);
-    if (event?.type === 'blackhole-open') {
-      const openScale = vfxScale(event) * (this.settings.reducedMotion ? 1 : Math.max(0.25, progress));
-      this.drawGravityWell(this.puddleX(event.slot), openScale, now);
-      if (event.spellVfx === 'blackhole') drawApprovedSpellVfx(g, 'blackhole', this.puddleX(event.slot), 146, progress);
-      else if (!this.settings.reducedMotion) this.drawSpecialVfx('blackhole', this.puddleX(event.slot), 140, progress, vfxScale(event));
+    const blackholes = snap?.blackholes?.values() ?? (this.state?.blackhole ? [this.state.blackhole] : []);
+    const opening = event?.type === 'blackhole-open' ? event : null;
+    for (const well of blackholes) {
+      const wellX = this.puddleX(well.slot);
+      if (this.settings.reducedMotion) this.drawGravityWell(wellX, vfxScale(well), now);
+      else if (opening?.slot !== well.slot && !(event?.spellVfx === 'blackholeCollapse' && event.originSlot === well.slot)) {
+        const pull = Boolean(event?.type === 'push' && event.pulled);
+        const t = pull ? progress : (now / 1550) % 1;
+        drawApprovedSpellVfx(g, 'blackholeHold', wellX, 146, t, blackholeVfxProfile(well, pull));
+      }
+    }
+    if (opening) {
+      const openingX = this.puddleX(opening.slot);
+      if (this.settings.reducedMotion) this.drawGravityWell(openingX, vfxScale(opening), now);
+      else drawApprovedSpellVfx(g, 'blackhole', openingX, 146, progress, blackholeVfxProfile(opening));
     }
     if (!playing && this.target?.startsWith('slot-')) {
       this.pixelEllipse(this.puddleX(Number(this.target.at(-1))), 150, 15, 4, elementColor.blackhole, false);
@@ -1841,7 +1848,7 @@ export class Battlefield {
             const priorX = this.blastX(trail, this.state.enemies[i], positions[i] ?? this.puddleX(trail.originSlot));
             drawApprovedSpellVfx(g, 'meteorAfterglow', priorX, 146, .32 + fraction * 1.38, event.meteorVfx);
           }
-          drawApprovedSpellVfx(g, event.spellVfx, center, 146, fraction, event.meteorVfx);
+          drawApprovedSpellVfx(g, event.spellVfx, center, 146, fraction, event.meteorVfx ?? event.blackholeVfx);
         } else if (elem === 'meteor' && !this.settings.reducedMotion && fraction < 0.38) {
           const descent = fraction / 0.38;
           const mx = Math.round(center - 44 * (1 - descent));

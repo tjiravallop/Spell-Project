@@ -2687,8 +2687,12 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       power: bhPower,
       ...(spell.grand ? { grand: true } : {}),
       ...(spell.large ? { large: true } : {}),
+      ...(spell.devastation ? { devastationVfx: true } : {}),
     };
-    events.push({ type: 'blackhole-open', slot, element: 'blackhole', grand: Boolean(spell.grand), large: Boolean(spell.large) });
+    events.push({
+      type: 'blackhole-open', slot, element: 'blackhole', grand: Boolean(spell.grand), large: Boolean(spell.large),
+      ...(state.blackhole.devastationVfx ? { devastationVfx: true } : {}),
+    });
     const pulledTargets = live()
       .filter(enemy => enemy.slot !== slot)
       .sort((a, b) => Math.abs(a.slot - slot) - Math.abs(b.slot - slot) || a.slot - b.slot);
@@ -3233,7 +3237,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const targets = live().filter(enemy => Math.abs(enemy.slot - slot) <= 2);
     blast('blackhole', targets, 'blackhole', enemy => {
       damage(enemy, enemy.slot === slot ? centerPower : sidePower, 'blackhole', enemy.armor, 'blackhole');
-    }, { originSlot: slot, grand: Boolean(pendingBlackhole.grand), large: Boolean(pendingBlackhole.large) });
+    }, {
+      originSlot: slot, grand: Boolean(pendingBlackhole.grand), large: Boolean(pendingBlackhole.large),
+      ...(pendingBlackhole.devastationVfx ? { devastationVfx: true } : {}),
+    });
     summary.sequence.push(`หลุมดำช่อง ${slot + 1} ยุบ · กระทบ ${targets.length} เป้า`);
   }
   const magmaLv = upgrades.magma ?? 0;

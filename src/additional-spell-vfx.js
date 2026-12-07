@@ -6,7 +6,6 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
    const {tau,clamp,step,ease,fade,mix,rnd,at,px,dot,line,poly,arc,spark,floor}=SpecialPreview.helpers;
 
    const voidPal=['#110424','#2c1059','#4d168c','#711fc4','#a643ea','#e195fb','#fce8ff'];
-   const magePal=['#190d2e','#2d164e','#4c247c','#763cb5','#a769e0','#db9eff','#fceaff'];
    const stonePal=['#16141d','#272332','#3d374a','#595068','#7a708a'];
 
    function drawRock(x,y,r,angle,seed,cx,cy,rimStrength){
@@ -37,20 +36,6 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     }
    }
 
-   function drawFloorBoulder(x,y,lift,alpha){
-    if(alpha<=0)return;
-    const dy=-lift*16,sc=1-lift*.22;
-    const pts=[
-     [-15,0],[-13,-5],[-7,-10],[-1,-12],[6,-10],[12,-5],[15,0]
-    ].map(([ax,ay])=>[x+ax*sc,y+ay*sc+dy]);
-    poly(pts,stonePal[1],alpha);
-    poly([pts[0],pts[1],pts[2],pts[3],[x-2,y-4*sc+dy]],stonePal[2],alpha);
-    poly([pts[1],pts[2],pts[3],[x-4,y-8*sc+dy]],stonePal[3],alpha*.9);
-    poly([pts[2],pts[3],[x-2,y-10*sc+dy]],stonePal[4],alpha*.68);
-    for(let i=0;i<pts.length-1;i++)line(pts[i],pts[i+1],stonePal[0],alpha*.92);
-    line(pts[0],pts[pts.length-1],stonePal[0],alpha);
-   }
-
    function drawInflowTether(rx,ry,cx,cy,coreR,curveDir,strength,bright){
     if(strength<=.02)return;
     const dx=cx-rx,dy=cy-ry,dist=Math.hypot(dx,dy);
@@ -74,20 +59,6 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
      prev=cur;
     }
    }
-
-   function drawGroundPebbles(){
-    const pebbles=[
-     [85,138,4,1],[118,137,5,2],[168,138,4,1],[195,137,6,2],
-     [215,138,4,1],[233,137,5,2],[247,138,4,1],[152,138,5,1]
-    ];
-    for(const [x,y,w,h] of pebbles){
-     px(x,y-h+1,stonePal[2],w,h);
-     px(x+1,y-h+1,stonePal[3],Math.max(1,w-2),1);
-     px(x,y,stonePal[0],w,1);
-    }
-   }
-
-
 
    function drawSpiralArms(cx,cy,coreR,reach,spin,armCount,thickness,alpha,brightBoost){
     if(alpha<=.02)return;
@@ -120,194 +91,126 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     }
    }
 
-   function blackhole(t){
-    const appear=ease(step(t,0,.13));
-    const build=ease(step(t,.20,.48));
-    const collapse=ease(step(t,.56,.82));
-    const out=fade(t,.82,1);
-    const peakHold=step(t,.24,.48)*fade(t,.58,.78);
+   const centerX=191,baseRadius=12;
 
-    const cx=mix(mix(208,184,build),221,collapse);
-    const cy=mix(mix(90,77,build),98,collapse);
-    const coreR=mix(mix(3.2*appear,19.0,build),3.0*out,collapse);
-    const presence=appear*out;
-
-    // Ground pebbles & torn floor boulder
-    drawGroundPebbles();
-    const boulderGone=step(t,.22,.40)*fade(t,.68,.84);
-    if(boulderGone<.98){
-     drawFloorBoulder(142,floor,boulderGone*.62,1-boulderGone);
-    }
-
-    // Subtle ground shadow/glow under peak singularity
-    if(peakHold>.05){
-     const gw=Math.round(34*peakHold);
-     px(cx-gw,floor,voidPal[2],gw*2,1);
-     px(cx-gw*.45,floor,voidPal[3],gw*.9,1);
-    }
-
-    // Anticipation curved energy stream from mage hand to nascent singularity
-    const mx=38,my=floor;
-    const streamVis=ease(step(t,.03,.14))*fade(t,.24,.40);
-    if(streamVis>.02){
-     for(let i=0;i<7;i++){
-      const u=(i+.5)/7;
-      const flow=(u+t*2.2)%1;
-      const sx=mix(mx+34,cx-10,flow);
-      const sy=mix(my-29,cy+2,flow)-Math.sin(flow*Math.PI)*4;
-      const alpha=streamVis*Math.sin(flow*Math.PI)*(.45+.35*rnd(i,4));
-      px(sx,sy,voidPal[3+i%2],1,1);
-      if(i%2===0)dot(sx,sy,0,voidPal[4],alpha*.65);
+   function horizon(cx,cy,r,alpha,spin,boost){
+    if(r<.72||alpha<=0)return;
+    const haloR=r+1.9+boost*1.5;
+    for(let i=0;i<17;i++){
+     const angle=i*tau/17+spin, width=.17+rnd(i,31)*.23;
+     const lit=.55+.43*Math.max(0,Math.cos(angle+1.9));
+     arc(cx,cy,haloR+.8,haloR*.91,angle,angle+width,voidPal[2],alpha*.51,2);
+     arc(cx,cy,r+.7,r*.91+.7,angle,angle+width,voidPal[i%4===0?6:5],alpha*lit);
+     if(i%3===0){
+      const point=at(cx,cy,haloR+3,haloR*.91+3,angle+width);
+      dot(...point,0,voidPal[4],alpha*lit*.64);
      }
     }
+    dot(cx,cy,r,'#08040f',alpha);
+    if(r>2.2)dot(cx,cy,r-.9,'#030207',alpha);
+   }
 
-    // Target on right: subtle violet-rim pull reaction without turning neon-white
-    const tx=276,ty=floor;
-    const pullHit=-.05-.16*peakHold;
-
-    if(peakHold>.08){
-     // Left-facing violet rim dots & pulled wisps aligned to target's leaning pose
-     const rimPts=[[-5,-38],[-11,-28],[-16,-23],[-12,-17],[-8,-16]];
-     for(let i=0;i<rimPts.length-1;i++){
-      const a=rimPts[i],b=rimPts[i+1];
-      line([tx+a[0]+pullHit*(-a[1])*.33,ty+a[1]],[tx+b[0]+pullHit*(-b[1])*.33,ty+b[1]],voidPal[4],peakHold*.62);
-     }
-     for(let i=0;i<8;i++){
-      const travel=(t*3.2+rnd(i,2))%1;
-      const by=-9-rnd(i,6)*29;
-      const sx0=tx-8+rnd(i,5)*11+pullHit*(-by)*.33;
-      const sy0=floor+by;
-      const ex0=mix(sx0,cx+coreR+6,travel*.55);
-      const ey0=mix(sy0,cy,travel*.55)-Math.sin(travel*Math.PI)*3.5;
-      const a=peakHold*(1-travel)*.8;
-      line([ex0,ey0],[ex0+2,ey0+1],voidPal[4+i%2],a);
-      if(i%3===0)px(ex0,ey0,voidPal[6],1,1);
-     }
-    }
-
-    // Tight atmospheric core halo (no hard outer disc boundary)
-    if(presence>.02){
-     dot(cx,cy,coreR+mix(3,16,peakHold),voidPal[1],presence*(.14+.20*peakHold));
-     dot(cx,cy,coreR+mix(2,10,peakHold),voidPal[2],presence*(.18+.28*peakHold));
-     dot(cx,cy,coreR+mix(1,5,peakHold),voidPal[3],presence*(.15+.36*peakHold));
-    }
-
-    // Dense inner accretion swirl + sweeping outer spiral arms
-    const spin=t*5.4;
-    const reach=mix(mix(29*appear,74,build),32*out,collapse);
-    const armCount=peakHold>.25?12:6;
-    const thick=mix(mix(1,3.0,build),1,collapse);
-    const brightBoost=mix(mix(.08,1,build),.22,collapse);
-    drawSpiralArms(cx,cy,coreR,reach,spin,armCount,thick,presence*(.70+.30*peakHold),brightBoost);
-
-    // Secondary dense inner vortex ribbons & bright flaring curls at peak
-    if(peakHold>.05){
-     drawSpiralArms(cx,cy,coreR,reach*.78,spin+.29,10,2.2,peakHold*.88,.95);
-     drawSpiralArms(cx,cy,coreR+1,reach*1.04,spin+.54,6,1.0,peakHold*.64,.68);
-     for(let k=0;k<8;k++){
-      const a=k*tau/8+spin*.7;
-      const r0=coreR+1.5,r1=coreR+13+rnd(k,9)*11;
-      const p0=at(cx,cy,r0,r0*.94,a);
-      const p1=at(cx,cy,mix(r0,r1,.5),mix(r0,r1,.5),a-.42);
-      const p2=at(cx,cy,r1,r1*.94,a-.95);
-      line(p0,p1,voidPal[5],peakHold*.85,2);
-      line(p1,p2,voidPal[4],peakHold*.68,1);
-     }
-    }
-
-    // Orbiting & infalling boulders
-    const antRockVis=appear*(1-build);
-    if(antRockVis>.03){
-     const antRocks=[
-      [234,62,5.6,.4,1,false],
-      [256,86,2.9,1.2,2,true],
-      [195,110,4.2,2.1,3,false],
-      [191,72,2.5,.9,4,false]
-     ];
-     for(const [rx0,ry0,rs,ra,seed,hasTether] of antRocks){
-      const rx=rx0+Math.sin(t*6+seed)*1.1;
-      const ry=ry0+Math.cos(t*5+seed)*1.2;
-      if(hasTether)drawInflowTether(rx,ry,cx,cy,coreR,1,antRockVis*.36,false);
-      drawRock(rx,ry,rs*antRockVis,ra+t*1.3,seed,cx,cy,.24*antRockVis);
-     }
-    }
-
-    const peakRockVis=step(t,.20,.42)*(1-step(t,.60,.82));
-    if(peakRockVis>.03){
-     const orbitShift=(t-.48)*.55;
-     const peakRocks=[
-      [118,36,9.4,.3,10,.55,1.0,true],    // huge upper-left boulder
-      [110,86,4.0,1.5,11,.45,.68,true],   // mid-left boulder
-      [134,114,5.8,2.2,12,-.45,.92,true], // lower-left boulder (lifted floor mound)
-      [242,46,4.6,.8,13,-.70,.50,false],  // upper-right boulder
-      [248,96,3.1,1.9,14,.65,.46,false]   // lower-right boulder
-     ];
-     for(const [bx,by,br,ba,seed,cdir,tStr,isBright] of peakRocks){
-      const pull=step(t,.56,.80);
-      const ang=Math.atan2(by-cy,bx-cx)-orbitShift*(seed%2?1:-1)*.25-pull*1.1;
-      const dist0=Math.hypot(bx-cx,by-cy);
-      const dist=dist0*(.84+.16*build)*(1-.68*pull);
-      const rx=cx+Math.cos(ang)*dist;
-      const ry=cy+Math.sin(ang)*dist;
-      const size=br*ease(peakRockVis)*(1-.55*pull);
-      drawInflowTether(rx,ry,cx,cy,coreR,cdir,peakRockVis*tStr*(1-pull*.7),isBright);
-      drawRock(rx,ry,size,ba+t*1.8,seed,cx,cy,(.55+.45*peakHold)*peakRockVis);
-     }
-    }
-
-    // Luminous Accretion Rim / Asymmetric Photon Ring
-    if(presence>.02&&coreR>=1){
-     if(peakHold>.05){
-      arc(cx,cy,coreR+1.8,coreR+1.8,0,tau,voidPal[4],peakHold*.75,2);
-      // Bright crescent flares on lower-left and upper-right edges, softer on upper-left rim
-      arc(cx,cy,coreR+1.1,coreR+1.1,-.65,1.35,voidPal[5],peakHold*.95,2);
-      arc(cx,cy,coreR+1.1,coreR+1.1,1.85,3.75,voidPal[5],peakHold*.95,2);
-      arc(cx,cy,coreR+.8,coreR+.8,-.35,.95,voidPal[6],peakHold*.96,1);
-      arc(cx,cy,coreR+.8,coreR+.8,2.15,3.45,voidPal[6],peakHold*.96,1);
-      arc(cx,cy,coreR+.6,coreR+.6,2.45,3.25,'#ffffff',peakHold*.90,1);
-      arc(cx,cy,coreR+.6,coreR+.6,-.05,.65,'#ffffff',peakHold*.85,1);
-     }else{
-      const ringCol=collapse>.4?'#ffffff':voidPal[3];
-      const outerCol=collapse>.4?voidPal[5]:voidPal[2];
-      arc(cx,cy,coreR+1.4,coreR+1.4,0,tau,outerCol,presence*(.55+.30*collapse),1);
-      arc(cx,cy,coreR+.6,coreR+.6,0,tau,ringCol,presence*(.42+.58*collapse),1);
-     }
-    }
-
-    // Pitch-Black Event Horizon Void Core
-    if(coreR>=.8){
-     dot(cx,cy,coreR,'#0b0114',presence);
-     if(coreR>2.5)dot(cx,cy,coreR-.9,'#040008',presence);
-    }
-
-    // Crisp foreground lensing motes & drifting starlight sparks
-    const moteCount=peakHold>.2?44:16;
-    for(let i=0;i<moteCount;i++){
-     const distBase=coreR+mix(4,48,rnd(i,11))*(peakHold>.2?1.15:.85);
-     const a=rnd(i,12)*tau-t*(2.0+rnd(i,13)*2.2);
-     const p=at(cx,cy,distBase,distBase*.9,a);
-     if(p[1]>floor-2)continue;
-     const twinkle=.45+.55*Math.abs(Math.sin(t*14+i));
-     const mAlpha=presence*twinkle*(peakHold>.2?.9:.68);
-     if(i%10===0&&peakHold>.35){
-      spark(p[0],p[1],1,voidPal,mAlpha);
-     }else{
-      const col=peakHold>.2?(i%3===0?voidPal[6]:i%2===0?voidPal[5]:voidPal[4]):(collapse>.4?voidPal[5]:voidPal[3]);
-      px(p[0],p[1],col,1,1);
-     }
-    }
-
-    // Subtle ground dust specks lifted during peak pull
-    if(peakHold>.15){
-     for(let i=0;i<10;i++){
-      const gx=mix(110,245,rnd(i,21));
-      const gy=floor-2-rnd(i,22)*22*peakHold-((t*28+i*5)%14)*peakHold;
-      px(gx,gy,i%3?stonePal[3]:voidPal[4],1,1);
-     }
+   function dustFloor(t,alpha,width){
+    const rx=7+width,ry=2.4+width*.055;
+    for(let i=0;i<8;i++){
+     const angle=i*tau/8+t*.22;
+     arc(centerX,floor+1,rx,ry,angle,angle+.48,voidPal[2],alpha*.59,2);
+     if(i%2===0)arc(centerX,floor+1,rx,ry,angle+.14,angle+.42,voidPal[4],alpha*.54);
     }
    }
 
-   SpecialPreview.register('blackhole',{draw:blackhole,poses:[.18,.50,.84],ms:1900});
+   function pullFragments(cx,cy,r,t,strength,heavy=false){
+    if(strength<=.01)return;
+    const count=heavy?9:6;
+    for(let i=0;i<count;i++){
+     const u=(t*(heavy?1.44:1.15)+i*.147)%1;
+     const side=i%2?1:-1;
+     const angle=side*(.17+i*.53)-u*1.97;
+     const spread=28+rnd(i,44)*(heavy?51:36);
+     const dist=r+4+spread*(1-ease(u));
+     const [x,y]=at(cx,cy,dist,dist*.62,angle);
+     if(y>floor-1)continue;
+     const a=strength*Math.sin(Math.PI*u)**.45;
+     drawInflowTether(x,y,cx,cy,r,side,a*.65,i%3===0);
+     const size=(1.8+rnd(i,45)*(heavy?4.1:3.3))*(1-u*.68)*a;
+     drawRock(x,y,size,angle+t*.34,i+30,cx,cy,a*.81);
+    }
+   }
+
+   function drawOpen(t,presentation){
+    const show=ease(step(t,.01,.24)),form=ease(step(t,.10,.54));
+    const surge=ease(step(t,.10,.36))*fade(t,.49,.97);
+    const r=2.2+(baseRadius-2.2)*form,cy=floor-r*.93-3;
+    const spin=t*2.35;
+    dustFloor(t,show*(.23+.37*surge),r*1.4);
+    drawSpiralArms(centerX,cy,r,18+38*form,spin,2,2+4*surge,show*(.34+.59*surge),.51+.45*surge);
+    pullFragments(centerX,cy,r,t,surge,Boolean(presentation?.devastation));
+    horizon(centerX,cy,r,show,spin,surge);
+   }
+
+   function drawHold(t,presentation){
+    const pull=presentation?.pull?1:0, heavy=Boolean(presentation?.devastation);
+    const r=baseRadius+Math.sin(t*tau)*.27,cy=floor-r*.93-3;
+    dustFloor(t,pull?.48:.25,r*1.40);
+    if(pull){
+     drawSpiralArms(centerX,cy,r,47,t*tau,2,3,.64,.66);
+     pullFragments(centerX,cy,r,t,.72,heavy);
+    }else{
+     for(let i=0;i<5;i++){
+      const a=i*tau/5+t*tau, pt=at(centerX,cy,r+4+(i%2),r+2,a);
+      dot(...pt,0,voidPal[4],.52);
+     }
+    }
+    horizon(centerX,cy,r,1,t*tau,pull*.29);
+   }
+
+   function drawCollapse(t,presentation){
+    const heavy=Boolean(presentation?.devastation);
+    const pinchAt=.42;
+    const sink=ease(step(t,.04,pinchAt));
+    const r=baseRadius*(1-sink),cy=floor-3-r*.92;
+    const shrink=fade(t,.32,pinchAt+.012);
+    const snap=ease(step(t,.29,pinchAt))*fade(t,pinchAt,.63);
+    const ripple=ease(step(t,pinchAt,.94)),life=ease(step(t,.38,.49))*fade(t,.58,.99);
+    if(t<pinchAt+.012){
+     if(heavy)pullFragments(centerX,cy,r,t*1.2,shrink*.86,true);
+     drawSpiralArms(centerX,cy,r,18+(heavy?50:29)*(1-sink),t*7,2,heavy?5:3,shrink*.88,.9);
+     horizon(centerX,cy,r,shrink, t*5,heavy?.67:.31);
+    }
+    if(snap>.01){
+     const size=heavy?7:4;
+     spark(centerX,floor-4,size,voidPal,snap);
+     for(let i=0;i<6;i++){
+      const a=Math.PI+i*Math.PI/5;
+      const p=at(centerX,floor-4,size*(2.2+rnd(i,61)),size*(1.8+rnd(i,62)),a);
+      line(p,[centerX,floor-4],voidPal[i%2?3:5],snap*(.30+rnd(i,63)*.50));
+     }
+    }
+    for(let i=0;i<(heavy?20:12);i++){
+     const angle=i*tau/(heavy?20:12), reach=(heavy?104:69)*ripple*(.85+.24*rnd(i,65));
+     const y=(heavy?12:7)*ripple, a=life*(.38+rnd(i,66)*.61);
+     arc(centerX,floor+1,Math.max(1,reach),Math.max(1,y),angle,angle+.21,voidPal[heavy?3:2],a*.81,heavy?2:1);
+     arc(centerX,floor+1,Math.max(1,reach),Math.max(1,y*.89),angle+.03,angle+.16,voidPal[5],a*.66);
+     if(heavy&&i%3===0){
+      const q=at(centerX,floor+4,reach,y,angle),side=Math.sign(q[0]-centerX);
+      const bend=[q[0]+side*5,q[1]-2],end=[q[0]+side*(9+rnd(i,68)*10),q[1]+1];
+      line(q,bend,voidPal[4],a*.83);
+      line(bend,end,voidPal[3],a*.69);
+     }
+    }
+    for(let i=0;i<(heavy?14:7);i++){
+     const s=i%2?-1:1, x=centerX+s*(5+53*rnd(i,70))*ripple;
+     const y=floor-3-(4+17*rnd(i,71))*Math.sin(ripple*2.3);
+     const a=life*(.46+rnd(i,72)*.49);
+     if(heavy&&i%5===0)drawRock(x,y,a*3.0,i+t,i+83,centerX,floor,a);
+     else dot(x,y,0,voidPal[i%4===0?5:3],a);
+    }
+   }
+
+   SpecialPreview.register('blackhole',{draw:drawOpen});
+   SpecialPreview.register('blackholeHold',{draw:drawHold});
+   SpecialPreview.register('blackholeCollapse',{draw:drawCollapse});
+
   })();
 
   /* Death special spell preview: pure procedural 16-bit Canvas 2D reconstruction. */

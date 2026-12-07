@@ -8,7 +8,9 @@ const visuals = Object.freeze({
   fillMana: { ms: 720, x: 160, scale: .91, type: 'mana-refund' },
   blast: { recipe: 'blast', ms: 680, x: 186, scale: .76, type: 'blast', element: 'blast', peak: .43 },
   detonate: { recipe: 'blast shield fire', ms: 820, x: 160, scale: .64, type: 'blast', element: 'fire', target: 'player', peak: .39 },
-  blackhole: { recipe: 'blackhole', ms: 880, x: 191, scale: .84, type: 'blackhole-open' },
+  blackhole: { ms: 850, x: 191, scale: .90 },
+  blackholeHold: { x: 191, scale: .90 },
+  blackholeCollapse: { ms: 730, x: 191, scale: .90, peak: .42 },
   death: { recipe: 'death', ms: 860, x: 186, scale: .87, type: 'damage', element: 'death', peak: .48 },
   timestop: { recipe: 'timestop', ms: 940, x: 160, scale: 1, type: 'timestop' },
   ascension: { recipe: 'ascension', ms: 980, x: 160, scale: .86, type: 'ascension' },
@@ -20,6 +22,18 @@ const visuals = Object.freeze({
   bless: { recipe: 'bless fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'bless' },
 });
 const keysByRecipe = new Map(Object.entries(visuals).filter(([, data]) => data.recipe).map(([id, data]) => [data.recipe, id]));
+
+export function blackholeVfxProfile(blackhole, pull = false) {
+  const { grand, large, devastationVfx } = blackhole;
+  return { power:grand ? (large ? 3.3 : 3) : large ? 1.8 : 1, devastation:Boolean(devastationVfx), pull };
+}
+
+export function markBlackholeVfx(event, reducedMotion) {
+  if (reducedMotion) return event;
+  const kind = event.type === 'blackhole-open' ? 'blackhole'
+    : event.type === 'blast' && event.element === 'blackhole' ? 'blackholeCollapse' : null;
+  return kind ? { ...event, spellVfx:kind, blackholeVfx:blackholeVfxProfile(event) } : event;
+}
 
 export function approvedSpellVfxTime(event) {
   if (event.spellVfx === 'meteor' && event.meteorVfx?.sequence) return event.meteorVfx.barrage ? 490 : 640;
@@ -91,7 +105,8 @@ export function drawApprovedSpellVfx(ctx, kind, x, y, t, presentation) {
     // lifting the focal point off the actor on Large or Grand.
     const meteor = kind === 'meteor' || kind === 'meteorDevastation' || kind === 'meteorAfterglow';
     const size = presentation ? (presentation.pulse ? .86 : Math.sqrt(presentation.power)) : 1;
-    ctx.scale(scale * size, scale * (meteor ? Math.min(size, 1.38) : 1));
+    const blackhole = kind === 'blackhole' || kind === 'blackholeHold' || kind === 'blackholeCollapse';
+    ctx.scale(scale * size, scale * (meteor || blackhole ? Math.min(size, 1.38) : 1));
     ctx.translate(-anchor, -139);
     paint[kind](Math.min(1, Math.max(0, t)), presentation);
   } finally {
