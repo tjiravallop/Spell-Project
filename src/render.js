@@ -1,3 +1,4 @@
+import { blessingElements, drawBlessStatus, drawBuffApplication, drawCastGlyph, drawEmpoweredRelease, empoweredElements } from './player-cast-vfx.js';
 import { drawBlastImpact, usesBlastImpact } from './blast-impact-vfx.js';
 import { hasBattleShape, drawBattleShape, drawBattleShield, drawBattleWard } from './battle-shape-vfx.js';
 import { approvedSpellVfxTime, approvedSpellVfxContact, drawApprovedSpellVfx } from './approved-spell-vfx.js';
@@ -343,6 +344,8 @@ export class Battlefield {
     this.onComplete = onComplete;
     this.playedIndex = 0;
     this.events = events;
+    this.hasCastGlyph = events.some(event => event.castGlyph);
+    this.blessCastIndex = events.findIndex(event => event.type === 'buff' && event.source === 'bless');
     this.started = performance.now();
     this.duration = 0;
     const speed = Math.max(1, Math.min(3, Number(this.settings.combatSpeed) || 1));
@@ -355,7 +358,8 @@ export class Battlefield {
       const ultBonus = (event.ultimate && event.type === 'attack') ? 180 : event.type === 'boss-phase' ? 280 : 0;
       const wardHold = event.type === 'projectile' && event.blocked ? 160 : 0;
       const baseStep = this.settings.reducedMotion ? (action ? 200 : 110) : (action ? 520 : 260) + wardHold + ultBonus;
-      this.duration += Math.round((approvedSpellVfxTime(event) ?? baseStep) / speed);
+      const buffVfxTime = event.type === 'buff' && event.castGlyph ? 560 : null;
+      this.duration += Math.round((buffVfxTime ?? approvedSpellVfxTime(event) ?? baseStep) / speed);
       return this.duration;
     });
     const minDuration = Math.round((this.settings.reducedMotion ? 500 : 1500) / speed);
@@ -1324,15 +1328,33 @@ export class Battlefield {
       ? this.drawSummonSprite(activeSummon, summonAnchor.x, summonAnchor.baseline, frame, event, progress, true) : null;
 
     const labShape = hasBattleShape(event, this.settings.reducedMotion);
+    const castGlyph = playing && this.hasCastGlyph;
+    const activeBuffs = this.state?.player?.elementBuffs;
+    const buffTurn = this.state?.turn ?? 0;
     const isCastingEvent = ['projectile', 'shield', 'shield-delay', 'heal', 'blast', 'fizzle', 'blackhole-open', 'timestop', 'ascension', 'summon', 'summon_invoke'].includes(event?.type)
       || (event?.type === 'damage' && event.element === 'death');
-    const playerPose = isCastingEvent ? 'cast' : event?.type === 'attack' && impact && event.amount > 0 ? 'hurt' : this.state?.player.hp === 0 ? 'dead' : 'idle';
+    const playerPose = isCastingEvent || event?.castGlyph ? 'cast' : event?.type === 'attack' && impact && event.amount > 0 ? 'hurt' : this.state?.player.hp === 0 ? 'dead' : 'idle';
     g.fillStyle = C[0]; g.fillRect(38, 146, 27, 3);
-    if (!labShape && isCastingEvent && event.type !== 'fizzle' && !this.settings.reducedMotion) {
+    if (!castGlyph && !labShape && isCastingEvent && event.type !== 'fizzle' && !this.settings.reducedMotion) {
       const castColor = elementColor[event?.element] ?? (event?.type === 'heal' ? C[26] : event?.type === 'shield' ? C[27] : C[31]);
       this.drawCasterAura(now, castColor, progress);
     }
     this.sprite('wizard', 51 + (playerPose === 'hurt' && !this.settings.reducedMotion && frame % 2 ? -2 : 0), 147, frame, playerPose, null, progress);
+
+    if (event?.castGlyph && !this.settings.reducedMotion) {
+      drawCastGlyph(g, event.castGlyph, playerX, 146, progress);
+      if (event.type === 'blast' && !event.castGlyph.ground) {
+        const empowered = empoweredElements(event, activeBuffs, buffTurn);
+        if (empowered.length) drawEmpoweredRelease(g, empowered, playerX + 15, playerX + 27 + progress * 12, 117, progress);
+      }
+    }
+    if (this.state?.player.hp > 0) {
+      const blessing = this.blessCastIndex >= 0 && playing
+        && (eventIndex > this.blessCastIndex || (eventIndex === this.blessCastIndex && progress >= .55))
+        ? this.events[this.blessCastIndex] : null;
+      const colors = blessing?.castGlyph?.elements ?? (blessing ? [blessing.element] : blessingElements(activeBuffs, buffTurn));
+      drawBlessStatus(g, colors, playerX, 146, now, Boolean(this.settings.reducedMotion));
+    }
 
     let protection = snap?.protection ?? shieldProtection(this.state?.player.shield);
     if (event?.type === 'shield') protection = event.protection ?? event;
@@ -1635,6 +1657,7 @@ export class Battlefield {
         const color = elementColor[event.element] ?? C[30];
         const secondColor = event.elements?.[1] ? (elementColor[event.elements[1]] ?? C[31]) : C[9];
         const projScale = vfxScale(event);
+        const empowered = this.settings.reducedMotion ? [] : empoweredElements(event, activeBuffs, buffTurn);
 
         if (isPiercingSpear) {
           const backIdx = this.state.enemies.findIndex(enemy => enemy.id === event.pierceHit.target);
@@ -1652,7 +1675,7 @@ export class Battlefield {
           const py = startY;
           const frontHit = this.settings.reducedMotion || fraction >= frontContactFrac;
           const backHit = this.settings.reducedMotion || fraction >= backContactFrac;
-          if (!labShape && !this.settings.reducedMotion && fraction < 0.35) {
+          if (!castGlyph && !labShape && !this.settings.reducedMotion && fraction < 0.35) {
             this.drawCastSigil(startX, startY, event.element, fraction / 0.35, projScale, secondColor, Boolean(event.elements?.[1]));
           }
           // Single continuous spear flying through front enemy to back enemy
@@ -1668,6 +1691,7 @@ export class Battlefield {
             backHit,
             backEvent: event.pierceHit,
           });
+          if (empowered.length) drawEmpoweredRelease(g, empowered, startX, px, py, travel);
           if (!this.settings.reducedMotion) {
             for (const modifier of event.visualModifiers ?? []) {
               if (travel < 1) this.drawModifierVfx(modifier, px, py, fraction, false);
@@ -1714,7 +1738,7 @@ export class Battlefield {
           const arcLift = event.form === 'shot' ? Math.sin(travel * Math.PI) * 16 : 0;
           const py = Math.round(startY + (impactY - startY) * travel - arcLift);
 
-          if (!labShape && !this.settings.reducedMotion && fraction < 0.4 && pierceFromIdx < 0) {
+          if (!castGlyph && !labShape && !this.settings.reducedMotion && fraction < 0.4 && pierceFromIdx < 0) {
             this.drawCastSigil(startX, startY, event.element, fraction / 0.4, projScale, secondColor, Boolean(event.elements?.[1]));
           }
           if (labShape) {
@@ -1735,6 +1759,7 @@ export class Battlefield {
           } else {
             this.drawShotVfx(startX, startY, target, px, py, travel, fraction, event, secondColor, now);
           }
+          if (empowered.length) drawEmpoweredRelease(g, empowered, startX, px, py, travel);
           if (!this.settings.reducedMotion) {
             if (event.lightPenalty && !impact) this.drawLightTrail(px, py, fraction);
             if (event.lightPierce && impact && !event.blocked && event.damage?.amount > 0) {
@@ -1877,18 +1902,7 @@ export class Battlefield {
         const px = 51;
         const elem = event.element ?? event.families?.[0] ?? 'fire';
         const pal = ELEMENT_IMPACT[elem] ?? ELEMENT_IMPACT.fire;
-        if (event.spellVfx) drawApprovedSpellVfx(g, event.spellVfx, px, 146, fraction);
-        else if (!this.settings.reducedMotion) {
-          const ringR = Math.round(10 + fraction * 14);
-          this.pixelCircle(px, 128, ringR, pal.primary, false, event.grand ? 3 : 2);
-          this.pixelCircle(px, 128, Math.max(4, ringR - 4), pal.core, false, 1);
-          for (let i = 0; i < 6; i++) {
-            const sy = 148 - Math.round(((fraction * 36 + i * 7) % 36));
-            const sx = px - 12 + i * 5;
-            this.ctx.fillStyle = i % 2 ? pal.core : pal.primary;
-            this.ctx.fillRect(sx, sy, 2, 4);
-          }
-        }
+        if (!this.settings.reducedMotion) drawBuffApplication(g, event, px, 146, fraction);
         this.drawFloatingPopup(px, 92 - Math.round(fraction * 14), `+${event.pct}%`, pal.core, pal.primary);
       }
 

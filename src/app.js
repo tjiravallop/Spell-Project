@@ -1,3 +1,4 @@
+import { withCastGlyph } from './player-cast-vfx.js';
 import { withBlastImpactMaterials } from './blast-impact-vfx.js';
 import { withApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
@@ -1058,9 +1059,10 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
       if (health) health.textContent = `${enemy.hp}/${enemy.maxHp}`;
     }
     renderBattleCastStart(parsed, knownSpell);
+    const visualEvents = withCastGlyph(events, parsed, settings.reducedMotion);
     const duration = battlefield.animate(
       withApprovedSpellVfx(
-        withBlastImpactMaterials(events, parsed, settings.reducedMotion), parsed, settings.reducedMotion,
+        withBlastImpactMaterials(visualEvents, parsed, settings.reducedMotion), parsed, settings.reducedMotion,
       ),
       battleFx.handleCombatStep,
       finishTurn,
