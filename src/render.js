@@ -1,3 +1,4 @@
+import { drawBlastImpact, usesBlastImpact } from './blast-impact-vfx.js';
 import { hasBattleShape, drawBattleShape, drawBattleShield, drawBattleWard } from './battle-shape-vfx.js';
 import { approvedSpellVfxTime, approvedSpellVfxContact, drawApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
@@ -1792,7 +1793,23 @@ export class Battlefield {
         const center = blastX;
         const elem = event.element ?? 'blast';
         const blastMult = vfxScale(event);
-        if (event.spellVfx) {
+        const groundBlast = usesBlastImpact(event, this.settings.reducedMotion);
+        if (groundBlast) {
+          const origin = event.blastVfxOrigin;
+          if (fraction < .30 && hasBattleShape(origin, false)) {
+            const enemy = this.state.enemies[eventTargetIndex];
+            const y = this.getEnemyVisualMetrics(enemy, center, 146, 0)?.chest.y ?? 120;
+            g.save();
+            try {
+              g.globalAlpha *= .75 * (1 - fraction / .30);
+              drawBattleShape(g, origin, { x:76, y:120 },
+                { x:center, y, slot:eventTargetIndex, ward:false }, .78 + fraction * .54);
+            } finally {
+              g.restore();
+            }
+          }
+          drawBlastImpact(g, event, center, 146, fraction, event.hits);
+        } else if (event.spellVfx) {
           drawApprovedSpellVfx(g, event.spellVfx, center, 146, fraction);
         } else if (elem === 'meteor' && !this.settings.reducedMotion && fraction < 0.38) {
           const descent = fraction / 0.38;
@@ -1817,7 +1834,7 @@ export class Battlefield {
           this.drawExplosionVfx(center, 126, fraction, event.targets, positions, elem, scale, event.elements?.[1], Boolean(event.devastation));
           if (!this.settings.reducedMotion && elem === 'meteor') this.drawSpecialVfx('meteor', center, 140, (fraction - 0.38) / 0.62, blastMult);
         }
-        if (!event.spellVfx && !this.settings.reducedMotion && elem !== 'meteor' && elem !== 'blackhole') {
+        if (!groundBlast && !event.spellVfx && !this.settings.reducedMotion && elem !== 'meteor' && elem !== 'blackhole') {
           this.drawBlastAccents(center, 126, fraction, blastMult, event.elements?.length ? event.elements : [elem], Boolean(event.devastation), event.target === 'player');
         }
         for (const { damage, arrival, x: hitX, labelLift } of event.hits) {

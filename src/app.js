@@ -1,3 +1,4 @@
+import { withBlastImpactMaterials } from './blast-impact-vfx.js';
 import { withApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
 import { WORDS, STANDALONE_WORDS, FUSED_ELEMENTS, fireShieldLayers, parseSpell } from './words.js';
@@ -1058,7 +1059,9 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
     }
     renderBattleCastStart(parsed, knownSpell);
     const duration = battlefield.animate(
-      withApprovedSpellVfx(events, parsed, settings.reducedMotion),
+      withApprovedSpellVfx(
+        withBlastImpactMaterials(events, parsed, settings.reducedMotion), parsed, settings.reducedMotion,
+      ),
       battleFx.handleCombatStep,
       finishTurn,
     );
