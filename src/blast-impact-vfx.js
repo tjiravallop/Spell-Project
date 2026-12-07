@@ -26,10 +26,19 @@ export function usesBlastImpact(event, reducedMotion) {
 export function withBlastImpactMaterials(events, parsed, reducedMotion) {
   if (reducedMotion || !parsed?.ok) return events;
   const launched = new Map();
+  const blastShotTrails = parsed.spell.blastShot ? new Map() : null;
   let tagged = null;
   for (const [i, event] of events.entries()) {
-    if (event.type === 'projectile') launched.set(event.target, event);
+    if (event.type === 'projectile') {
+      launched.set(event.target, event);
+      const trail = event.form === 'blast' && blastShotTrails?.get(event.target);
+      if (trail) {
+        tagged ??= [...events];
+        tagged[i] = { ...event, blastVfxTail:trail };
+      }
+    }
     if (!usesBlastImpact(event, false)) continue;
+    blastShotTrails?.set(event.target, event);
     const projectile = launched.get(event.target);
     const shapeImpact = parsed.spell.form !== 'blast' && projectile && !projectile.blocked ? projectile : null;
     const source = projectile?.elements?.length ? projectile.elements : parsed.spell.elements;

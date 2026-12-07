@@ -23,9 +23,14 @@ function powerFor(event) {
   return event.grand ? 'grand' : event.large ? 'large' : 'normal';
 }
 
+function shapeFor(event) {
+  // Blast Shot produces the floor blast first, then a standard projectile event.
+  return event.form === 'blast' ? 'shot' : event.form;
+}
+
 function usesNeutralArt(event) {
   return (event.form === 'storm' && event.element === 'storm')
-    || (event.form === 'shot' && event.shellBlast && event.element === 'blast');
+    || (event.element === 'blast' && (event.form === 'blast' || (event.form === 'shot' && event.shellBlast)));
 }
 
 function neutralize(ctx, width, height) {
@@ -40,7 +45,7 @@ function neutralize(ctx, width, height) {
 }
 
 export function hasBattleShape(event, reducedMotion) {
-  return !reducedMotion && event?.type === 'projectile' && forms.has(event.form)
+  return !reducedMotion && event?.type === 'projectile' && forms.has(shapeFor(event))
     && (usesNeutralArt(event) || basic.includes(event.element) || (event.element && Object.hasOwn(art().VFX_DATA.elements, event.element)));
 }
 
@@ -82,7 +87,7 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
     frontAt: back ? event.frontContactFrac ?? .45 : null,
   };
   const options = {
-    shape:event.form, element, power:powerFor(event), palette:'spell', battleScene,
+    shape:shapeFor(event), element, power:powerFor(event), palette:'spell', battleScene,
     reduced:false, settings:{ ...VFX.defaults, size:event.lightPenalty ? .72 : 1 },
   };
   const t = clamp(progress);

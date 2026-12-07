@@ -542,6 +542,9 @@ export class Battlefield {
   eventContactDelay(index) {
     if (this.settings.reducedMotion) return 0;
     const event = this.events[index];
+    if (event.spellVfx === 'deathDevastation') {
+      return (this.eventEnds[index] - this.eventStart(index)) * approvedSpellVfxContact(event, 0);
+    }
     const contact = ['projectile', 'mirror-reflect', 'ember-thorns', 'storm-static', 'nether-curse', 'cosmic-echo'].includes(event.type)
       ? 0.65
       : event.type === 'attack' ? 0.62 : 0;
@@ -1739,16 +1742,21 @@ export class Battlefield {
           const impactX = targetMetrics ? targetMetrics.chest.x : x;
           const impactY = targetMetrics ? targetMetrics.chest.y : startY;
           const travel = Math.min(1, fraction / 0.65);
-          const target = event.blocked && ['shot', 'chakram', 'spear', 'axe'].includes(event.form)
+          const target = event.blocked && ['shot', 'blast', 'chakram', 'spear', 'axe'].includes(event.form)
             ? wardCenter - wardW / 2 + 3 : impactX;
           const px = Math.round(startX + (target - startX) * travel);
-          const arcLift = event.form === 'shot' ? Math.sin(travel * Math.PI) * 16 : 0;
+          const arcLift = ['shot', 'blast'].includes(event.form) ? Math.sin(travel * Math.PI) * 16 : 0;
           const py = Math.round(startY + (impactY - startY) * travel - arcLift);
 
           if (!castGlyph && !labShape && !this.settings.reducedMotion && fraction < 0.4 && pierceFromIdx < 0) {
             this.drawCastSigil(startX, startY, event.element, fraction / 0.4, projScale, secondColor, Boolean(event.elements?.[1]));
           }
           if (labShape) {
+            if (event.blastVfxTail && fraction < .35) {
+              const tail = event.blastVfxTail;
+              const center = this.blastX(tail, this.state.enemies[eventTargetIndex], x);
+              drawBlastImpact(g, tail, center, 146, .73 + fraction * .76, []);
+            }
             drawBattleShape(g, event, { x:startX, y:startY },
               { x:impactX, y:impactY, contactX:target, ward:event.blocked, slot:eventTargetIndex }, fraction);
           } else if (event.form === 'beam') {
@@ -1887,8 +1895,9 @@ export class Battlefield {
         const color = elementColor[elem] ?? ELEMENT_IMPACT.fire.primary;
         const dmgScale = vfxScale(event);
         if (event.amount > 0 && !this.settings.reducedMotion) {
-          if (event.spellVfx === 'death') drawApprovedSpellVfx(g, 'death', x, 146, fraction);
-          else if (elem === 'death') {
+          if (event.spellVfx === 'death' || event.spellVfx === 'deathDevastation') {
+            drawApprovedSpellVfx(g, event.spellVfx, x, 146, fraction);
+          } else if (elem === 'death') {
             this.drawDeathVfx(x, 122, fraction, now);
             this.drawSpecialVfx('death', x, 122, fraction, dmgScale);
           } else {
@@ -1896,7 +1905,10 @@ export class Battlefield {
             this.drawHitBurstVfx(x, 124, color, fraction, elem, now, dmgScale);
           }
         }
-        this.drawDamagePopup(x, this.settings.reducedMotion ? 0 : fraction, event, color);
+        if (event.spellVfx !== 'deathDevastation' || impact) {
+          this.drawDamagePopup(x, event.spellVfx === 'deathDevastation' ? (fraction - .48) / .52
+            : this.settings.reducedMotion ? 0 : fraction, event, color);
+        }
       }
 
       if (event.spellVfx === 'timestop') drawApprovedSpellVfx(g, 'timestop', 160, 139, fraction);

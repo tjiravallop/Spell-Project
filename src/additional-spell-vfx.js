@@ -745,11 +745,38 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     drawDissipationSmoke(targetX,y,smokeAmt,t);
    }
 
-   SpecialPreview.register('death',{
-    draw,
-    poses:[.22,.50,.84],
-    ms:1680
-   });
+   function drawDevastation(t){
+    draw(t);
+    const x=186,y=floor;
+    const charge=ease(step(t,.17,.39))*fade(t,.41,.54);
+    const hit=ease(step(t,.36,.49))*fade(t,.52,.70);
+    const recoil=ease(step(t,.49,.67)), drift=fade(t,.63,.99);
+
+    // A second, dim edge hugs the same cleave, then breaks into fragments.
+    for(let i=0;i<12;i++){
+     const a=Math.PI*.74+i*.26, r=14+44*recoil+rnd(i,102)*4;
+     const p=at(x,y-24,r,r*.61,a);
+     if(p[1]>y+1)continue;
+     if(hit>.01){
+      arc(x,y-24,r,r*.61,a-.14,a+.12,death[3],hit*.56,3);
+      arc(x,y-24,r,r*.61,a-.11,a+.09,death[5],hit*.86);
+     }
+     const side=i%2?-1:1, gap=2+rnd(i,104)*5;
+     const shard=[[p[0]-side*gap,p[1]+3],p,[p[0]+side*gap*.6,p[1]-gap*.3]];
+     poly(shard,death[3+i%2],recoil*drift*(.43+.49*rnd(i,103)));
+    }
+    for(const side of [-1,1])for(let i=0;i<6;i++){
+     const d=(13+i*7+rnd(i,106)*10)*recoil, yy=y+1+rnd(i,107)*8;
+     const p=[x+side*d,yy],q=[p[0]+side*5,yy-1],end=[q[0]+side*(7+i),yy+2];
+     line(p,q,death[4],hit*.60+recoil*drift*.45);
+     line(q,end,death[2],recoil*drift*.71);
+     if(i%3===0)dot(p[0]-side*2,yy-6,0,death[5],drift*recoil*.63);
+    }
+    if(charge>.01)arc(x,y-2,28,5,Math.PI*.13,Math.PI*.90,death[4],charge*.61);
+   }
+
+   SpecialPreview.register('death',{draw});
+   SpecialPreview.register('deathDevastation',{draw:drawDevastation});
   })();
 
   /* Procedural 16-bit Canvas 2D reconstruction of the `timestop` special spell. */
