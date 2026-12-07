@@ -1888,10 +1888,11 @@ export class Battlefield {
 
       if (event.spellVfx === 'timestop') drawApprovedSpellVfx(g, 'timestop', 160, 139, fraction);
       if (event.spellVfx === 'ascension') drawApprovedSpellVfx(g, 'ascension', 51, 146, fraction);
+      if (event.spellVfx === 'fillMana') drawApprovedSpellVfx(g, 'fillMana', 51, 146, fraction, event.recoveryVfx);
 
       if (event.type === 'heal') {
         const px = event.target === 'player' ? 51 : x;
-        if (event.spellVfx) drawApprovedSpellVfx(g, event.spellVfx, px, 146, fraction);
+        if (event.spellVfx) drawApprovedSpellVfx(g, event.spellVfx, px, 146, fraction, event.recoveryVfx);
         else this.drawHealVfx(px, 146, fraction, now, event);
         if (!event.spellVfx && event.source === 'player' && !this.settings.reducedMotion) this.drawHealingSigil(px, 146, fraction, event.healKind, vfxScale(event));
         const healEdge = event.healKind === 'grand' ? C[31] : event.source !== 'player' ? C[22] : C[26];

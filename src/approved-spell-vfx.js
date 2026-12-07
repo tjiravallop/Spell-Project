@@ -4,7 +4,8 @@ import { registerAdditionalSpellVfx } from './additional-spell-vfx.js';
 // The battlefield supplies the actors, positions and event progress.
 const painters = new WeakMap();
 const visuals = Object.freeze({
-  fill: { recipe: 'fill blood', ms: 660, x: 142, scale: .88, type: 'heal' },
+  fill: { ms: 720, x: 142, scale: .88, type: 'heal' },
+  fillMana: { ms: 720, x: 160, scale: .91, type: 'mana-refund' },
   blast: { recipe: 'blast', ms: 680, x: 186, scale: .76, type: 'blast', element: 'blast', peak: .43 },
   detonate: { recipe: 'blast shield fire', ms: 820, x: 160, scale: .64, type: 'blast', element: 'fire', target: 'player', peak: .39 },
   blackhole: { recipe: 'blackhole', ms: 880, x: 191, scale: .84, type: 'blackhole-open' },
@@ -12,14 +13,14 @@ const visuals = Object.freeze({
   timestop: { recipe: 'timestop', ms: 940, x: 160, scale: 1, type: 'timestop' },
   ascension: { recipe: 'ascension', ms: 980, x: 160, scale: .86, type: 'ascension' },
   meteor: { recipe: 'meteor', ms: 950, x: 196, scale: .85, type: 'blast', element: 'meteor', peak: .58 },
-  heal: { recipe: 'heal self', ms: 730, x: 160, scale: .83, type: 'heal' },
+  heal: { ms: 730, x: 160, scale: .87, type: 'heal' },
   empower: { recipe: 'empower fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'empower' },
   bless: { recipe: 'bless fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'bless' },
 });
-const keysByRecipe = new Map(Object.entries(visuals).map(([id, data]) => [data.recipe, id]));
+const keysByRecipe = new Map(Object.entries(visuals).filter(([, data]) => data.recipe).map(([id, data]) => [data.recipe, id]));
 
 export function approvedSpellVfxTime(event) {
-  return visuals[event.spellVfx]?.ms ?? null;
+  return event.recoveryVfx?.pulse ? 430 : visuals[event.spellVfx]?.ms ?? null;
 }
 
 export function approvedSpellVfxContact(event, arrival) {
@@ -29,15 +30,28 @@ export function approvedSpellVfxContact(event, arrival) {
 
 export function withApprovedSpellVfx(events, parsed, reducedMotion) {
   if (reducedMotion || !parsed?.ok) return events;
-  const kind = keysByRecipe.get(parsed.ids?.join(' '));
+  const { spell } = parsed;
+  const recovery = spell.form === 'heal' ? 'heal'
+    : spell.form === 'fill' ? (spell.resource === 'mana' ? 'fillMana' : 'fill') : null;
+  const kind = recovery ?? keysByRecipe.get(parsed.ids?.join(' '));
   if (!kind) return events;
   const { type, source, target, element } = visuals[kind];
   const matches = event => event?.type === type && (!source || event.source === source)
     && (!target || event.target === target) && (!element || event.element === element)
-    && (type !== 'heal' || (event.source === 'player' && event.target === 'player'));
-  const index = events.findIndex(matches);
+    && (type !== 'heal' || (event.source === 'player' && event.target === 'player'))
+    && (kind !== 'fillMana' || event.restored === true);
+  const index = events.findIndex(event => matches(event) && (!recovery || !event.nextTurn));
   if (index < 0) return events;
   const tagged = [...events];
+  if (recovery) {
+    const profile = { power:spell.grand ? 3 : spell.large ? 1.8 : 1, pair:parsed.ids?.includes('pair') };
+    tagged[index] = { ...events[index], spellVfx: kind, recoveryVfx: profile };
+    if (kind === 'heal' && spell.nextHealing) {
+      const regen = events.findIndex((event, i) => i > index && event.nextTurn && matches(event));
+      if (regen >= 0) tagged[regen] = { ...events[regen], spellVfx: kind, recoveryVfx: { ...profile, pulse:true } };
+    }
+    return tagged;
+  }
   let i = index;
   do {
     tagged[i] = { ...events[i], spellVfx: kind };
@@ -46,7 +60,7 @@ export function withApprovedSpellVfx(events, parsed, reducedMotion) {
   return tagged;
 }
 
-export function drawApprovedSpellVfx(ctx, kind, x, y, t) {
+export function drawApprovedSpellVfx(ctx, kind, x, y, t, recovery) {
   let paint = painters.get(ctx);
   if (!paint) {
     paint = makePainter(ctx);
@@ -56,9 +70,12 @@ export function drawApprovedSpellVfx(ctx, kind, x, y, t) {
   ctx.save();
   try {
     ctx.translate(x, y);
-    ctx.scale(scale, scale);
+    // Status artwork hugs the player at the left edge, so scale its spread without
+    // lifting the focal point off the actor on Large or Grand.
+    const size = recovery ? (recovery.pulse ? .86 : Math.sqrt(recovery.power)) : 1;
+    ctx.scale(scale * size, scale);
     ctx.translate(-anchor, -139);
-    paint[kind](Math.min(1, Math.max(0, t)));
+    paint[kind](Math.min(1, Math.max(0, t)), recovery);
   } finally {
     ctx.restore();
   }
@@ -173,50 +190,27 @@ function makePainter(g) {
   }
  }
  function fill(t){
-  const x=142,y=floor,close=ease(step(t,.57,.79)),wind=ease(step(t,.02,.34)),peak=step(t,.15,.47),out=fade(t,.74,1);
-  const orbX=mix(x+24,x+1,close),orbY=mix(y-36-20*peak,y-30,close),radius=(2+13*peak)*(1-.8*close);
-  const strands=pass=>{
-   for(let j=0;j<5;j++){
-    let prev;
-    for(let i=0;i<=52;i++){
-     const v=i/52, a=v*tau*(.72+j*.058)+j*1.07-t*1.8;
-     const reach=(.19+v*.81)*(1-.80*close)*(73+j*5)*(1-.24*wind);
-     const orbit=step(t,.21,.43);
-     const direction=j*tau/5+v*.41+t*.8;
-     const hx=orbX+mix(Math.cos(direction),Math.cos(a),orbit)*reach;
-     const hy=orbY+mix(Math.sin(direction)*.65,Math.sin(a)*.37,orbit)*reach+v*(j-1.6)*15*orbit;
-     const front=Math.sin(a)>.12, weight=Math.sin(v*Math.PI)*out*ease(t/.13);
-     const pos=[hx,hy];
-     if(i&&front===pass){
-      const thickness=(.8+peak*(j%2?1.4:4.3)*Math.sin(v*Math.PI))*(.8+.2*Math.sin(i*.35+j));
-      const shift=Math.sin(v*8+j)*thickness*.24;
-      fineStroke([prev,pos],ruby[2],weight*.33,thickness+1.8);
-      fineStroke([[prev[0],prev[1]+shift],[hx,hy+shift]],ruby[3],weight*.66,thickness);
-      fineStroke([[prev[0],prev[1]-thickness*.21],[hx,hy-thickness*.21]],ruby[4],weight*(.31+.45*peak),Math.max(.55,thickness*.30));
-      if((i+j*3)%12<4)fineStroke([prev,pos],ruby[5],weight*.63,.66);
-      if((i+j*2)%13===0){
-       halo(hx,hy,5,ruby[4],weight*.37);
-       spark(hx,hy,1+(j%3===0?1:0),ruby,weight*.79);
-      }
-      if(i%2===0){
-       const offset=(rnd(i,j)-.5)*(5+thickness);
-       dot(hx+offset,hy+offset*.64,0,ruby[i%7?3:5],weight*(.33+rnd(i,j+1)*.54));
-      }
-     }
-     prev=pos;
-    }
-   }
-  };
-  strands(false);strands(true);
-  const presence=ease(t/.13)*out;
-  for(let i=0;i<44;i++){
-   const a=rnd(i,1)*tau+t*(i%2?-1.2:1.2),dist=(20+rnd(i,2)*79)*(1-.73*close);
-   const p=at(orbX,orbY,dist,dist*.70,a);
-   const glow=(.42+.58*Math.abs(Math.sin(t*17+i)))*presence;
-   dot(...p,rnd(i,3)>.89?1:0,ruby[i%4===0?5:3],glow);
+  const x=142,y=floor;
+  const close=ease(step(t,.57,.83)),peak=ease(step(t,.18,.46));
+  const presence=ease(step(t,.02,.18))*fade(t,.81,1);
+  const orbX=mix(x+25,x+2,close),orbY=mix(y-27-15*peak,y-30,close);
+  const radius=(.9+9*peak)*(1-.90*close);
+  const hand=[x+20,y-29],orb=[orbX,orbY];
+  for(let i=0;i<2;i++){
+   const tether=Array.from({length:11},(_,j)=>flow(hand,orb,(i?1:-1)*6,j/10));
+   fineStroke(tether,ruby[2+i],presence*peak*(1-close)*.77,.86);
   }
-  halo(orbX,orbY,radius+16,ruby[3],presence*.50);
-  halo(orbX-2,orbY-4,radius+6,ruby[4],presence*.42);
+  for(let i=0;i<17;i++){
+   const a=rnd(i,1)*tau+t*.95,spread=(15+rnd(i,2)*32)*(1-.78*peak+.43*close);
+   const outer=at(orbX,orbY,spread,spread*.70,a),u=(t*1.7+i*.17)%1;
+   const point=flow(outer,orb,(i%2?1:-1)*3.4,u);
+   const glow=presence*(.38+.62*Math.sin(u*Math.PI));
+   const tail=flow(outer,orb,(i%2?1:-1)*3.4,Math.max(0,u-.16));
+   fineStroke([tail,point],ruby[3],glow*.75,.66);
+   dot(...point,i%6===0?1:0,ruby[i%4===0?5:4],glow);
+  }
+  halo(orbX,orbY,radius+10,ruby[3],presence*.34);
+  halo(orbX-2,orbY-4,radius+4,ruby[4],presence*.30);
   for(let gy=-Math.ceil(radius);gy<=radius;gy++)for(let gx=-Math.ceil(radius);gx<=radius;gx++){
    const nx=gx/radius,ny=gy/radius,z2=1-nx*nx-ny*ny;
    if(z2<0)continue;
@@ -231,20 +225,112 @@ function makePainter(g) {
    g.globalAlpha=1;
   }
   if(radius>3){
-   for(let k=0;k<4;k++){
+   for(let k=0;k<2;k++){
     const points=Array.from({length:31},(_,i)=>{
      const angle=mix(.19,4.74,i/30)+t*6+k*.61;
      return at(orbX,orbY,radius*(1+.12*k),radius*(.43+k*.15),angle);
     });
     fineStroke(points,ruby[3+k%3],presence*(.67-k*.09),.68+k%2*.34);
    }
-   for(let i=0;i<37;i++){
+   for(let i=0;i<15;i++){
     const a=rnd(i,1)*tau+t*4,d=radius*(.51+rnd(i,2)*.90);
     dot(...at(orbX,orbY,d,d,a),0,ruby[i%5?5:6],presence*(.38+rnd(i,3)*.55));
    }
   }
-  spark(orbX-radius*.23,orbY-radius*.49,Math.round(2+radius*.26+3*close),ruby,presence);
+  spark(orbX-radius*.23,orbY-radius*.49,Math.round(1+radius*.18+2*close),ruby,presence*.82);
  }
+
+ function heal(t, { pair=false, pulse=false } = {}){
+  const x=160,y=floor;
+  const mist=['#1b473a','#3f8f74','#70c9a5','#a6efca','#e9fff1'];
+  const fadeOut=fade(t,.70,1);
+  const light=ease(step(t,.06,.29))*fadeOut;
+  const head=ease(step(t,.09,.53));
+  const tail=ease(step(t,.53,.92));
+  for(let band=0;band<2;band++){
+   let previous;
+   for(let i=0;i<=52;i++){
+    const u=i/52;
+    const angle=u*tau*.94+band*Math.PI+.45-t*.38;
+    const reach=24*(1-u*.40);
+    const pt=[x+Math.cos(angle)*reach,y-1-u*49+Math.sin(angle)*4];
+    if(previous && u>=tail && u<=head){
+     const shine=light*Math.sin(u*Math.PI)**.45;
+     const thickness=.75+2.25*Math.sin(u*Math.PI)**1.2;
+     fineStroke([previous,pt],mist[0],shine*.56,thickness+1.75);
+     fineStroke([previous,pt],mist[band+1],shine*.87,thickness);
+     if((i+band*5)%10<7)fineStroke([[previous[0],previous[1]-.62],[pt[0],pt[1]-.62]],mist[3],shine*.83,.65);
+     if(i%7===0)dot(pt[0]+(i%3-1)*2,pt[1]-2,0,mist[4],shine*.48);
+    }
+    previous=pt;
+   }
+  }
+  const marks=pair?[{px:x+7,dy:31,at:.32},{px:x-10,dy:38,at:.50}]:[{px:x+7,dy:33,at:.33}];
+  for(const {px,dy,at:begin} of marks){
+   const life=ease(step(t,begin,begin+.12))*fade(t,begin+.18,begin+.33);
+   const size=pulse?3:5,cy=y-dy;
+   halo(px,cy,size*2,mist[2],life*.42);
+   fineStroke([[px-size,cy],[px+size,cy]],mist[3],life,.92);
+   fineStroke([[px,cy-size],[px,cy+size]],mist[3],life,1.1);
+   dot(px,cy,1,mist[4],life);
+  }
+  for(let i=0;i<15;i++){
+   const a=ease(step(t,.15+i*.016,.50+i*.016))*fade(t,.70+i*.007,.98);
+   const xx=x+(rnd(i,12)-.5)*(25+24*t),yy=y-6-rnd(i,13)*25-t*(16+rnd(i,14)*33);
+   dot(xx,yy,i%6===0?1:0,mist[3+i%2],a*(.46+rnd(i,15)*.54));
+  }
+ }
+
+ function fillMana(t){
+  const x=160,y=floor,hand=[x+19,y-28];
+  const blue=['#292a62','#535aaf','#748fff','#a5cbff','#e7efff'];
+  const rise=ease(step(t,.11,.40)), drain=ease(step(t,.58,.89));
+  const presence=ease(step(t,.02,.19))*fade(t,.81,1);
+  const cx=hand[0]+4*(1-drain),cy=hand[1]-15*rise*(1-drain);
+  const radius=8+13*rise;
+  const orbitIn=ease(step(t,.16,.42))*fade(t,.58,.83);
+  for(let seg=0;seg<4;seg++){
+   const a=seg*tau/4+t*1.7;
+   const points=Array.from({length:14},(_,i)=>{
+    const theta=a+i*.081;
+    return [cx+Math.cos(theta)*radius,cy+Math.sin(theta)*8-Math.cos(theta)*4];
+   });
+   fineStroke(points,blue[1+seg%2],orbitIn*.63,.82);
+   fineStroke(points.slice(2,10),blue[3],orbitIn*.68,.60);
+  }
+  for(let i=0;i<3;i++){
+   const angle=i*tau/3+t*2.7-.8;
+   const end=[cx+Math.cos(angle)*radius,cy+Math.sin(angle)*9-(i===0?6:0)];
+   const u=ease(step(t,.58+i*.04,.83+i*.036));
+   const pos=flow(end,hand,-4-i*2,u);
+   const h=(i===0?8:5.5)*(.28+.72*rise)*(1-u*.79), w=h*(.47+.11*Math.sin(t*13+i));
+   const [xx,yy]=pos, top=[xx,yy-h],left=[xx-w,yy],right=[xx+w,yy],bottom=[xx,yy+h],mid=[xx+.35,yy-1];
+   const alpha=presence*fade(u,.71,1);
+   halo(xx,yy,h*1.65,blue[2],alpha*.30);
+   poly([top,left,bottom,mid],blue[1],alpha);
+   poly([top,mid,right],blue[3],alpha);
+   poly([mid,right,bottom],blue[2],alpha);
+   fineStroke([left,top,right,bottom,mid,top],blue[4],alpha*.82,.72);
+   const stream=Math.sin(u*Math.PI)*presence;
+   if(stream>.02){
+    const beads=Array.from({length:8},(_,j)=>flow(end,hand,-4-i*2,mix(Math.max(0,u-.37),u,j/7)));
+    fineStroke(beads,blue[2],stream*.54,1.8);
+    fineStroke(beads,blue[4],stream*.92,.69);
+   }
+  }
+  const received=ease(step(t,.73,.84))*fade(t,.87,.99);
+  halo(...hand,11,blue[2],received*.47);
+  for(let i=0;i<15;i++){
+   const a=i*2.039+t*2.5;
+   const rr=(12+28*rnd(i,48))*(1-drain*.68);
+   const pos=at(cx,cy,rr,rr*.76,a);
+   const alpha=presence*(.30+rnd(i,51)*.46);
+   if(i%5===0){
+    fineStroke([[pos[0]-2,pos[1]],pos,[pos[0]+2,pos[1]],[pos[0],pos[1]-2],[pos[0],pos[1]+2]],blue[3],alpha,.60);
+   }else dot(...pos,0,blue[2+i%3],alpha);
+  }
+ }
+
  function pressureRim(x,y,rx,u,flash,back){
   const angle=back?Math.PI:0;
   const life=fade(u,.14,.96), count=back?19:27;
@@ -428,7 +514,7 @@ function makePainter(g) {
   spark(x,y-3,Math.round(5+12*flash),ember,flash*.86);
  }
  function mixPoint(a,b,u){return [mix(a[0],b[0],u),mix(a[1],b[1],u)];}
- const effects = { fill, blast, detonate };
+ const effects = { fill, fillMana, heal, blast, detonate };
  const helpers = { tau, clamp, step, ease, fade, mix, mixPoint, rnd, at, px, dot, line, path, poly, arc, wedge, spark, floor, g };
  registerAdditionalSpellVfx({ helpers, register(id, { draw }) { effects[id] = draw; } });
  return effects;

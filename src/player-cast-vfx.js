@@ -4,6 +4,11 @@ import { getElementComponents, getFusedElementFromComponents } from './words.js'
 const tau = Math.PI * 2;
 const clamp = n => Math.max(0, Math.min(1, n));
 const neutral = { dark:'#3d394b', mid:'#77738e', hot:'#a9a6bd', light:'#dedbec', core:'#fffaff' };
+const recoveryGlyph = {
+  heal: { mid:'#3f8f74', hot:'#70c9a5', light:'#a6efca', core:'#e9fff1' },
+  blood: { mid:'#930e37', hot:'#ed2954', light:'#ff7690', core:'#fff0e4' },
+  mana: { mid:'#535aaf', hot:'#748fff', light:'#a5cbff', core:'#e7efff' },
+};
 const prepared = {
   blackhole:'blackhole-open', death:'damage', meteor:'blast', blast:'blast',
   ascension:'ascension', timestop:'timestop', shield:'shield', heal:'heal',
@@ -34,6 +39,7 @@ export function withCastGlyph(events, parsed, reducedMotion) {
   const marked = [...events];
   marked[index] = { ...cast, castGlyph: {
     elements, ground: spell.type !== 'attack' && spell.form !== 'empower',
+    recovery: spell.form === 'heal' ? 'heal' : spell.form === 'fill' ? spell.resource : undefined,
     scale: spell.grand ? 1.45 : spell.large ? 1.22 : 1,
   } };
   return marked;
@@ -91,7 +97,7 @@ export function drawCastGlyph(g, glyph, x, baseline, t) {
   const cy = glyph.ground ? baseline + 1 : baseline - 28;
   const rx = (glyph.ground ? 23 : 7.5) * glyph.scale * (.72 + .28 * open);
   const ry = (glyph.ground ? 5.4 : 16.5) * glyph.scale * (.72 + .28 * open);
-  const colors = palettes(glyph.elements);
+  const colors = glyph.recovery ? [recoveryGlyph[glyph.recovery] ?? neutral] : palettes(glyph.elements);
   g.save();
   try {
     for (let i = 0; i < 8; i++) {
