@@ -1630,11 +1630,9 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
    } = SpecialPreview.helpers;
 
    const ember = ['#381c1a', '#6e291d', '#a3421d', '#e46220', '#ff8c27', '#ffc358', '#fff1b6'];
-   const magePal = ['#341425', '#59112e', '#930e37', '#c81143', '#ff8c27', '#ffc358', '#fff1b6'];
    const smokePal = ['#2a1d24', '#38252c', '#4b2e33', '#613636'];
 
    const TX = 196;
-   const MAGE_X = 36;
    const IMPACT_T = 0.58;
 
    // Deterministic flying boulder specs matching Panel 2 composition.
@@ -1664,58 +1662,6 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
      seed: 200 + i * 7
     };
    });
-
-
-
-
-
-   function drawSummonRing(cx, cy, rx, ry, t, alpha, shockFade = 1) {
-    if (alpha <= 0 || rx < 2) return;
-    for (let k = 0; k < 2; k++) {
-     arc(cx, cy, rx * (0.96 - k * 0.14), ry * (1.06 - k * 0.16), 0, tau, ember[2 - k], alpha * 0.28 * shockFade, 4);
-    }
-    const irx = rx * 0.80, iry = ry * 0.76;
-    arc(cx, cy, irx, iry, 0, tau, ember[3], alpha * 0.78 * shockFade, 1);
-    for (let i = 0; i < 16; i++) {
-     const a = i * tau / 16 + t * 0.7;
-     const p1 = at(cx, cy, irx * 0.94, iry * 0.94, a);
-     const p2 = at(cx, cy, irx * 1.04, iry * 1.04, a);
-     line(p1, p2, i % 4 === 0 ? ember[5] : ember[4], alpha * 0.75 * shockFade);
-    }
-    arc(cx, cy, rx, ry, 0, tau, ember[3], alpha * 0.74, 3);
-    arc(cx, cy, rx, ry, 0, tau, ember[4], alpha * 0.95, 2);
-    arc(cx, cy, rx, ry, 0.05, Math.PI - 0.05, ember[5], alpha * 0.96, 1);
-    arc(cx, cy, rx * 0.99, ry * 0.98, 0.35, Math.PI - 0.35, ember[6], alpha * 0.90, 1);
-
-    const cardinals = [
-     [cx - rx, cy, 2],
-     [cx + rx, cy, 2],
-     [cx, cy + ry, 3],
-     [cx, cy - ry, 1]
-    ];
-    for (const [sx, sy, sz] of cardinals) {
-     poly([[sx - sz - 1, sy], [sx, sy - sz], [sx + sz + 1, sy], [sx, sy + sz]], ember[5], alpha * shockFade * 0.85);
-     spark(sx, sy, sz, ember, alpha * (sz === 3 ? 1 : 0.88) * shockFade);
-    }
-   }
-
-   function drawHeatColumns(cx, cy, rx, ry, t, alpha) {
-    if (alpha <= 0) return;
-    for (let i = 0; i < 20; i++) {
-     const a = (i / 20) * tau + (rnd(i, 1) - 0.5) * 0.16;
-     const p = at(cx, cy, rx * (0.68 + rnd(i, 2) * 0.34), ry * (0.72 + rnd(i, 3) * 0.28), a);
-     const h = 16 + rnd(i, 4) * 38;
-     const pulse = 0.55 + 0.45 * Math.sin(t * 11 + i * 1.7);
-     const w = i % 4 === 0 ? 2 : 1;
-     line(p, [p[0], p[1] - h * 0.45], ember[3], alpha * 0.38 * pulse, w);
-     line([p[0], p[1] - h * 0.45], [p[0], p[1] - h], ember[2], alpha * 0.20 * pulse, 1);
-     if (i % 2 === 0) {
-      const rise = (t * (1.1 + rnd(i, 5) * 0.9) + rnd(i, 6)) % 1;
-      const sy = p[1] - rise * (h + 14);
-      px(p[0], sy, rise < 0.38 ? ember[5] : ember[4], 1, 1);
-     }
-    }
-   }
 
    // Shared procedural faceted magma-cracked rock renderer (giant meteor & debris boulders).
    function drawMagmaRock(cx, cy, rx, ry, angle, seed, heat, alpha, isMeteor = false) {
@@ -1902,15 +1848,6 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     }
    }
 
-   function drawSkyRift(x, y, open, alpha) {
-    if (open <= 0 || alpha <= 0) return;
-    const rx = 24 * open, ry = 7 * open;
-    dot(x, y, rx * 0.55, ember[2], alpha * 0.32);
-    poly([[x - rx, y - 4 * open], [x, y - ry], [x + rx, y + 4 * open], [x, y + ry]], ember[3], alpha * 0.72);
-    poly([[x - rx * 0.7, y - 2 * open], [x, y - ry * 0.55], [x + rx * 0.7, y + 2 * open], [x, y + ry * 0.55]], ember[5], alpha * 0.92);
-    spark(x, y, Math.round(3 + 4 * open), ember, alpha);
-   }
-
    function drawFloorFissures(cx, cy, spread, heat, alpha) {
     if (alpha <= 0) return;
     // Organic radial crater fissures fanning across the stone floor from the exact impact center.
@@ -2049,76 +1986,102 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     }
    }
 
-   function draw(t) {
-    const preImpact = t < IMPACT_T;
-    const ringIn = ease(step(t, 0.0, 0.14));
-    const ringFade = preImpact ? 1 : fade(t, IMPACT_T + 0.20, 0.98);
-    const u = step(t, IMPACT_T, 1.0);
-    const flash = preImpact ? 0 : fade(u, 0.06, 0.45);
-
-    const riftIn = ease(step(t, 0.21, 0.28)) * fade(t, 0.33, 0.43);
-    if (riftIn > 0.01) {
-     drawSkyRift(64, 18, 0.65 + 0.45 * riftIn, riftIn * 0.92);
-    }
-
-    const ringExpand = preImpact ? 0 : ease(step(u, 0.0, 0.50));
-    const ringRx = mix(68, 108, ringExpand);
-    const ringRy = mix(9.2, 11.8, ringExpand);
-    drawSummonRing(TX, floor + 1, ringRx, ringRy, t, ringIn * ringFade, preImpact ? 1 : fade(u, 0.18, 0.90));
-
-    if (preImpact || u < 0.08) {
-     const colAlpha = ringIn * (preImpact ? 1 : fade(u, 0.0, 0.08));
-     drawHeatColumns(TX, floor + 1, ringRx, ringRy, t, colAlpha);
-    }
-
-    if (t >= 0.24 && t <= IMPACT_T + 0.02) {
-     const mProg = step(t, 0.24, IMPACT_T);
-     const flight = mix(mProg, mProg * mProg, 0.30);
-     const startPos = [48, -22];
-     const endPos = [TX - 6, floor - 10];
-     const mx = mix(startPos[0], endPos[0], flight);
-     const my = mix(startPos[1], endPos[1], flight);
-     const angle = Math.atan2(endPos[1] - startPos[1], endPos[0] - startPos[0]);
-     const mAlpha = ease(step(t, 0.24, 0.29)) * (t < IMPACT_T ? 1 : fade(t, IMPACT_T, IMPACT_T + 0.02));
-     const rockRx = 33, rockRy = 21;
-
-     drawMeteorWake(mx, my, rockRx, rockRy, angle, t, mAlpha);
-     drawMagmaRock(mx, my, rockRx, rockRy, angle, 7, 0.96, mAlpha, true);
-
-     const ca = Math.cos(angle), sa = Math.sin(angle);
-     const toW = (lx, ly) => [mx + lx * ca - ly * sa, my + lx * sa + ly * ca];
-     for (const s of [-1, 1]) {
-      line(toW(rockRx * 0.50, s * rockRy * 0.78), toW(-rockRx * 0.90, s * rockRy * 0.96), ember[4], mAlpha * 0.72, 2);
-      line(toW(rockRx * 0.68, s * rockRy * 0.68), toW(-rockRx * 0.25, s * rockRy * 0.88), ember[6], mAlpha * 0.70, 1);
+   function surfaceWave(x, y, radius, depth, t, alpha, warning=false) {
+    if (alpha <= 0) return;
+    for(let i=0;i<21;i++){
+     const a=i*tau/21, r=radius*(.90+.14*rnd(i,170));
+     const sweep=(warning?.12:.16)+rnd(i,171)*.12;
+     const width=warning?1:(i<11?2:1);
+     arc(x,y,r,depth,a+t*.18,a+t*.18+sweep,ember[2],alpha*.63,width+1);
+     arc(x,y,r,depth,a+t*.18+.025,a+t*.18+sweep,ember[warning?4:i<11?6:5],alpha*(.57+.41*rnd(i,172)),width);
+     if(i%3===0){
+      const [px1,py1]=at(x,y,r+3,depth+1,a+.17);
+      dot(px1,py1,0,ember[4],alpha*.65);
      }
     }
-
-    if (t >= IMPACT_T) {
-     const impFade = fade(u, 0.68, 0.98);
-     drawFloorFissures(TX, floor, ease(step(u, 0.0, 0.34)), fade(u, 0.36, 0.98), impFade);
-
-     if (u < 0.22) {
-      const dProg = ease(u / 0.22);
-      const dFade = fade(u, 0.05, 0.22);
-      const drx = mix(24, 96, dProg), dry = mix(18, 62, dProg);
-      const domePts = Array.from({ length: 24 }, (_, i) => at(TX, floor + 1, drx * 0.62, dry * 0.62, Math.PI + (i / 23) * Math.PI));
-      poly(domePts, ember[5], dFade * 0.36);
-      arc(TX, floor + 1, drx, dry, Math.PI, tau, ember[4], dFade * 0.90, 3);
-      arc(TX, floor + 1, drx * 0.92, dry * 0.90, Math.PI, tau, ember[6], dFade * 0.95, 2);
-     }
-
-     drawImpactPlume(TX, floor, u, flash, 1);
-    }
-
-    const casterLit = preImpact ? ringIn * 0.35 : 0.4 + 0.6 * flash;
-
    }
 
-   SpecialPreview.register('meteor', {
-    draw,
-    poses: [0.18, 0.48, 0.78],
-    ms: 2100
-   });
+   function drawScar(t, lower=1) {
+    const a=fade(t,.15,1)*lower,heat=fade(t,.04,.79);
+    drawFloorFissures(TX,floor,.82,heat*.7,a*.69);
+    for(let i=0;i<RUBBLE.length;i++){
+     const r=RUBBLE[i];
+     if(i%3===0)continue;
+     drawMagmaRock(TX+r.ox,floor+r.oy,r.rx,r.ry,(i%2?1:-1)*.25,r.seed,.33*heat,a*.96,false);
+    }
+    for(let i=0;i<14;i++){
+     const x=TX+(rnd(i,188)-.5)*57+Math.sin(i+t*8)*4;
+     const y=floor-2-(3+rnd(i,189)*24)*t-rnd(i,190)*6;
+     dot(x,y,0,ember[i%5===0?5:3],a*(.4+.6*rnd(i,191)));
+    }
+   }
+
+   function drawDevastation(t) {
+    const glow=ease(step(t,.06,.25))*fade(t,.42,.92);
+    const spread=ease(step(t,.09,.65));
+    drawScar(.24+t*.70,.88);
+    for(let i=0;i<14;i++){
+     const a=.11+i*(Math.PI-.22)/13;
+     const reach=(59+rnd(i,192)*73)*spread;
+     const [sx,sy]=at(TX,floor+2,4,2,a);
+     const k=[TX+Math.cos(a)*reach*.44+(rnd(i,194)-.5)*8,floor+3+Math.sin(a)*reach*.09];
+     const m=[TX+Math.cos(a)*reach*.74+(rnd(i,195)-.5)*11,floor+6+Math.sin(a)*reach*.16];
+     const end=[TX+Math.cos(a)*reach,floor+6+Math.sin(a)*reach*.22];
+     const branch=[m[0]+Math.cos(a+.9)*reach*.22,m[1]+2+rnd(i,197)*4];
+     line([sx,sy],k,'#190d14',glow*.95,3);
+     line(k,m,'#1f141b',glow*.95,2);
+     line(m,end,'#1b1118',glow*.85,2);
+     line([sx,sy],k,ember[5],glow*.88);
+     line(k,m,ember[4],glow*.91);
+     line(m,end,ember[2],glow*.76);
+     if(i%2===0)line(m,branch,ember[3],glow*.74);
+    }
+    const front=ease(step(t,.14,.63)), flash=fade(t,.22,.63)*ease(step(t,.13,.24));
+    surfaceWave(TX,floor+3,15+111*front,3+8*front,t,flash*.95);
+    for(let i=0;i<22;i++){
+     const side=i%2?1:-1, u=ease(step(t,.13+i*.008,.71));
+     const x=TX+side*(12+104*rnd(i,198))*u, y=floor-3-Math.sin(u*Math.PI)*(5+12*rnd(i,199));
+     const life=glow*(.35+.65*rnd(i,200));
+     if(i%6===0)drawMagmaRock(x,y,1.8+rnd(i,201)*2.1,2,i*t,i+181,flash*.31,life,false);
+     else line([x,y],[x-side*3,y+1],ember[3+i%3],life);
+    }
+   }
+
+   function draw(t) {
+    const preImpact=t<IMPACT_T, u=step(t,IMPACT_T,1);
+    const warm=ease(step(t,.015,.19));
+    if(preImpact){
+     const radius=42+7*ease(step(t,.30,IMPACT_T));
+     surfaceWave(TX,floor+1,radius,5.0,t,warm*.82,true);
+    }
+    if(t>=.19&&t<IMPACT_T+.015){
+     const motion=step(t,.19,IMPACT_T), flight=.72*motion+.28*motion*motion;
+     const start=[TX-89,-22], end=[TX-4,floor-12];
+     const x=mix(start[0],end[0],flight), y=mix(start[1],end[1],flight);
+     const angle=Math.atan2(end[1]-start[1],end[0]-start[0]);
+     const a=ease(step(t,.19,.26))*fade(t,IMPACT_T,IMPACT_T+.015);
+     const rx=26, ry=17;
+     drawMeteorWake(x,y,rx,ry,angle,t,a*.92);
+     drawMagmaRock(x,y,rx,ry,angle,7,.96,a,true);
+    }
+    if(preImpact)return;
+    const spread=ease(step(u,0,.55));
+    const flash=fade(u,.065,.38);
+    const ringRadius=17+80*spread;
+    drawFloorFissures(TX,floor,spread,fade(u,.30,.92),fade(u,.58,.98)*.88);
+    surfaceWave(TX,floor+2,ringRadius,3+8*spread,t,fade(u,.24,.95));
+    g.save();
+    g.translate(0,floor);
+    g.scale(1,.70);
+    g.translate(0,-floor);
+    drawImpactPlume(TX,floor,u,flash,.85);
+    g.restore();
+   }
+
+   SpecialPreview.register('meteor',{draw});
+   SpecialPreview.register('meteorDevastation',{draw:drawDevastation});
+   SpecialPreview.register('meteorAfterglow',{draw:t=>drawScar(t,.67)});
+
   })();
 
   /* Procedural 16-bit Canvas 2D reconstruction of `empower` (`empower fire`). */

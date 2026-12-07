@@ -1835,7 +1835,13 @@ export class Battlefield {
           }
           drawBlastImpact(g, event, center, 146, fraction, event.hits);
         } else if (event.spellVfx) {
-          drawApprovedSpellVfx(g, event.spellVfx, center, 146, fraction);
+          const trail = event.meteorVfx?.previous;
+          if (event.spellVfx === 'meteor' && trail && fraction < .49) {
+            const i = this.state.enemies.findIndex(enemy => enemy.id === trail.target);
+            const priorX = this.blastX(trail, this.state.enemies[i], positions[i] ?? this.puddleX(trail.originSlot));
+            drawApprovedSpellVfx(g, 'meteorAfterglow', priorX, 146, .32 + fraction * 1.38, event.meteorVfx);
+          }
+          drawApprovedSpellVfx(g, event.spellVfx, center, 146, fraction, event.meteorVfx);
         } else if (elem === 'meteor' && !this.settings.reducedMotion && fraction < 0.38) {
           const descent = fraction / 0.38;
           const mx = Math.round(center - 44 * (1 - descent));

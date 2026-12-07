@@ -12,7 +12,9 @@ const visuals = Object.freeze({
   death: { recipe: 'death', ms: 860, x: 186, scale: .87, type: 'damage', element: 'death', peak: .48 },
   timestop: { recipe: 'timestop', ms: 940, x: 160, scale: 1, type: 'timestop' },
   ascension: { recipe: 'ascension', ms: 980, x: 160, scale: .86, type: 'ascension' },
-  meteor: { recipe: 'meteor', ms: 950, x: 196, scale: .85, type: 'blast', element: 'meteor', peak: .58 },
+  meteor: { ms: 780, x: 196, scale: .84, peak: .58 },
+  meteorDevastation: { ms: 690, x: 196, scale: .84, peak: .24 },
+  meteorAfterglow: { x: 196, scale: .84 },
   heal: { ms: 730, x: 160, scale: .87, type: 'heal' },
   empower: { recipe: 'empower fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'empower' },
   bless: { recipe: 'bless fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'bless' },
@@ -20,6 +22,7 @@ const visuals = Object.freeze({
 const keysByRecipe = new Map(Object.entries(visuals).filter(([, data]) => data.recipe).map(([id, data]) => [data.recipe, id]));
 
 export function approvedSpellVfxTime(event) {
+  if (event.spellVfx === 'meteor' && event.meteorVfx?.sequence) return event.meteorVfx.barrage ? 490 : 640;
   return event.recoveryVfx?.pulse ? 430 : visuals[event.spellVfx]?.ms ?? null;
 }
 
@@ -31,6 +34,20 @@ export function approvedSpellVfxContact(event, arrival) {
 export function withApprovedSpellVfx(events, parsed, reducedMotion) {
   if (reducedMotion || !parsed?.ok) return events;
   const { spell } = parsed;
+  if (spell.form === 'meteor') {
+    let previous = null;
+    const power = spell.grand ? (spell.large ? 3.3 : 3) : spell.large ? 1.8 : 1;
+    return events.map(event => {
+      if (event.type !== 'blast' || event.element !== 'meteor') return event;
+      const tagged = {
+        ...event,
+        spellVfx: event.devastation ? 'meteorDevastation' : 'meteor',
+        meteorVfx: { power, sequence: Boolean(spell.shots > 1), barrage: Boolean(spell.barrage), previous },
+      };
+      if (!event.devastation) previous = { target:event.target, originSlot:event.originSlot };
+      return tagged;
+    });
+  }
   const recovery = spell.form === 'heal' ? 'heal'
     : spell.form === 'fill' ? (spell.resource === 'mana' ? 'fillMana' : 'fill') : null;
   const kind = recovery ?? keysByRecipe.get(parsed.ids?.join(' '));
@@ -60,7 +77,7 @@ export function withApprovedSpellVfx(events, parsed, reducedMotion) {
   return tagged;
 }
 
-export function drawApprovedSpellVfx(ctx, kind, x, y, t, recovery) {
+export function drawApprovedSpellVfx(ctx, kind, x, y, t, presentation) {
   let paint = painters.get(ctx);
   if (!paint) {
     paint = makePainter(ctx);
@@ -72,10 +89,11 @@ export function drawApprovedSpellVfx(ctx, kind, x, y, t, recovery) {
     ctx.translate(x, y);
     // Status artwork hugs the player at the left edge, so scale its spread without
     // lifting the focal point off the actor on Large or Grand.
-    const size = recovery ? (recovery.pulse ? .86 : Math.sqrt(recovery.power)) : 1;
-    ctx.scale(scale * size, scale);
+    const meteor = kind === 'meteor' || kind === 'meteorDevastation' || kind === 'meteorAfterglow';
+    const size = presentation ? (presentation.pulse ? .86 : Math.sqrt(presentation.power)) : 1;
+    ctx.scale(scale * size, scale * (meteor ? Math.min(size, 1.38) : 1));
     ctx.translate(-anchor, -139);
-    paint[kind](Math.min(1, Math.max(0, t)), recovery);
+    paint[kind](Math.min(1, Math.max(0, t)), presentation);
   } finally {
     ctx.restore();
   }
