@@ -5,6 +5,7 @@ import { Battlefield } from '../src/render.js';
 import { simulateTurn } from '../src/combat.js';
 import {
   createRun,
+  ENEMIES,
   createEnemy,
   prepareEnemies,
   enterRoom,
@@ -17,6 +18,8 @@ import { shieldProtection, makeShield } from '../src/shields.js';
 import { withApprovedSpellVfx, approvedSpellVfxContact } from '../src/approved-spell-vfx.js';
 import { drawBattleShield, drawBattleShape } from '../src/battle-shape-vfx.js';
 import { usesBlastImpact } from '../src/blast-impact-vfx.js';
+import { drawSummonCombatV2 } from '../src/summon-combat-v2.js';
+import { ENEMY_ATTACK_ART, ENEMY_ATTACK_CONTACT, enemyAttackMotion } from '../src/enemy-attack-art.js';
 import { renderEnemies } from '../src/ui/battle-render.js';
 import { createBattleFxController, renderShieldStatus } from '../src/ui/battle-fx.js';
 
@@ -159,7 +162,7 @@ function withFakeGlobals(elementsById, fn) {
     document: globalThis.document,
     requestAnimationFrame: globalThis.requestAnimationFrame,
   };
-  const { canvas, ctx } = createRecordingCanvas();
+  const { canvas, ctx, calls } = createRecordingCanvas();
   globalThis.Image = class { complete = false; naturalWidth = 0; set src(_) {} };
   globalThis.requestAnimationFrame = () => 1;
   globalThis.document = {
@@ -169,7 +172,7 @@ function withFakeGlobals(elementsById, fn) {
     querySelectorAll: () => [],
   };
   try {
-    return fn({ ctx, canvas });
+    return fn({ ctx, canvas, calls });
   } finally {
     Object.assign(globalThis, old);
   }
@@ -196,6 +199,87 @@ function castTurn(state, words, targetId = 'enemy-0') {
 }
 
 describe('VFX audit Batch 1-3 regression fixes', () => {
+  it('uses melee contact movement and keeps ranged attackers in place with their own effects', () => {
+    assert.deepEqual(Object.keys(ENEMY_ATTACK_ART).sort(), Object.keys(ENEMIES).sort());
+    const melee = ENEMY_ATTACK_ART.charger;
+    assert.deepEqual(enemyAttackMotion(melee, 200, 62, ENEMY_ATTACK_CONTACT, false), { x: -120, y: 0 });
+    assert.deepEqual(enemyAttackMotion(melee, 200, 62, 1, false), { x: 0, y: 0 });
+    assert.deepEqual(enemyAttackMotion(melee, 200, 62, ENEMY_ATTACK_CONTACT, true), { x: 0, y: 0 });
+    assert.deepEqual(enemyAttackMotion(ENEMY_ATTACK_ART.thread_archer, 200, 62, ENEMY_ATTACK_CONTACT, false), { x: 0, y: 0 });
+
+    withFakeGlobals({}, ({ canvas, calls }) => {
+      const bf = new Battlefield(canvas, { reducedMotion: false });
+      for (const kind of ['striker', 'thread_archer', 'frost_lich']) {
+        const state = makeBattleState([kind]);
+        state.turn = 2;
+        const result = simulateTurn(state, 'guard', 'enemy-0');
+        bf.set(state, 'enemy-0');
+        bf.animate(result.events);
+        const index = bf.events.findIndex(e => e.type === 'attack');
+        assert.ok(index >= 0, kind);
+        const start = bf.eventStart(index);
+        const duration = bf.eventEnds[index] - start;
+        let bodyX;
+        bf.sprite = (id, x) => { if (id === kind) bodyX = x; };
+        calls.length = 0;
+        bf.draw(bf.started + start + duration * .45);
+        const atTravel = bodyX;
+        const bowPixels = calls.some(call => call.fillStyle === '#aee4a5');
+        const materialVfx = calls.some(call => call.op === 'rect' && call.w === 320 && call.h === 155);
+        bf.draw(bf.started + start + duration * .65);
+        if (kind === 'striker') {
+          assert.ok(atTravel > bodyX && bodyX < 90);
+        } else {
+          assert.equal(bodyX, atTravel);
+          assert.equal(kind === 'thread_archer' ? bowPixels : materialVfx, true);
+        }
+      }
+    });
+  });
+
+  it('uses distinct small-summon counter silhouettes while keeping ward contact separate', () => {
+    const impact = { sourceX: 150, sourceY: 127, targetX: 168, targetY: 127, progress: 0.4, kind: 'counter', delivery: 'melee' };
+    const raster = (gesture, options = {}) => {
+      const { ctx, calls } = createRecordingCanvas();
+      assert.equal(drawSummonCombatV2(ctx, { ...impact, gesture, ...options }), true);
+      return calls.filter(call => call.op === 'fillRect').map(({ x, y, w, h, fillStyle }) => [x, y, w, h, fillStyle]);
+    };
+    const silhouettes = ['dog', 'peck', 'swipe', 'shell', 'slime', 'bat'].map(gesture => JSON.stringify(raster(gesture)));
+    assert.equal(new Set(silhouettes).size, silhouettes.length);
+    assert.ok(silhouettes.every(pixels => JSON.parse(pixels).length > 0));
+    assert.notDeepEqual(raster('dog', { element: 'fire' }), raster('dog'));
+    assert.deepEqual(raster('dog', { blocked: true }), raster('swipe', { blocked: true }));
+    assert.deepEqual(raster('dog', { damaging: false }), []);
+    assert.ok(raster('dog', { reducedMotion: true }).length > 0);
+  });
+
+  it('draws the second dog strike and hydra splash with the summon impact renderer', () => {
+    for (const [creature, element, target] of [['dog', 'fire', 'enemy-0'], ['hydra', 'water', 'enemy-1']]) {
+      const state = makeBattleState(['striker', 'striker']);
+      for (const enemy of state.enemies) enemy.hp = enemy.maxHp = 300;
+      state.player.cardUpgrades.dog = 10;
+      state.player.cardSecondaryUpgrades.dog = ['dog_pack_alpha'];
+      const summoned = castTurn(state, ['summon', creature, element]).state;
+      summoned.player.mana = 30;
+      const result = castTurn(summoned, ['shot', element]);
+
+      withFakeGlobals({}, ({ canvas, calls }) => {
+        const bf = new Battlefield(canvas, { reducedMotion: false }, { summonCombatV2: true, summonAttackV2: true });
+        bf.set(summoned, 'enemy-0');
+        bf.animate(result.events);
+        const hit = bf.events.findIndex(event => event.type === 'damage' && event.target === target && event.summonImpact?.kind === 'strike');
+        assert.ok(hit >= 0, creature);
+        assert.equal(bf.events[hit].element, element);
+        bf.drawElementalImpactFlash = () => assert.fail('standalone summon damage used the legacy flash');
+        bf.drawHitBurstVfx = () => assert.fail('standalone summon damage used the legacy burst');
+        calls.length = 0;
+        const start = bf.eventStart(hit);
+        bf.draw(bf.started + start + (bf.eventEnds[hit] - start) * 0.4);
+        assert.ok(calls.some(call => call.op === 'rect' && call.w === 320 && call.h === 155));
+      });
+    }
+  });
+
   it('emits summon_strike, summon_counter, and summon_break before matching damage with grouped snapshots and non-zero contact delays', () => {
     // 1. summon_strike precedes damage
     const preStrike = makeBattleState(['striker']);
@@ -361,14 +445,25 @@ describe('VFX audit Batch 1-3 regression fixes', () => {
       const dmgEv = { type: 'damage', target: 'enemy-0', amount: 12, actual: 12, element: 'fire' };
       ctrl.handleCombatStep(dmgEv, 0);
       const snapNum = combatNumbers.children[combatNumbers.children.length - 1];
-      assert.equal(snapNum.style.getPropertyValue('--number-x'), `calc(${260 / 3.2}% + 0px)`);
+      assert.equal(snapNum.style.getPropertyValue('--number-x'), `calc(${260 / 3.2}% + 0ch)`);
+      assert.equal(snapNum.style.getPropertyValue('--number-y'), `calc(${42 / 1.8}% - 0px)`);
+      assert.deepEqual(snapNum.children.map(child => child.textContent), ['−12']);
 
       bf.snapshots = [];
       combatNumbers.children.length = 0;
       const expectedEnemyX = bf.enemyX(state.enemies[0]);
       ctrl.handleCombatStep(dmgEv, 0);
       const fallbackNum = combatNumbers.children[combatNumbers.children.length - 1];
-      assert.equal(fallbackNum.style.getPropertyValue('--number-x'), `calc(${expectedEnemyX / 3.2}% + 0px)`);
+      assert.equal(fallbackNum.style.getPropertyValue('--number-x'), `calc(${expectedEnemyX / 3.2}% + 0ch)`);
+      ctrl.handleCombatStep({ type: 'summon_strike', amount: 12, damage: dmgEv }, 0);
+      assert.equal(combatNumbers.children.length, 2);
+      assert.deepEqual(combatNumbers.children[1].children.map(child => child.textContent), ['−12']);
+      assert.doesNotMatch(animStatus.textContent, /หมัดประสาน/);
+
+      ctrl.handleCombatStep({ type: 'summon_hit', target: 'summon', damage: 4 }, 0);
+      const summonNumber = combatNumbers.children.at(-1);
+      assert.equal(summonNumber.dataset.actor, 'summon');
+      assert.deepEqual(summonNumber.children.map(child => child.textContent), ['−4']);
     });
   });
 

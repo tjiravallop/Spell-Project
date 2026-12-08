@@ -1,7 +1,7 @@
 import { WORDS, elementFamily, ELEMENT_ICONS, ELEMENT_LABELS } from '../words.js';
 import { shieldProtection } from '../shields.js';
 import { ETERNITY_PHASE_HP, ETERNITY_FIRST_FORM_HP, eternityHealth, ENEMIES, RELIC_DRAFT_CATALOG, getMaxMana } from '../run.js';
-import { damageLabel, fizzleLabel, wardLabel } from '../render.js';
+import { damageLabel, fizzleLabel, getSummonBounds, wardLabel } from '../render.js';
 import { $, queueFxClassRestart, upperCheckpoint, checkpointFloor } from './dom.js';
 import { renderSummonCardHtml, positionSummonCard } from './battle-render.js';
 
@@ -467,12 +467,13 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
 
   function showCombatNumber(event, index) {
     const heals = event.type === 'heal' || event.type === 'room-clear';
-    const incoming = ['attack', 'mirror-reflect', 'ember-thorns', 'storm-static', 'nether-curse', 'cosmic-echo'].includes(event.type);
+    const summonHit = event.type === 'summon_hit';
+    const incoming = summonHit || ['attack', 'mirror-reflect', 'ember-thorns', 'storm-static', 'nether-curse', 'cosmic-echo'].includes(event.type);
     if (!heals && !incoming && event.type !== 'damage') return;
-    const amount = event.recovered ?? event.actual ?? event.amount;
+    const amount = summonHit ? event.damage : event.recovered ?? event.actual ?? event.amount;
     if (!(amount > 0)) return;
 
-    const actor = incoming || event.type === 'room-clear' ? 'player' : event.target;
+    const actor = summonHit ? 'summon' : incoming || event.type === 'room-clear' ? 'player' : event.target;
     const state = getState();
     const enemyIndex = state.enemies.findIndex(enemy => enemy.id === actor);
     const battlefield = getBattlefield();
@@ -488,26 +489,40 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     number.className = 'combat-number';
     number.dataset.actor = actor;
     number.dataset.lane = lane;
-    number.dataset.kind = heals ? 'heal' : incoming ? 'incoming' : 'damage';
+    number.dataset.kind = heals ? 'heal' : incoming || actor === 'player' || actor === 'summon' ? 'incoming' : 'damage';
     const rawElem = Array.isArray(event.element) ? event.element[0] : (event.element ?? '');
     number.dataset.element = elementFamily(rawElem);
     const strong = Boolean(event.grand || event.large || event.heavy || event.weakness || event.killed || amount >= (heals ? 12 : 15));
     if (strong) number.classList.add('is-strong');
     if (event.weakness || event.killed) number.classList.add('is-gold');
-    const name = heals ? 'ฟื้น HP' : event.weakness ? 'จุดอ่อน' : event.killed ? 'ปิดฉาก' : event.resisted ? 'ต้านทาน' : event.ultimate ? 'ท่าบอส' : 'HP';
     const digits = document.createElement('strong');
     digits.textContent = `${heals ? '+' : '−'}${amount}`;
-    const caption = document.createElement('small');
-    caption.textContent = name;
-    number.append(digits, caption);
+    number.append(digits);
+    if (heals) {
+      const caption = document.createElement('small');
+      caption.textContent = 'ฟื้น HP';
+      number.append(caption);
+    }
 
-    const x = actor === 'player'
-      ? 51
-      : (battlefield.snapshots?.[index]?.positions?.[enemyIndex] ?? enemyImpactCoords(actor, 64, index).x * 3.2);
-    const stagger = enemyIndex < 0 ? 0 : (state.enemies[enemyIndex].slot % 2) * 24;
+    const snap = battlefield.snapshots?.[index];
+    const summon = actor === 'summon'
+      ? getSummonBounds(snap?.summon ?? animSummon ?? state.player.summon, battlefield.summonVisuals)
+      : null;
+    const x = actor === 'player' ? 51 : summon?.x ?? enemyImpactCoords(actor, 64, index).x * 3.2;
+    const enemy = state.enemies[enemyIndex];
+    const boss = enemy && battlefield.getEnemyVisualMetrics?.(enemy, x);
+    const stagger = (enemy?.slot ?? 0) % 2;
     const offset = [0, 22, -22][Number(lane)];
-    number.style.setProperty('--number-x', `calc(${x / 3.2}% + ${offset}px)`);
-    number.style.setProperty('--number-y', `${62 - stagger - Number(lane) * 15}%`);
+    const laneX = x < 100 ? [0, 1, 2] : x > 220 ? [0, -1, -2] : [0, 1, -1];
+    const digitsWide = digits.textContent.length;
+    number.style.setProperty('--number-x', heals
+      ? `calc(${x / 3.2}% + ${offset}px)`
+      : `calc(${x / 3.2}% + ${laneX[Number(lane)] * (digitsWide + 0.5)}ch)`);
+    const above = Math.min(42 - stagger * 10, (boss?.top ?? summon?.top ?? 180) - 10);
+    number.style.setProperty('--number-y', heals
+      ? `${62 - stagger * 24 - Number(lane) * 15}%`
+      : `calc(${above / 1.8}% - ${lane === '0' ? 0 : 9}px)`);
+    number.style.setProperty('--number-half', `calc(${digitsWide / 2}ch + 4px)`);
     layer.appendChild(number);
     number.addEventListener('animationend', () => number.remove(), { once: true });
     const speed = Math.max(1, Math.min(3, Number(getSettings()?.combatSpeed) || 1));
@@ -994,16 +1009,13 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       }
       case 'summon_counter':
         if (event.damage) handleCombatStep(event.damage, index);
-        status.textContent = event.blocked
-          ? 'สิ่งอัญเชิญสวนกลับ · ม่านศัตรูรับไว้'
-          : `⚡ สิ่งอัญเชิญสวนกลับ −${event.amount ?? 0} ดาเมจ`;
+        else if (event.blocked) status.textContent = 'ม่านศัตรูรับไว้';
         break;
       case 'summon_strike':
       case 'summon_relay':
         if (event.damage) handleCombatStep(event.damage, index);
-        status.textContent = event.blocked
-          ? 'สิ่งอัญเชิญออกหมัดประสาน · ม่านศัตรูรับไว้'
-          : `${event.relay ? '🔄 ส่งไม้ต่อ' : '⚔️ หมัดประสาน'} −${event.amount ?? 0} ดาเมจ`;
+        else if (event.blocked) status.textContent = 'ม่านศัตรูรับไว้';
+        else if (event.type === 'summon_relay') status.textContent = 'ส่งไม้ต่อพันธสัญญา';
         break;
       case 'summon_rebirth': {
         if (animSummon) {

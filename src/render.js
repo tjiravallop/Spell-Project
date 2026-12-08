@@ -18,6 +18,7 @@ import { drawSummonAttackAnatomy, mapSummonAttackMark, prepareSummonAttackPose, 
 import { mapSummonIdleMark, prepareSummonIdlePose } from './summon-idle-v2.js';
 import { drawSummonReactionFx, mapSummonReactionMark, prepareSummonReactionPose, summonReactionKind } from './summon-reaction-v2.js';
 import { drawSummonCombatV2 } from './summon-combat-v2.js';
+import { ENEMY_ATTACK_ART, ENEMY_ATTACK_CONTACT, enemyAttackMotion } from './enemy-attack-art.js';
 import { drawPlayerV2 } from './player-art-v2.js';
 import { drawEnemyV2, getEnemyV2Profile, getEnemyV2Ward } from './enemy-art-v2.js';
 import { drawBossArt, ETERNITY_AVATAR_ART, evaluateBossAnimation, isEternityAvatarRoom, resolveBossArt, resolveContextBossArt as resolveSharedContextBossArt } from './boss-art-v2.js';
@@ -730,7 +731,7 @@ export class Battlefield {
     if (event.type === 'damage' && event.reflected) return duration * 0.55;
     const contact = ['projectile', 'mirror-reflect', 'ember-thorns', 'storm-static', 'nether-curse', 'cosmic-echo'].includes(event.type)
       ? 0.65
-      : event.type === 'attack' ? 0.62 : 0;
+      : event.type === 'attack' ? ENEMY_ATTACK_CONTACT : 0;
     return duration * contact;
   }
   stop() {
@@ -1604,7 +1605,8 @@ export class Battlefield {
       event.type === 'summon_hit'
       || (!this.summonVisuals?.summonReactionV2 && event.type === 'attack' && event.target === 'summon' && (progress || 0) >= 0.62)
     );
-    const legacyLunge = (event && (event.type === 'summon_strike' || event.type === 'summon_relay') && !this.settings.reducedMotion)
+    const relayLunge = event?.type === 'summon_relay' && (event.target || !this.summonVisuals?.summonCombatV2);
+    const legacyLunge = ((event?.type === 'summon_strike' || relayLunge) && !this.settings.reducedMotion)
       ? Math.round(Math.sin((progress || 0) * Math.PI) * 16)
       : (event && event.type === 'summon_counter' && !this.settings.reducedMotion)
         ? Math.round(Math.sin((progress || 0) * Math.PI) * 8)
@@ -1912,6 +1914,9 @@ export class Battlefield {
     const showSummon = activeSummon && (activeSummon.hp > 0
       || ['summon_hit', 'summon_counter', 'summon_rebirth', 'summon_break'].includes(event?.type));
     const summonAnchor = getSummonAnchor(activeSummon, this.summonVisuals);
+    const enemyAttackTarget = event?.type === 'attack' && event.target === 'summon'
+      ? getSummonBounds(activeSummon, this.summonVisuals) : null;
+    const enemyAttackEdgeX = enemyAttackTarget?.right ?? ((event?.playerAbsorbed ?? event?.absorbed ?? 0) > 0 ? 68 : 62);
     const summonReaction = this.summonVisuals?.summonReactionV2 ? summonReactionKind(event) : null;
     const summonReactionPose = showSummon && summonReaction
       ? Battlefield.prototype.prepareSummonReactionPoseForEvent.call(this, activeSummon,
@@ -2115,7 +2120,10 @@ export class Battlefield {
       const attacking = event?.type === 'attack' && event.source === enemy.id;
       const charging = event?.type === 'charge' && event.source === enemy.id;
       const isFloor90V2 = Boolean(resolveBossArt(enemy.kind, this.bossVisuals) && this.isFloor90NetherActor(enemy.kind));
-      const lunge = (attacking && !this.settings.reducedMotion && !isFloor90V2) ? [0, -6, -14, -4][Math.min(3, Math.floor(progress * 4))] : 0;
+      const motion = attacking && !event.ultimate
+        ? enemyAttackMotion(ENEMY_ATTACK_ART[enemy.kind], movingX, enemyAttackEdgeX, progress, this.settings.reducedMotion)
+        : null;
+      const lunge = motion?.x ?? 0;
       const deathStart = this.deathStartMs?.[enemy.id];
       const deathFrame = playing && deathStart !== undefined ? Math.max(0, Math.min(3, Math.floor((elapsed - deathStart) / 260 * 4))) : 3;
 
@@ -2163,12 +2171,6 @@ export class Battlefield {
         : hurt ? 'hurt' : legacyChargePose && this.state.turn % 2 === 0 ? 'ready'
         : enemy.kind === 'elite' && ward > 0 ? 'ward' : 'idle';
       const spriteX = movingX + lunge + (hurt && frame % 2 && !this.settings.reducedMotion ? 3 : 0);
-      if (attacking && lunge < -4 && !this.settings.reducedMotion) {
-        g.save();
-        g.globalAlpha = 0.28;
-        this.sprite(enemy.kind, x + Math.round(lunge * 0.45), 146, frame, 'attack', null, progress, alternateArt);
-        g.restore();
-      }
 
       const bossGrounded = Boolean(enemy.groundedUntil >= (this.state?.turn ?? 0));
       const bossReflecting = Boolean(event?.type === 'storm-static' && event.source === enemy.id);
@@ -2269,7 +2271,7 @@ export class Battlefield {
       this._bossConductivityProgress = conductivityActive ? Math.max(0, Math.min(0.999, progress)) : null;
       const awakeningActive = enemy.kind === 'abyssal_cthulhu' && !gone && event?.type === 'boss-phase' && event.sourceKind === 'abyssal_cthulhu';
       this._bossAwakeningProgress = awakeningActive ? Math.max(0, Math.min(0.999, fraction)) : null;
-      this.sprite(enemy.kind, spriteX, 146, gone ? deathFrame : frame, pose, hurt ? hurtElement : null, artProgress, alternateArt, bossAnimContext);
+      this.sprite(enemy.kind, spriteX, 146 + (motion?.y ?? 0), gone ? deathFrame : frame, pose, hurt ? hurtElement : null, artProgress, alternateArt, bossAnimContext);
       this._bossAwakeningProgress = null;
       this._bossConductivityProgress = null;
       this._bossArmor = null;
@@ -2739,7 +2741,15 @@ export class Battlefield {
         const dmgY = dmgMetrics ? dmgMetrics.chest.y : 124;
         const popupY = dmgMetrics ? Math.max(20, dmgY - 24) : 96;
         const isDeathSpell = event.spellVfx === 'death' || event.spellVfx === 'deathDevastation';
-        if (event.reflected) {
+        if (event.summonImpact && this.summonVisuals?.summonCombatV2) {
+          drawSummonCombatV2(g, {
+            ...event.summonImpact,
+            element: event.summonImpact.element ?? elem, sourceX: Math.min(summonAnchor.x, dmgX - 1), sourceY: dmgY,
+            targetX: dmgX, targetY: dmgY, progress: fraction, impactOnly: true,
+            damaging: (event.actual ?? event.amount) > 0, reducedMotion: this.settings.reducedMotion,
+          });
+          this.drawDamagePopup(dmgX, this.settings.reducedMotion ? 0 : fraction, event, color, 0, popupY);
+        } else if (event.reflected) {
           const boltTravel = this.settings.reducedMotion ? 1 : Math.min(1, fraction / 0.55);
           const startRX = 58;
           const startRY = 118;
@@ -2829,7 +2839,10 @@ export class Battlefield {
         const hitsSummon = event.target === 'summon';
         const attackTargetX = hitsSummon ? summonAnchor.x : 51;
         const ultPopupX = hitsSummon && !(event.amount > 0) ? summonAnchor.x : 51;
-        this.drawEnemyAttackVfx(x, attackTargetX, fraction, impact, event, now);
+        this.drawEnemyAttackVfx(x, attackTargetX, fraction, impact, event, now, {
+          edgeX: enemyAttackEdgeX,
+          y: enemyAttackTarget ? Math.round(enemyAttackTarget.top + enemyAttackTarget.height * .55) : 122,
+        });
         if (impact) {
           if (event.ultimate && (!this.hpNumbersInHud || !event.amount)) {
             const ultTitle = event.sourceKind === 'eternity_reborn'
@@ -3360,7 +3373,7 @@ export class Battlefield {
         }
       }
 
-      if (event.type === 'summon_strike' || event.type === 'summon_relay') {
+      if (event.type === 'summon_strike' || (event.type === 'summon_relay' && event.target)) {
         const elem = event.element || 'strike';
         const pal = ELEMENT_IMPACT[elem] || ELEMENT_IMPACT.blast;
         const targetIndex = this.state.enemies.findIndex(e => e.id === event.target);
@@ -3390,10 +3403,7 @@ export class Battlefield {
         }
         if (impact) {
           if (event.blocked) {
-            this.drawFloatingPopup(strikeX, popupBaseY - Math.round(sinceImpact * 14), 'ม่านรับหมัดประสาน', pal.core, pal.primary);
-          } else if (event.amount > 0) {
-            const label = event.relay ? `🔄 สตรีคส่งไม้ต่อ −${event.amount}` : `⚔️ หมัดประสาน −${event.amount}`;
-            this.drawFloatingPopup(strikeX, popupBaseY - Math.round(sinceImpact * 14), label, pal.core, pal.primary);
+            this.drawFloatingPopup(strikeX, popupBaseY - Math.round(sinceImpact * 14), 'ติดม่าน', pal.core, pal.primary);
           } else if (event.damage) {
             this.drawDamagePopup(strikeX, sinceImpact, event.damage, pal.primary, 0, popupBaseY);
           }
@@ -3422,9 +3432,7 @@ export class Battlefield {
         }
         if (impact) {
           if (event.blocked) {
-            this.drawFloatingPopup(strikeX, popupBaseY - Math.round(sinceImpact * 14), 'ม่านรับแรงสวน', pal.core, pal.primary);
-          } else if (event.amount > 0) {
-            this.drawFloatingPopup(strikeX, popupBaseY - Math.round(sinceImpact * 14), `⚡ ตีสวน −${event.amount}`, pal.core, pal.primary);
+            this.drawFloatingPopup(strikeX, popupBaseY - Math.round(sinceImpact * 14), 'ติดม่าน', pal.core, pal.primary);
           } else if (event.damage) {
             this.drawDamagePopup(strikeX, sinceImpact, event.damage, pal.primary, 0, popupBaseY);
           }
@@ -3462,7 +3470,7 @@ export class Battlefield {
         } else if (!this.settings.reducedMotion) {
           this.drawHitBurstVfx(summonAnchor.x, summonAnchor.baseline - 15, C[18], frac, 'fire', now, 0.8);
         }
-        if (event.damage > 0) {
+        if (event.damage > 0 && !this.hpNumbersInHud) {
           this.drawFloatingPopup(summonAnchor.x, summonAnchor.baseline - 43 - Math.round(frac * 14), `−${event.damage}`, C[9], C[18]);
         }
       }
@@ -3526,8 +3534,6 @@ export class Battlefield {
     const t = Math.max(0, Math.min(1, progress ?? 0));
     const lunge = this.settings.reducedMotion ? 0 : Math.round(Math.sin(t * Math.PI) * (counter ? 8 : 16));
     const pose = this.prepareSummonAttackPoseForEvent(activeSummon, summonAnchor.x, summonAnchor.baseline, frame, event, t, attackX, attackY);
-    const attackEnabled = Boolean(this.summonVisuals?.summonAttackV2);
-    if (attackEnabled && !pose) return false;
     const element = activeSummon.element ?? event.element;
     const fusion = fusionSummonPalette(element, this.summonVisuals);
     const bodyPalette = this.summonVisuals?.bodyPaletteV2 ? summonBodyPalettes.get(element) : undefined;
@@ -4851,16 +4857,156 @@ export class Battlefield {
     }
   }
 
-  drawEnemyAttackVfx(enemyX, playerX, fraction, impact, event, now) {
+  drawProfiledEnemyAttack(profile, sourceX, sourceY, hitX, hitY, progress, impact, event, now, shielded) {
     const g = this.ctx;
-    const isSpecial = Boolean(event.specialBoss);
+    const { style, reach } = profile;
+    const material = ELEMENT_IMPACT[style];
+    const reducedMotion = Boolean(this.settings.reducedMotion);
+    const native = ELEMENT_IMPACT[ENEMIES[event.sourceKind]?.affinity];
+    const [dark, lit, core] = {
+      arrow: ['#38594f', '#aee4a5', '#ecffcf'],
+      thread: ['#4f3c73', '#a591ee', '#efe0ff'],
+      arcane: ['#493669', '#be94ed', '#f3deff'],
+      spore: ['#536544', '#b7d568', '#f2edb2'],
+      ink: ['#242031', '#796398', '#c5acdf'],
+    }[style] ?? [material?.secondary ?? native?.secondary ?? '#68432f', material?.primary ?? native?.primary ?? '#e6a96a', material?.core ?? native?.core ?? '#fff1cc'];
+    const pixel = (color, x, y, w, h) => {
+      g.fillStyle = color;
+      g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const release = .18;
+    const travel = Math.max(0, Math.min(1, (progress - release) / (ENEMY_ATTACK_CONTACT - release)));
+    const direction = hitX < sourceX ? -1 : 1;
+    if (!reach && !reducedMotion && progress > .04 && progress < release + .11) {
+      const focus = Math.sin(Math.PI * Math.min(1, (progress - .04) / (release + .07)));
+      const radius = 3 + focus * (event.ultimate ? 11 : 6);
+      g.save();
+      g.globalAlpha = focus;
+      this.pixelEllipse(sourceX, sourceY, Math.round(radius), Math.max(2, Math.round(radius * .52)), dark, false);
+      if (style !== 'arrow') this.pixelDiamond(sourceX, sourceY, Math.round(radius * .44), lit, core);
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * .4 + progress * 9;
+        const x = sourceX + Math.cos(a) * (radius + 3);
+        const y = sourceY + Math.sin(a) * radius;
+        pixel(i % 2 ? core : lit, x, y, 2, 1);
+      }
+      g.restore();
+    }
+    if (!reach && material) {
+      drawSummonCombatV2(g, {
+        element: style, sourceX, sourceY, targetX: hitX, targetY: hitY,
+        progress: impact ? progress : travel * ENEMY_ATTACK_CONTACT,
+        impactProgress: ENEMY_ATTACK_CONTACT, grand: Boolean(event.ultimate),
+        blocked: shielded, wardOffset: 0, reducedMotion,
+      });
+      return;
+    }
+    g.save();
+    if (!impact && !reducedMotion && progress >= release) {
+      const x = sourceX + (hitX - sourceX) * travel;
+      const y = sourceY + (hitY - sourceY) * travel - Math.sin(Math.PI * travel) * (style === 'spore' ? 14 : 6);
+      if (reach) {
+        const motion = enemyAttackMotion(profile, sourceX + 8, hitX, progress, false);
+        if (progress > .27 && progress < .54) {
+          const trailX = sourceX + motion.x + reach + 8;
+          g.globalAlpha = .6 * Math.sin(travel * Math.PI);
+          for (let i = 0; i < 3; i++) pixel(i === 0 ? lit : dark, trailX + i * 5, 131 + motion.y + i * 5, 18 - i * 3, 1);
+        }
+      } else if (style === 'arrow') {
+        for (let i = 0; i < 25; i++) {
+          const shaftX = x - i * direction;
+          const shaftY = y + (sourceY - hitY) * i / Math.max(40, Math.abs(hitX - sourceX));
+          pixel(i < 6 ? core : lit, shaftX, shaftY, 1, i < 6 ? 2 + i / 2 : 1);
+          if (i >= 18) pixel(dark, shaftX, shaftY - 2, 1, 5);
+        }
+        g.globalAlpha = .46;
+        for (let i = 0; i < 5; i++) pixel(lit, x - direction * (23 + i * 5), y + (i % 3) - 1, 2, 1);
+      } else if (style === 'thread') {
+        for (const spread of [-5, 0, 5]) this.pixelBolt(sourceX, sourceY + spread, x, y + spread * .2, now * .025 + spread, dark, lit);
+        this.pixelDiamond(x, y, 4, lit, core);
+      } else if (style === 'spore') {
+        for (let i = 0; i < 6; i++) {
+          const offset = Math.sin(i * 2.4 + travel * 6) * (4 + travel * 4);
+          this.pixelCircle(x + i * 4, y + offset, i < 2 ? 3 : 2, i % 2 ? lit : dark, true);
+          pixel(core, x + i * 4, y + offset - 1, 1, 1);
+        }
+      } else if (style === 'ink') {
+        for (let i = 4; i >= 0; i--) {
+          const lx = x - direction * i * 5;
+          this.pixelCircle(lx, y + Math.sin(i + travel * 6) * 4, 7 - i, dark, true);
+          this.pixelCircle(lx, y + Math.sin(i + travel * 6) * 4 - 2, 4 - i * .5, lit, i < 2);
+        }
+        pixel(core, x - 2, y - 2, 2, 2);
+      } else {
+        this.pixelDiamond(x, y, 7, dark, lit);
+        this.pixelDiamond(x - 1, y, 3, lit, core);
+        for (let i = 1; i < 4; i++) {
+          const orbit = travel * 11 + i * 2.09;
+          this.pixelDiamond(x + i * 5, y + Math.sin(orbit) * 7, 2, dark, lit);
+        }
+      }
+    }
+    if (!impact) { g.restore(); return; }
+    const q = reducedMotion ? .23 : Math.max(0, (progress - ENEMY_ATTACK_CONTACT) / (1 - ENEMY_ATTACK_CONTACT));
+    const radius = Math.round(6 + q * 13);
+    g.globalAlpha = 1 - q;
+    if (shielded) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        const bend = Math.round(radius - dy * dy / radius);
+        pixel('#659da7', hitX + bend - 3, hitY + dy, 5, 1);
+        pixel('#e9fcff', hitX + bend, hitY + dy, 1, 1);
+      }
+    } else if (style === 'claw' || style === 'blade' || style === 'dive') {
+      const cuts = style === 'claw' ? 3 : 1;
+      for (let cut = 0; cut < cuts; cut++) {
+        for (let dy = -radius; dy <= radius; dy++) {
+          const x = hitX + cut * 5 - (cuts - 1) * 2 + dy * .62 + dy * dy / (radius * 2);
+          pixel(dark, x - 2, hitY + dy, style === 'blade' ? 7 : 4, 1);
+          pixel(lit, x, hitY + dy, style === 'blade' ? 4 : 2, 1);
+          if (Math.abs(dy) < radius * .6) pixel(core, x + 1, hitY + dy, 1, 1);
+        }
+      }
+    } else if (style === 'ram' || style === 'slam') {
+      this.pixelEllipse(hitX, 146, radius + 5, Math.max(2, radius >> 2), dark, false);
+      this.pixelEllipse(hitX, hitY, radius, style === 'slam' ? radius >> 2 : radius >> 1, lit, false);
+      pixel(core, hitX - 4, hitY, 9, 2);
+    } else if (style === 'arrow') {
+      for (let i = -2; i <= 2; i++) {
+        const dx = (radius - Math.abs(i) * 2) * -direction;
+        this.pixelBolt(hitX, hitY, hitX + dx, hitY + i * (2 + q * 4), i, lit, core);
+      }
+      this.pixelDiamond(hitX, hitY, Math.max(2, radius >> 2), lit, core);
+    } else if (style === 'thread') {
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + q;
+        this.pixelBolt(hitX, hitY, hitX + Math.cos(a) * radius, hitY + Math.sin(a) * radius, i, dark, lit);
+      }
+    } else if (style === 'spore' || style === 'ink') {
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + q * 2;
+        const x = hitX + Math.cos(a) * radius;
+        const y = hitY + Math.sin(a) * radius - q * 9;
+        this.pixelCircle(x, y, Math.max(2, 4 - q * 2), i % 2 ? dark : lit, true);
+        pixel(core, x - 1, y - 1, 1, 1);
+      }
+    } else {
+      this.pixelDiamond(hitX, hitY, radius, dark, lit);
+      this.pixelDiamond(hitX, hitY, Math.max(2, radius >> 1), lit, core);
+    }
+    for (let i = 0; i < 5; i++) {
+      const y = hitY + (i - 2) * (3 + q * 5);
+      pixel(i % 2 ? lit : core, hitX + (i % 3 - 1) * radius - 3, y, 2 + (i % 2), 1);
+    }
+    g.restore();
+  }
+
+  drawEnemyAttackVfx(enemyX, playerX, fraction, impact, event, now, anchor = null) {
+    const g = this.ctx;
     const isUltimate = Boolean(event.ultimate);
     const isStormBoss = event.sourceKind === 'tempest_archon' || event.sourceKind === 'thunder_drake_emperor';
     const isWaterBoss = event.sourceKind === 'abyssal_cthulhu';
-    const isArcaneBoss = event.sourceKind === 'crown_archivist';
     const isNetherBoss = event.sourceKind === 'nether_dread_lord';
     const isEternityBoss = event.sourceKind === 'eternity_overlord' || event.sourceKind === 'eternity_reborn';
-    const isInkTentacle = event.sourceKind === 'cthulhu_ink_tentacle';
 
     const hitsSummon = event.target === 'summon';
     const playerShieldHit = (event.playerAbsorbed ?? (hitsSummon ? 0 : (event.absorbed ?? 0))) > 0;
@@ -4923,7 +5069,9 @@ export class Battlefield {
       });
       return;
     }
-    if (isUltimate) {
+    const legacyBossUltimate = isWaterBoss || isEternityBoss || isNetherBoss || isStormBoss
+      || event.sourceKind === 'ember_overlord' || event.sourceKind === 'volcano_colossus';
+    if (isUltimate && legacyBossUltimate) {
       if (isWaterBoss) {
         const destX = hitsSummon ? playerX + 4 : playerX + 10;
         const sourceX = Math.max(destX + 40, enemyX - 66);
@@ -5082,80 +5230,16 @@ export class Battlefield {
       return;
     }
 
-    if (fraction < 0.62) {
-      const t = fraction / 0.62;
-      const destX = hitsSummon ? playerX + 6 : playerX + 16;
-      const waveX = Math.round(enemyX - 12 - (enemyX - 12 - destX) * t);
-      if (isSpecial) {
-        if (isEternityBoss) {
-          for (let dy = -12; dy <= 12; dy++) {
-            const curve = Math.round((dy * dy) / 10);
-            g.fillStyle = Math.abs(dy) < 4 ? C[9] : Math.abs(dy) < 8 ? C[31] : C[22];
-            g.fillRect(waveX + curve, 122 + dy, 6, 1);
-          }
-          this.pixelDiamond(waveX - 2, 122, 4, C[30], C[9]);
-        } else if (isNetherBoss) {
-          for (let dy = -12; dy <= 12; dy++) {
-            const curve = Math.round((dy * dy) / 10);
-            g.fillStyle = Math.abs(dy) < 4 ? C[23] : Math.abs(dy) < 8 ? C[18] : C[20];
-            g.fillRect(waveX + curve, 122 + dy, 6, 1);
-          }
-        } else if (isWaterBoss) {
-          for (let dy = -12; dy <= 12; dy++) {
-            const curve = Math.round((dy * dy) / 10);
-            g.fillStyle = Math.abs(dy) < 4 ? C[9] : Math.abs(dy) < 8 ? C[27] : C[25];
-            g.fillRect(waveX + curve, 122 + dy, 6, 1);
-          }
-        } else if (isStormBoss) {
-          this.pixelBolt(enemyX - 14, 118, waveX, 122, now * 0.06, C[31], C[9]);
-          this.pixelDiamond(waveX, 122, 4, C[31], C[27]);
-        } else {
-          for (let dy = -11; dy <= 11; dy++) {
-            const curve = Math.round((dy * dy) / 10);
-            g.fillStyle = Math.abs(dy) < 4 ? C[30] : Math.abs(dy) < 8 ? C[16] : C[19];
-            g.fillRect(waveX + curve, 122 + dy, 6, 1);
-          }
-        }
-      } else if (isArcaneBoss) {
-        const originX = enemyX - 28;
-        const originY = 62;
-        const arcX = Math.round(originX + (destX - originX) * t);
-        const arcY = Math.round(originY + (122 - originY) * t);
-        this.pixelBolt(originX, originY, arcX, arcY, now * 0.06, '#52ebde', '#dcfffb');
-        this.pixelCircle(arcX, arcY, 5, '#5a2e7a', true);
-        this.pixelDiamond(arcX, arcY, 3, '#52ebde', '#dcfffb');
-      } else if (isInkTentacle && event.manaDrain > 0) {
-        this.pixelCircle(waveX, 122, 6, C[0], true);
-        this.pixelCircle(waveX, 122, 4, C[21], true);
-        this.pixelCircle(waveX - 1, 121, 2, C[23], true);
-      } else {
-        for (let dy = -8; dy <= 8; dy++) {
-          const curve = Math.round((dy * dy) / 10);
-          g.fillStyle = Math.abs(dy) < 3 ? C[9] : C[19];
-          g.fillRect(waveX + curve, 123 + dy, 4, 1);
-        }
-      }
-    } else {
-      const imp = Math.min(1, (fraction - 0.62) / 0.38);
-      const hitX = hitsSummon ? playerX : (playerShieldHit ? playerX + 17 : playerX + 4);
-      const slashColor = isSpecial
-        ? (isEternityBoss ? C[31] : isNetherBoss ? C[18] : isWaterBoss ? C[27] : isStormBoss ? C[31] : C[16])
-        : (isInkTentacle && event.manaDrain > 0 ? C[22] : playerShieldHit ? C[27] : C[19]);
-      for (let s = -10; s <= 10; s++) {
-        g.fillStyle = slashColor;
-        g.fillRect(hitX + s - 1, 122 + s - 1, 3, 3);
-        g.fillStyle = C[9];
-        g.fillRect(hitX + s, 122 + s, 1, 1);
-        g.fillStyle = slashColor;
-        g.fillRect(hitX + s - 1, 122 - s - 1, 3, 3);
-      }
-      this.pixelCircle(hitX, 122, Math.round((isSpecial ? 7 : 5) + imp * (isSpecial ? 18 : 13)), slashColor, false);
-      if (isSpecial) {
-        if (isEternityBoss) this.drawElementalImpactFlash(hitX, 124, 'lightning', imp);
-        else if (isNetherBoss) this.drawDeathVfx(hitX, 124, imp, now);
-        else this.drawElementalImpactFlash(hitX, 124, isWaterBoss ? 'water' : isStormBoss ? 'lightning' : 'fire', imp);
-      }
-    }
+    const enemy = this.state?.enemies?.find(foe => foe.id === event.source);
+    const kind = event.sourceKind ?? enemy?.kind;
+    const profile = ENEMY_ATTACK_ART[kind] ?? { style: 'arcane', reach: 0 };
+    const art = isUltimate && profile.reach ? { style: ENEMIES[kind]?.affinity ?? 'arcane', reach: 0 } : profile;
+    const metrics = this.getEnemyVisualMetrics(enemy, enemyX, 146, 0);
+    const height = getEnemyV2Profile(kind)?.height ?? 34;
+    const hitX = anchor?.edgeX ?? playerX + (playerShieldHit ? 17 : 11);
+    const hitY = anchor?.y ?? 122;
+    this.drawProfiledEnemyAttack(art, metrics?.chest.x ?? enemyX - 8, metrics?.chest.y ?? Math.round(146 - height * .62),
+      hitX, hitY, fraction, impact, event, now, playerShieldHit);
   }
 
   drawHealVfx(x, baselineY, fraction, now, event = null) {

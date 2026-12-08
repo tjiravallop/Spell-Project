@@ -649,6 +649,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       killed,
       ...(options?.source && { source: options.source }),
       ...(options?.reflected && { reflected: true }),
+      ...(options?.summonImpact && { summonImpact: options.summonImpact }),
       ...(limit === 0 && amount > 0 && { phaseGate: true }),
       ...spellVfxFlags,
       ...(reduction && { reduction }),
@@ -2374,14 +2375,17 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     return true;
   }
 
-  function summonHit(enemy, strength, element, pierce = 0, bypassWard = false) {
+  function summonHit(unit, enemy, strength, element, pierce = 0, bypassWard = false, kind = 'strike') {
     if (strength <= 0 || enemy.hp <= 0) return { amount: 0 };
     if (!bypassWard && !gear.summonBypassWard && stripSummonTargetWard(enemy, 1)) {
       summary.wards++;
       return { amount: 0, blocked: true };
     }
     const before = enemy.hp;
-    damage(enemy, strength, element || 'physical', pierce, null, { skipTowerBonus: true });
+    damage(enemy, strength, element || 'physical', pierce, null, {
+      skipTowerBonus: true,
+      summonImpact: { kind, grand: Boolean(unit.isGrand) },
+    });
     const amount = before - enemy.hp;
     if (getElementComponents(element).length) applyBossElementEffects(enemy, [element]);
     return { amount };
@@ -2404,7 +2408,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     } else applyMoisture(enemy, [fusion]);
     if (['shockstream', 'frostvolt', 'thunderstorm'].includes(fusion)) {
       const neighbor = live().find(other => other.id !== enemy.id && Math.abs(other.slot - enemy.slot) === 1);
-      if (neighbor) summonHit(neighbor, Math.ceil(strength / 2), fusion, 2);
+      if (neighbor) summonHit(unit, neighbor, Math.ceil(strength / 2), fusion, 2);
     }
     summary.sequence.push(`ผสานธาตุ ${WORDS[fusion].label}`);
   }
@@ -2445,7 +2449,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (titan) strength += unit.isGrand ? 12 : 8;
     const strikeEvent = { type: 'summon_strike', source: 'summon', creature: id, element: unit.element, target: enemy.id, relay };
     events.push(strikeEvent);
-    const result = summonHit(enemy, strength, element, pierce, dragonTrueDamage || id === 'bird');
+    const result = summonHit(unit, enemy, strength, element, pierce, dragonTrueDamage || id === 'bird');
     Object.assign(strikeEvent, result);
     summary.sequence.push(result.blocked
       ? `${unit.name} ออกหมัดประสาน · ม่านรับไว้`
@@ -2468,12 +2472,12 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (titan || id === 'eagle' || id === 'hydra') {
         const splash = live().filter(other => other.id !== enemy.id && (titan || Math.abs(other.slot - enemy.slot) === 1));
         for (const other of splash) {
-          const sp = summonHit(other, Math.round(strength * 0.35), element, pierce);
+          const sp = summonHit(unit, other, Math.round(strength * 0.35), element, pierce);
           totalStrikeDealt += sp.amount ?? 0;
         }
       }
       if (effect?.dogAlphaDoubleStrike) {
-        const d2 = summonHit(enemy, Math.ceil(strength * 0.5), element, pierce);
+        const d2 = summonHit(unit, enemy, Math.ceil(strength * 0.5), element, pierce);
         totalStrikeDealt += d2.amount ?? 0;
         if (player.hand.length < getHandLimit(player)) drawCards(state, 1);
       }
@@ -2482,7 +2486,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         if (secondTarget) {
           const secondEvent = { type: 'summon_strike', source: 'summon', creature: id, element: unit.element, target: secondTarget.id, relay };
           events.push(secondEvent);
-          const secondRes = summonHit(secondTarget, strength, element, dragonTrueDamage ? secondTarget.armor : pierce, dragonTrueDamage);
+          const secondRes = summonHit(unit, secondTarget, strength, element, dragonTrueDamage ? secondTarget.armor : pierce, dragonTrueDamage);
           totalStrikeDealt += secondRes.amount ?? 0;
           Object.assign(secondEvent, secondRes);
           summary.sequence.push(`🐲 แหวนเนตรมังกรออกหมัดซ้ำ ${secondRes.amount} ดาเมจแท้!`);
@@ -3519,7 +3523,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           + (cGear.pierce ?? 0);
         const counterEvent = { type: 'summon_counter', source: 'summon', target: targetEnemy.id, element: sUnit.element };
         events.push(counterEvent);
-        const result = summonHit(targetEnemy, counterDmg, sUnit.element, pierce, id === 'eagle');
+        const result = summonHit(sUnit, targetEnemy, counterDmg, sUnit.element, pierce, id === 'eagle', 'counter');
         Object.assign(counterEvent, result);
         let totalCounterDealt = result.amount || 0;
         summary.sequence.push(result.blocked ? `${sUnit.name} สวนกลับ · ม่านรับไว้` : `${sUnit.name} สวนกลับ ${result.amount} ดาเมจ`);
@@ -3537,7 +3541,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         }
         if (!result.blocked && targetEnemy.hp > 0) {
           if (id === 'snake' || id === 'hornet') {
-            const venomRes = summonHit(targetEnemy, id === 'snake' ? 4 : 6, 'physical', targetEnemy.armor, true);
+            const venomRes = summonHit(sUnit, targetEnemy, id === 'snake' ? 4 : 6, 'physical', targetEnemy.armor, true, 'counter');
             totalCounterDealt += venomRes.amount || 0;
           }
           if (id === 'bat') heal(2 + (cGear.healBonus ?? 0) + gear.healBonus, false, 'summon-bat');
@@ -3552,13 +3556,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           }
           if (id === 'hydra') {
             for (const other of live().filter(e => Math.abs(e.slot - targetEnemy.slot) === 1)) {
-              const splashRes = summonHit(other, Math.ceil(counterDmg * 0.5), sUnit.element, pierce);
+              const splashRes = summonHit(sUnit, other, Math.ceil(counterDmg * 0.5), sUnit.element, pierce, false, 'counter');
               totalCounterDealt += splashRes.amount || 0;
             }
             if (gear.hydraCounterExtraHits > 0 && targetEnemy.hp > 0) {
               const extraPoisonDmg = gear.hydraCounterPoisonDmg > 0 ? gear.hydraCounterPoisonDmg : 8;
               for (let hi = 0; hi < gear.hydraCounterExtraHits && targetEnemy.hp > 0; hi++) {
-                const pRes = summonHit(targetEnemy, extraPoisonDmg, 'physical', targetEnemy.armor, true);
+                const pRes = summonHit(sUnit, targetEnemy, extraPoisonDmg, 'physical', targetEnemy.armor, true, 'counter');
                 totalCounterDealt += pRes.amount || 0;
               }
               summary.sequence.push(`🐍 ไฮดราสวนพิษเพิ่ม ${gear.hydraCounterExtraHits} ฮิต (${extraPoisonDmg} แท้/ฮิต)`);
@@ -3635,7 +3639,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         }
         if (id === 'slime' && attackerEnemy?.hp > 0) attackerEnemy.chill += 4 + (cGear.chillBonus ?? 0);
         if (id === 'rat' && attackerEnemy?.hp > 0) attackerEnemy.healCutUntil = turn + 2;
-        if (id === 'skeleton' && attackerEnemy?.hp > 0) summonHit(attackerEnemy, 14 + (cGear.explodeBonus ?? 0), 'physical', attackerEnemy.armor, true);
+        if (id === 'skeleton' && attackerEnemy?.hp > 0) summonHit(sUnit, attackerEnemy, 14 + (cGear.explodeBonus ?? 0), 'physical', attackerEnemy.armor, true, 'counter');
         if (id === 'sprite') {
           heal(12 + (cGear.breakHeal ?? 0) + gear.healBonus, false, 'summon-sprite');
           if (cGear.breakMana > 0) refundSummonMana(cGear.breakMana);
@@ -3648,7 +3652,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           summary.sequence.push(`🐢 กระดองเต่าแตกสลาย มอบโล่ป้องกัน +${turtleBreakShield} ให้ผู้เล่น!`);
         }
         if (gear.summonBreakRetaliate > 0 && attackerEnemy?.hp > 0) {
-          summonHit(attackerEnemy, gear.summonBreakRetaliate, 'physical', attackerEnemy.armor, true);
+          summonHit(sUnit, attackerEnemy, gear.summonBreakRetaliate, 'physical', attackerEnemy.armor, true, 'counter');
           summary.sequence.push(`เสียงหอนจ่าฝูงสะท้อน ${gear.summonBreakRetaliate} ดาเมจแท้เมื่ออัญเชิญแตก`);
         }
         if (gear.summonBreakMana > 0) {
@@ -3663,20 +3667,21 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             summary.sequence.push(`กระดิ่งสื่อวิญญาณจั่วเพิ่ม +${drawAmt} ใบ`);
           }
         }
+        const breakImpact = { summonImpact: { kind: 'counter', grand: Boolean(sUnit.isGrand), element: elem } };
         if (elem === 'fire') {
           const mainDmg = sUnit.creatureId === 'golem' ? 10 : 8;
           const splashDmg = sUnit.creatureId === 'golem' ? 5 : 4;
-          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, mainDmg, 'fire');
+          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, mainDmg, 'fire', 0, null, breakImpact);
           for (const other of live()) {
             if (attackerEnemy && other.id !== attackerEnemy.id && Math.abs(other.slot - attackerEnemy.slot) === 1) {
-              damage(other, splashDmg, 'fire');
+              damage(other, splashDmg, 'fire', 0, null, breakImpact);
             }
           }
           summary.sequence.push(`🔥 แกนเพลิงระเบิด! ทำความเสียหาย ${mainDmg} (สะเก็ดไฟข้างเคียง ${splashDmg})`);
         } else if (elem === 'akki') {
-          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, 14, 'fire', attackerEnemy.armor);
+          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, 14, 'fire', attackerEnemy.armor, null, breakImpact);
           for (const other of live()) {
-            if (!attackerEnemy || other.id !== attackerEnemy.id) damage(other, 5, 'fire');
+            if (!attackerEnemy || other.id !== attackerEnemy.id) damage(other, 5, 'fire', 0, null, breakImpact);
           }
           summary.sequence.push('🔥 ระเบิดมหาอัคคี! 14 ดาเมจแท้ใส่ตัวการ และ 5 ดาเมจใส่ศัตรูทุกคน!');
         } else if (elem === 'ice') {
@@ -3690,23 +3695,23 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           }
         } else if (elem === 'heman') {
           for (const target of live()) {
-            damage(target, 12, 'ice');
+            damage(target, 12, 'ice', 0, null, breakImpact);
             target.chill += 6;
           }
           summary.sequence.push('❄️ ระเบิดมหาเหมันต์! 12 ดาเมจ + หนาว 6 หน่วยใส่ศัตรูทุกคน!');
         } else if (elem === 'lightning') {
-          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, 8, 'lightning', 2);
+          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, 8, 'lightning', 2, null, breakImpact);
           for (const other of live()) {
             if (attackerEnemy && other.id !== attackerEnemy.id && Math.abs(other.slot - attackerEnemy.slot) === 1) {
-              damage(other, 4, 'lightning', 2);
+              damage(other, 4, 'lightning', 2, null, breakImpact);
               break;
             }
           }
           summary.sequence.push('⚡ สายฟ้าปะทุ! ช็อต 8 เจาะเกราะ และชิ่งข้างเคียง 4 ดาเมจ');
         } else if (elem === 'asani') {
-          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, 14, 'asani', 4);
+          if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, 14, 'asani', 4, null, breakImpact);
           for (const other of live()) {
-            if (!attackerEnemy || other.id !== attackerEnemy.id) damage(other, 7, 'asani', 2);
+            if (!attackerEnemy || other.id !== attackerEnemy.id) damage(other, 7, 'asani', 2, null, breakImpact);
           }
           summary.sequence.push('⚡ มหาอสุนีบาตแตกสลาย! 14 เจาะเกราะใส่ตัวการ และ 7 ดาเมจใส่รอบข้าง!');
         } else if (elem === 'earth') {
@@ -3815,7 +3820,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             ? Math.max(effect?.dragonReflectPct ?? 0, gear.dragonReflectPct)
             : (effect?.dragonReflectPct ?? 0);
           const reflect = effect?.golemReflectDmg ?? Math.floor(incomingAttackAmt * dragonPct / 100);
-          summonHit(enemy, reflect, 'physical', enemy.armor, true);
+          summonHit(summon, enemy, reflect, 'physical', enemy.armor, true, 'counter');
           hurtSummon(summon, summonDmg, false);
           absorbed = incomingAttackAmt;
         } else {

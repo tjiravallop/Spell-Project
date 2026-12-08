@@ -212,6 +212,29 @@ body[data-screen="battle"] main { width: min(calc(100% - 28px), 1180px); margin-
 .combat-number.is-strong small::before { content: "✦"; margin-inline-end: .35em; }
 .combat-number.is-strong small::after { content: "✦"; margin-inline-start: .35em; }
 
+.combat-number:not([data-kind="heal"]) {
+  --ink: #ffe2a6;
+  left: clamp(var(--number-half), var(--number-x), calc(100% - var(--number-half)));
+  top: clamp(15px, var(--number-y), calc(100% - 15px));
+  display: block;
+  min-width: 0;
+  padding: 0;
+  font: 700 25.5px/1 Consolas, ui-monospace, monospace;
+  text-shadow: 1px 1px #13101c, -1px 1px #13101c, 1px -1px #13101c, -1px -1px #13101c, 0 2px #13101c;
+  filter: none;
+  animation: damage-number-rise .72s both;
+}
+.combat-number[data-kind="incoming"] { --ink: #ffb8ab; }
+.combat-number:not([data-kind="heal"])::before,
+.combat-number:not([data-kind="heal"])::after { display: none; }
+.combat-number:not([data-kind="heal"]) strong { font: inherit; letter-spacing: -.02em; }
+
+@keyframes damage-number-rise {
+  0% { opacity: 1; transform: translate(-50%, -50%); }
+  62% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% - 12px)); }
+}
+
 @keyframes combat-number-pop {
   0% { opacity: 1; transform: translate(-50%, calc(-50% + 8px)) scale(.78, .63); }
   9% { opacity: 1; transform: translate(-50%, -50%) scale(1.08, 1.16); }

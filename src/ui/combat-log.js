@@ -57,6 +57,11 @@ export function formatTurnLogCard(entry, index, fallbackEnemies = []) {
       return `<li class="log-ev ev-damage"><span class="ev-tag tag-damage">${label}</span><span>${elements ? `${escape(elements)} · ` : ''}แรงระเบิดกระจายโดน <strong class="hl-damage">${event.targets.length} เป้าหมาย</strong>${blocked ? ` · ติดม่าน ${blocked} เป้า` : ''}</span></li>`;
     }
     if (event.type === 'blackhole-open') return `<li class="log-ev ev-cast"><span class="ev-tag tag-cast">หลุมดำ</span><span>ช่อง ${event.slot + 1} · ยุบเทิร์นหน้า</span></li>`;
+    if (event.type === 'summon_strike' || event.type === 'summon_counter') {
+      const action = event.type === 'summon_counter' ? 'สวนกลับ' : event.relay ? 'หมัดประสานส่งไม้ต่อ' : 'หมัดประสาน';
+      const creature = WORDS[event.creature]?.label ?? 'สิ่งอัญเชิญ';
+      return `<li class="log-ev ev-damage"><span class="ev-tag tag-damage">${action}</span><span>${escape(creature)} → <strong class="hl-target">${escape(names(event.target))}</strong>${event.blocked ? ' · ติดม่าน' : ''}</span></li>`;
+    }
     if (event.type === 'damage') {
       const source = event.element === 'storm' ? WORDS.storm.label : `ธาตุ${escape(WORDS[event.element]?.label ?? event.element)}`;
       return `<li class="log-ev ev-damage"><span class="ev-tag tag-damage">${event.amount > 0 ? 'ความเสียหาย' : 'เกราะ'}</span><span><strong class="hl-target">${escape(names(event.target))}</strong> · ${source} · <strong class="hl-damage">${damageLabel(event)}</strong>${event.reduction ? ` · อ่านทาง −${event.reduction}%` : ''}${event.killed ? ' · <strong class="hl-kill">ปราบสำเร็จ!</strong>' : ''}</span></li>`;
