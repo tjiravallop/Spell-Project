@@ -1573,15 +1573,15 @@ function getEnemyV2Ward(id) {
 function drawEnemyV2(ctx,id,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1,variant=null}={}){
  id = canonicalDrawId(id);
  const a = getEnemyV2Profile(id);
- if (!a) return false;
+ if (!a || pose === 'dead') return false;
  let step;
  if (id === 'charger' && (pose === 'charge' || pose === 'ready')) {
   step = pose === 'ready' || reducedMotion ? 2 : Math.min(2, Math.floor(clamp(progress, 0, 1) * 3));
   pose = 'charge';
  } else {
-  // Charge effects can play over the V2 idle frames when there is no dedicated pose.
-  if (pose === 'charge' || pose === 'ready' || (id === 'prism_crab' && pose === 'exposed')) pose = 'idle';
-  if (!['idle', 'attack', 'hurt'].includes(pose)) return false;
+  if (pose === 'reflect') pose = 'attack';
+  // An unhandled pose keeps the V2 body while the battlefield draws its effects.
+  if (pose !== 'attack' && pose !== 'hurt') pose = 'idle';
   step = reducedMotion ? 0 : pose === 'idle' ? Math.floor(time / 360) % 3 : Math.round(clamp(progress, 0, 1) * 8);
  }
  variant=id==='swarm'&&Object.hasOwn(SLIME_VARIANTS,variant)?variant:null;let key=id+':'+pose+':'+step+(variant?':'+variant:'');let art=cache.get(key);if(!art){art=build(id,step,pose,variant);cache.set(key,art);}const base = getIdleArt(id);

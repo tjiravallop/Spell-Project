@@ -102,3 +102,35 @@ test('all charging enemies keep their V2 renderer through battle poses', () => {
     }
   }
 });
+
+test('all enemies with V2 art keep it in every living battle pose', () => {
+  const room = FLOOR100_BOSS_ROOM;
+  const bossVisuals = { v2: true };
+  const stage = Object.assign(Object.create(Battlefield.prototype), {
+    enemyArtV2: true,
+    bossVisuals,
+    state: { room },
+    settings: { reducedMotion: false },
+    spriteArt: new Proxy({}, { get: () => ({ complete: true, naturalWidth: 96 }) }),
+  });
+  const poses = ['idle', 'attack', 'hurt', 'charge', 'ready', 'exposed', 'reflect', 'ward', 'break'];
+  const withoutV2 = [];
+
+  for (const id of Object.keys(ENEMIES)) {
+    if (!getEnemyV2Profile(id) && !resolveContextBossArt(id, stage.state, bossVisuals, room)) {
+      withoutV2.push(id);
+      continue;
+    }
+    for (const pose of poses) {
+      const label = `${id} ${pose}`;
+      let draws = 0;
+      stage.ctx = {
+        fillRect: () => draws++,
+        drawImage: () => assert.fail(`Legacy image used for ${label}`),
+      };
+      stage.sprite(id, 160, 146, 0, pose, null, 0.5, false, null, 0);
+      assert.ok(draws > 0, label);
+    }
+  }
+  assert.deepEqual(withoutV2, ['elite']);
+});
