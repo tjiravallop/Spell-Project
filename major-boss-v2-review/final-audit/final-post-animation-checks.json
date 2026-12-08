@@ -1,0 +1,53 @@
+{
+  "f80Phase2": {
+    "done": true,
+    "enemies": [
+      "cthulhu_ward_tentacle",
+      "cthulhu_heal_tentacle",
+      "cthulhu_ink_tentacle",
+      "cthulhu_crush_tentacle"
+    ]
+  },
+  "f90BrokenSeal": {
+    "done": true,
+    "enemies": [
+      {
+        "kind": "nether_dread_lord",
+        "hp": 7000
+      },
+      {
+        "kind": "nether_leech_pillar",
+        "hp": 1
+      },
+      {
+        "kind": "nether_curse_pillar",
+        "hp": 1
+      },
+      {
+        "kind": "nether_doom_pillar",
+        "hp": 1
+      }
+    ]
+  },
+  "f100Rebirth": {
+    "done": true,
+    "eternityPhase": 2,
+    "enemies": [
+      "eternity_overlord",
+      "zenith_templar",
+      "chronos_keeper",
+      "chaos_weaver"
+    ]
+  },
+  "summonDeathCleanup": {
+    "done": true,
+    "turn": 3,
+    "summonInSave": null,
+    "cardVisibleAfterFinish": false
+  },
+  "mobileInspect": {
+    "open": true,
+    "items": 2
+  },
+  "exceptions": []
+}

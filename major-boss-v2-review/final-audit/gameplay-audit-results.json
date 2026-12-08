@@ -1,0 +1,345 @@
+{
+  "defaultV1Check": {
+    "url": "http://localhost:4179/",
+    "majorBossHudCardsWhenV1Default": 0,
+    "v1IsDefault": true
+  },
+  "floors": [
+    {
+      "id": "f10",
+      "floor": 10,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f20",
+      "floor": 20,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f30",
+      "floor": 30,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 2,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f40",
+      "floor": 40,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 2,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f50",
+      "floor": 50,
+      "desktop": {
+        "selectedId": "enemy-2",
+        "hudCount": 1,
+        "cardsCount": 3,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f60",
+      "floor": 60,
+      "desktop": {
+        "selectedId": "enemy-2",
+        "hudCount": 1,
+        "cardsCount": 3,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f70",
+      "floor": 70,
+      "desktop": {
+        "selectedId": "enemy-2",
+        "hudCount": 1,
+        "cardsCount": 3,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f80_p1",
+      "floor": 80,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 4,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f80_p2",
+      "floor": 80,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f90_p1",
+      "floor": 90,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 4,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f90_p2",
+      "floor": 90,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f100_p1",
+      "floor": 100,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 4,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f100_p2",
+      "floor": 100,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    },
+    {
+      "id": "f100_p3",
+      "floor": 100,
+      "desktop": {
+        "selectedId": "enemy-0",
+        "hudCount": 1,
+        "cardsCount": 0,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false,
+        "canvasW": 388,
+        "canvasH": 218,
+        "inspectVisible": true
+      }
+    }
+  ],
+  "multiPhase": {
+    "floor80": {
+      "awakeningToPhase2": {
+        "enemies": [
+          {
+            "kind": "cthulhu_ward_tentacle",
+            "hp": 1
+          },
+          {
+            "kind": "cthulhu_heal_tentacle",
+            "hp": 1
+          },
+          {
+            "kind": "cthulhu_ink_tentacle",
+            "hp": 1
+          },
+          {
+            "kind": "cthulhu_crush_tentacle",
+            "hp": 1
+          }
+        ]
+      },
+      "conductivityArmorShred": {
+        "shockUntil": 6,
+        "armor": 4
+      }
+    },
+    "floor90": {
+      "sacrificialPhase": 2,
+      "sacrificialDeadPillars": 3,
+      "purgeUntil": 5
+    },
+    "floor100": {
+      "absorptions": [
+        {
+          "aliveCouncil": 0,
+          "eternityPhase": 2,
+          "absorbed": 0
+        },
+        {
+          "aliveCouncil": 1,
+          "eternityPhase": 2,
+          "absorbed": 1
+        },
+        {
+          "aliveCouncil": 2,
+          "eternityPhase": 2,
+          "absorbed": 2
+        },
+        {
+          "aliveCouncil": 3,
+          "eternityPhase": 2,
+          "absorbed": 3
+        }
+      ],
+      "rebirthPhase3": 2,
+      "rebirthEnemyKind": "eternity_overlord",
+      "emptyHoldSamplesChecked": 7,
+      "emptyHoldUniqueFrameHashes": 7,
+      "victory": {
+        "phase": "battle",
+        "resultVisible": true
+      }
+    }
+  },
+  "summonCompatibility": [
+    {
+      "tag": "behemoth-f10",
+      "sumCardVisible": true
+    },
+    {
+      "tag": "behemoth-f100-p1",
+      "sumCardVisible": true
+    },
+    {
+      "tag": "hydra-f80-p2",
+      "sumCardVisible": true
+    },
+    {
+      "tag": "hydra-f90-p1",
+      "sumCardVisible": true
+    },
+    {
+      "tag": "behemoth-f100-p3",
+      "sumCardVisible": true
+    },
+    {
+      "tag": "dog-f100-p1",
+      "sumCardVisible": true
+    },
+    {
+      "tag": "summon-preserved-across-f100-p2",
+      "eternityPhase": 2,
+      "summonAlive": false,
+      "summonHpAfterBossAttack": 0
+    }
+  ],
+  "saveResumeBrowser": {
+    "beforeTurn": 3,
+    "afterTurn": 3,
+    "hudCards": 4,
+    "battleOpen": true
+  },
+  "reducedMotion": {
+    "bodyClass": true
+  },
+  "browserErrors": [
+    "Uncaught",
+    "Uncaught",
+    "Uncaught"
+  ],
+  "consoleErrors": []
+}

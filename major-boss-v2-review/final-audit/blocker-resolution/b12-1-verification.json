@@ -1,0 +1,153 @@
+{
+  "pixelEquivalence": {
+    "councilChecks": [
+      {
+        "kind": "guard",
+        "t": 0.15,
+        "layer": "rear",
+        "reducedMotion": false,
+        "diffPixels": 0
+      },
+      {
+        "kind": "guard",
+        "t": 0.45,
+        "layer": "front",
+        "reducedMotion": false,
+        "diffPixels": 0
+      },
+      {
+        "kind": "guard",
+        "t": 0.5,
+        "layer": "front",
+        "reducedMotion": true,
+        "diffPixels": 0
+      },
+      {
+        "kind": "ward",
+        "t": 0.35,
+        "layer": "all",
+        "reducedMotion": false,
+        "diffPixels": 0
+      },
+      {
+        "kind": "swap",
+        "t": 0.4,
+        "layer": "all",
+        "reducedMotion": false,
+        "diffPixels": 0
+      }
+    ],
+    "bossChecks": [
+      {
+        "kind": "eternity_overlord",
+        "diffPixels": 0
+      },
+      {
+        "kind": "council_zenith_templar",
+        "diffPixels": 0
+      },
+      {
+        "kind": "aeon_oracle",
+        "diffPixels": 0
+      },
+      {
+        "kind": "chaos_weaver",
+        "diffPixels": 0
+      },
+      {
+        "kind": "eternity_reborn",
+        "diffPixels": 0
+      }
+    ]
+  },
+  "f91Live": {
+    "bossHudHidden": true,
+    "kinds": [
+      "enemy-kind-cosmic_silk_oracle",
+      "enemy-kind-astral_chimera"
+    ],
+    "names": [
+      "โหราจารย์ใยดารา",
+      "คิเมร่าดวงดาว"
+    ]
+  },
+  "f97Live": {
+    "bossHudHidden": true,
+    "kinds": [
+      "enemy-kind-astral_vanguard",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-astral_vanguard"
+    ]
+  },
+  "f100Cast": {
+    "bossHudVisible": true,
+    "enemyListEmpty": true,
+    "kinds": [
+      "enemy-kind-eternity_overlord",
+      "enemy-kind-council_zenith_templar",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-chaos_weaver"
+    ],
+    "savedTurn": 2
+  },
+  "f100Mobile": {
+    "overflow": false,
+    "inspectOpen": true,
+    "inspectCards": 2
+  },
+  "perfDesktop": {
+    "scenario": "active_council_optimized_desktop_1280x800",
+    "elapsedMs": 15658.5,
+    "frames": 931,
+    "avgMs": 16.97,
+    "medianMs": 16.7,
+    "p95Ms": 16.8,
+    "p99Ms": 17.2,
+    "maxMs": 133.2,
+    "droppedPctOver20ms": 0.54,
+    "droppedPctOver33ms": 0.43,
+    "longTaskCount": 1,
+    "longTaskMaxMs": 146,
+    "jsHeapStartMB": 188.35,
+    "jsHeapEndMB": 157.31,
+    "jsHeapPeakMB": 188.47
+  },
+  "perfMobileEmulated": {
+    "scenario": "active_council_optimized_mobile_emulated_390x844",
+    "elapsedMs": 15607.6,
+    "frames": 931,
+    "avgMs": 16.9,
+    "medianMs": 16.7,
+    "p95Ms": 16.8,
+    "p99Ms": 16.9,
+    "maxMs": 116.7,
+    "droppedPctOver20ms": 0.32,
+    "droppedPctOver33ms": 0.32,
+    "longTaskCount": 1,
+    "longTaskMaxMs": 129,
+    "jsHeapStartMB": 157.91,
+    "jsHeapEndMB": 157.94,
+    "jsHeapPeakMB": 158.64
+  },
+  "realCastSample": {
+    "frames": 300,
+    "avgMs": 16.67,
+    "p95Ms": 16.8,
+    "maxMs": 16.9,
+    "timedOut": true
+  },
+  "f100V1Fallback": {
+    "bossHudHidden": true,
+    "enemyListCount": 4,
+    "kinds": [
+      "enemy-kind-eternity_overlord",
+      "enemy-kind-council_zenith_templar",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-chaos_weaver"
+    ]
+  },
+  "exceptions": [],
+  "consoleErrors": [],
+  "httpErrors": [],
+  "failedRequests": []
+}

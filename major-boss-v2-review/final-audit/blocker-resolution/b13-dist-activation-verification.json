@@ -1,0 +1,195 @@
+{
+  "distFilesTop": [
+    ".nojekyll",
+    "assets",
+    "battle-ui.css",
+    "battlefield-hud-v3.css",
+    "index.html",
+    "src",
+    "styles.css"
+  ],
+  "startupDefault": {
+    "hasHudV3Css": true,
+    "hasStylesCss": true,
+    "hasBattleUiCss": true,
+    "battleOpen": true,
+    "enemyListParent": "hud-rail hud-right",
+    "enemyCards": 1,
+    "bossHudHidden": true
+  },
+  "f10Default": {
+    "bossHudHidden": false,
+    "bossKinds": [
+      "enemy-kind-ember_overlord"
+    ],
+    "enemyKinds": [],
+    "summonRendered": true
+  },
+  "f50Default": {
+    "bossHudHidden": false,
+    "bossKinds": [
+      "enemy-kind-loom_sovereign"
+    ],
+    "enemyKinds": [
+      "enemy-kind-rift_runner",
+      "enemy-kind-ward_scribe",
+      "enemy-kind-thread_archer"
+    ],
+    "summonRendered": true
+  },
+  "f80Default": {
+    "bossHudHidden": false,
+    "bossKinds": [
+      "enemy-kind-abyssal_cthulhu"
+    ],
+    "enemyKinds": [],
+    "summonRendered": false
+  },
+  "f91Default": {
+    "bossHudHidden": true,
+    "bossKinds": [],
+    "enemyKinds": [
+      "enemy-kind-cosmic_silk_oracle",
+      "enemy-kind-astral_chimera"
+    ],
+    "summonRendered": false
+  },
+  "f96Default": {
+    "bossHudHidden": true,
+    "bossKinds": [],
+    "enemyKinds": [
+      "enemy-kind-astral_vanguard",
+      "enemy-kind-aeon_oracle"
+    ],
+    "summonRendered": false
+  },
+  "cardRift100Default": {
+    "bossHudHidden": true,
+    "bossKinds": [],
+    "enemyKinds": [
+      "enemy-kind-eternity_overlord",
+      "enemy-kind-astral_vanguard",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-cosmic_silk_oracle"
+    ],
+    "summonRendered": false
+  },
+  "f100P1Default": {
+    "bossHudHidden": false,
+    "bossKinds": [
+      "enemy-kind-eternity_overlord",
+      "enemy-kind-council_zenith_templar",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-chaos_weaver"
+    ],
+    "enemyKinds": [],
+    "summonRendered": false
+  },
+  "f100P3Default": {
+    "bossHudHidden": false,
+    "bossKinds": [
+      "enemy-kind-eternity_reborn"
+    ],
+    "enemyKinds": [],
+    "summonRendered": false
+  },
+  "f50RollbackV1": {
+    "bossHudHidden": true,
+    "bossKinds": [],
+    "enemyKinds": [
+      "enemy-kind-loom_sovereign",
+      "enemy-kind-rift_runner",
+      "enemy-kind-ward_scribe",
+      "enemy-kind-thread_archer"
+    ],
+    "summonRendered": false
+  },
+  "f100RollbackV1": {
+    "bossHudHidden": true,
+    "bossKinds": [],
+    "enemyKinds": [
+      "enemy-kind-eternity_overlord",
+      "enemy-kind-council_zenith_templar",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-chaos_weaver"
+    ],
+    "summonRendered": false
+  },
+  "f100ExplicitV2": {
+    "bossHudHidden": false,
+    "bossKinds": [
+      "enemy-kind-eternity_overlord",
+      "enemy-kind-council_zenith_templar",
+      "enemy-kind-aeon_oracle",
+      "enemy-kind-chaos_weaver"
+    ],
+    "enemyKinds": [],
+    "summonRendered": false
+  },
+  "rasterCacheChecks": [
+    {
+      "kind": "ember_overlord",
+      "reducedMotion": false,
+      "hasOverrides": true,
+      "diffPixels": 0
+    },
+    {
+      "kind": "loom_sovereign",
+      "reducedMotion": false,
+      "hasOverrides": true,
+      "diffPixels": 0
+    },
+    {
+      "kind": "abyssal_cthulhu",
+      "reducedMotion": false,
+      "hasOverrides": true,
+      "diffPixels": 0
+    },
+    {
+      "kind": "nether_dread_lord",
+      "reducedMotion": false,
+      "hasOverrides": false,
+      "diffPixels": 0
+    },
+    {
+      "kind": "eternity_reborn",
+      "reducedMotion": false,
+      "hasOverrides": false,
+      "diffPixels": 0
+    },
+    {
+      "kind": "ember_overlord",
+      "reducedMotion": true,
+      "hasOverrides": true,
+      "diffPixels": 0
+    },
+    {
+      "kind": "loom_sovereign",
+      "reducedMotion": true,
+      "hasOverrides": false,
+      "diffPixels": 0
+    },
+    {
+      "kind": "abyssal_cthulhu",
+      "reducedMotion": true,
+      "hasOverrides": true,
+      "diffPixels": 0
+    },
+    {
+      "kind": "nether_dread_lord",
+      "reducedMotion": true,
+      "hasOverrides": false,
+      "diffPixels": 0
+    },
+    {
+      "kind": "eternity_reborn",
+      "reducedMotion": true,
+      "hasOverrides": false,
+      "diffPixels": 0
+    }
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "httpErrors": [],
+  "failedRequests": []
+}

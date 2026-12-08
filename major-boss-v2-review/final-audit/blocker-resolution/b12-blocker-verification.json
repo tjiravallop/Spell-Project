@@ -1,0 +1,90 @@
+{
+  "distReport": {
+    "title": "คาถานอกตำรา · Spell Foundry",
+    "hasHudV3Sheet": true,
+    "hasStyles": true,
+    "hasBattleUi": true,
+    "battleVisible": true,
+    "arenaExists": true,
+    "arenaCols": "206.844px 649.391px 259.766px",
+    "enemyListParentClass": "hud-rail hud-right",
+    "enemyCardCount": 1,
+    "majorBossHudHidden": true,
+    "room0": 0,
+    "v1DefaultOutsideLocalDevCheck": true,
+    "exceptions": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "failedRequests": []
+  },
+  "liveReport": {
+    "hudAndGameplay": {
+      "ready": true
+    },
+    "normalHud": {
+      "battleOpen": true,
+      "enemyListParent": "hud-rail hud-right",
+      "wrapContainsEnemyList": false,
+      "rightContainsEnemyList": true,
+      "enemyCardCount": 1,
+      "bossHudHidden": true,
+      "duplicateLists": 1,
+      "duplicateArenas": 1,
+      "overflowDesktop": false
+    },
+    "room240": {
+      "bossHudHidden": true,
+      "bossHudCount": 0,
+      "enemyListCount": 3,
+      "enemyListParent": "hud-rail hud-right",
+      "kinds": [
+        "enemy-kind-astral_vanguard",
+        "enemy-kind-aeon_oracle",
+        "enemy-kind-astral_vanguard"
+      ]
+    },
+    "f50Desktop": {
+      "rightContainsBoth": true,
+      "bossHudHidden": false,
+      "bossCardCount": 1,
+      "minionCardCount": 3,
+      "summonInLeftPanel": true,
+      "overflow": false
+    },
+    "f50Mobile": {
+      "overflow": false,
+      "inspectOpen": true,
+      "inspectChildrenCount": 3,
+      "inspectTextLen": 342
+    },
+    "councilCastDone": {
+      "turn": 2,
+      "overlordHp": 7000,
+      "bossHudCards": 4
+    },
+    "chronoAndPerf": {
+      "chronoDrew": true
+    },
+    "activeCouncilPerf": {
+      "scenario": "active_council_post_fix",
+      "elapsedMs": 15515.5,
+      "frames": 136,
+      "avgMs": 114.21,
+      "medianMs": 116.6,
+      "p95Ms": 166.6,
+      "p99Ms": 166.9,
+      "maxMs": 183.4,
+      "droppedPctOver20ms": 100,
+      "droppedPctOver33ms": 100,
+      "longTaskCount": 133,
+      "longTaskMaxMs": 103,
+      "jsHeapStartMB": 169.56,
+      "jsHeapEndMB": 175.19,
+      "jsHeapPeakMB": 210.95
+    },
+    "exceptions": [],
+    "consoleErrors": [],
+    "httpErrors": [],
+    "failedRequests": []
+  }
+}

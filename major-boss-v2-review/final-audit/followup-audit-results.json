@@ -1,0 +1,126 @@
+{
+  "rearHitTests": {
+    "f50": {
+      "target": "enemy-0",
+      "enemyListParent": "battlefield-wrap",
+      "enemyCardRect": {
+        "x": 299.34375,
+        "y": 621.640625,
+        "width": 619.390625,
+        "height": 112.078125,
+        "top": 621.640625,
+        "right": 918.734375,
+        "bottom": 733.71875,
+        "left": 299.34375
+      },
+      "rightRailRect": {
+        "x": 943.734375,
+        "y": 245.09375,
+        "width": 259.765625,
+        "height": 186.375,
+        "top": 245.09375,
+        "right": 1203.5,
+        "bottom": 431.46875,
+        "left": 943.734375
+      }
+    },
+    "f60": {
+      "target": "enemy-0",
+      "enemyListParent": "battlefield-wrap",
+      "enemyCardRect": {
+        "x": 299.34375,
+        "y": 667.515625,
+        "width": 619.390625,
+        "height": 112.078125,
+        "top": 667.515625,
+        "right": 918.734375,
+        "bottom": 779.59375,
+        "left": 299.34375
+      },
+      "rightRailRect": {
+        "x": 943.734375,
+        "y": 290.96875,
+        "width": 259.765625,
+        "height": 186.375,
+        "top": 290.96875,
+        "right": 1203.5,
+        "bottom": 477.34375,
+        "left": 943.734375
+      }
+    },
+    "f70": {
+      "target": "enemy-0",
+      "enemyListParent": "battlefield-wrap",
+      "enemyCardRect": {
+        "x": 299.34375,
+        "y": 644.578125,
+        "width": 619.390625,
+        "height": 112.078125,
+        "top": 644.578125,
+        "right": 918.734375,
+        "bottom": 756.65625,
+        "left": 299.34375
+      },
+      "rightRailRect": {
+        "x": 943.734375,
+        "y": 268.03125,
+        "width": 259.765625,
+        "height": 186.375,
+        "top": 268.03125,
+        "right": 1203.5,
+        "bottom": 454.40625,
+        "left": 943.734375
+      }
+    }
+  },
+  "floor80": {
+    "phase2Triggered": false,
+    "exceptionsDuringTransition": [],
+    "deathCleanupPhase": null
+  },
+  "floor90": {
+    "brokenSealPhase": null
+  },
+  "floor100": {
+    "rebirthPhase": null,
+    "rebirthKind": null,
+    "emptyBodyRegionSamples": 8,
+    "emptyBodyUniqueHashes": 6,
+    "rebirthExceptions": [],
+    "chronoRewind": {
+      "hpBefore": 4500,
+      "hpAfter": 4500,
+      "newTurn": 7
+    },
+    "victoryPhase": null
+  },
+  "floor97HudBug": {
+    "room": 240,
+    "enemies": [
+      "zenith_templar",
+      "chronos_keeper",
+      "zenith_templar"
+    ],
+    "majorBossHudCount": 3,
+    "enemyListCount": 0
+  },
+  "summonPreserved": {
+    "eternityPhase": 2,
+    "summonHp": 0,
+    "summonAlive": false
+  },
+  "summonDeath": {
+    "turnAfter": 3,
+    "summonInSave": null,
+    "cardVisible": true
+  },
+  "exceptions": [
+    {
+      "text": "Uncaught",
+      "desc": "ReferenceError: fraction is not defined\n    at http://localhost:4181/src/render.js:2096:54\n    at Array.forEach (<anonymous>)\n    at Battlefield.draw (http://localhost:4181/src/render.js:1955:20)\n    at Battlefield.frame (http://localhost:4181/src/render.js:284:167)",
+      "url": "http://localhost:4181/src/render.js",
+      "line": 2095,
+      "col": 53
+    }
+  ]
+}
