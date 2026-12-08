@@ -185,7 +185,7 @@ function warpArt(art,type,t){
 function nativePose(art,type,t){if(t===0||t===1)return {art,offsetX:0,offsetY:0,bladeTip:null};let cache=poses.get(art);if(!cache){cache=new Map();poses.set(art,cache);}const k=type+':'+t;if(!cache.has(k)){if(cache.size>=24)cache.delete(cache.keys().next().value);cache.set(k,warpArt(art,type,t));}return cache.get(k)??{art,offsetX:0,offsetY:0,bladeTip:null};}
 /** Return final art and screen coordinates for both body renderer and R6 mask.
  * `left/top` are IDLE render origin, `groundX/Y` are existing anchors. */
-export function prepareSummonAttackPose({creatureId,art,left,top,scale,groundX,groundY,grand=false,progress=0,kind='strike',reducedMotion=false,targetX=216,targetY=124,canvasWidth=320,blocked=false}={}){
+export function prepareSummonAttackPose({creatureId,art,left,top,scale,groundX,groundY,grand=false,progress=0,kind='strike',reducedMotion=false,targetX=216,targetY=124,canvasWidth=320,blocked=false,wardStopX=null}={}){
  const pr=ATTACK_PROFILES[creatureId];if(!pr||!art?.pixels||!(scale>0)||![left,top,groundX,groundY].every(Number.isFinite))return null;
  const delivery=summonAttackDelivery(creatureId);
  const t=summonAttackClock(progress,kind),p=phases(t),q=keyTimes.reduce((a,b)=>Math.abs(b-t)<Math.abs(a-t)?b:a,0);
@@ -200,9 +200,10 @@ export function prepareSummonAttackPose({creatureId,art,left,top,scale,groundX,g
  let port=frame.bladeTip&&pr.type==='sword'?frame.bladeTip:deform(pr.type,...pr.port,phases(reducedMotion?0:q)).map((v,i)=>v*(i?art.height:art.width));
  if(reducedMotion||q===0||q===1)port=[pr.port[0]*art.width,pr.port[1]*art.height];
  if(!reducedMotion&&delivery==='melee'){
-  const aim=targetX-(blocked?13:5), idlePort=left+port[0]*scale;
+  const stopX=blocked&&Number.isFinite(wardStopX)?wardStopX:null;
+  const aim=stopX!==null?stopX:targetX-(blocked?13:5), idlePort=left+port[0]*scale;
   // Approach during anticipation and strike; retreat smoothly. Stop before the ward.
-  const approach=hump(t,.10,.43,.94), room=Math.max(0,targetX+(blocked?-10:9)-or);
+  const approach=hump(t,.10,.43,.94), room=Math.max(0,(stopX!==null?stopX+3:targetX+(blocked?-10:9))-or);
   const distance=Math.max(0,Math.min(aim-idlePort,room));
   dx=Math.round(distance*approach- Math.min(5,pr.move*.27)*p.wind);
   if(air){const aimY=Math.min(groundY-5,targetY+4),drop=aimY-(top+port[1]*scale);dy=Math.round(drop*approach-5*p.wind);}
@@ -216,7 +217,7 @@ export function prepareSummonAttackPose({creatureId,art,left,top,scale,groundX,g
 
  let sourceX=left+dx+port[0]*scale,sourceY=top+dy+port[1]*scale;
  sourceX=clamp(sourceX,2,Math.max(2,targetX-8));sourceY=clamp(sourceY,3,groundY);
- return {art:frame.art,left:L+dx,top:T+dy,scale,groundX:groundX+dx,groundY,grand,sourceX:Math.round(sourceX),sourceY:Math.round(sourceY),targetX,targetY,profile:pr,delivery,phase:t,progress,kind,reducedMotion,baseArt:art};
+ return {art:frame.art,left:L+dx,top:T+dy,scale,groundX:groundX+dx,groundY,grand,sourceX:Math.round(sourceX),sourceY:Math.round(sourceY),targetX,targetY,wardStopX:Number.isFinite(wardStopX)?wardStopX:null,profile:pr,delivery,phase:t,progress,kind,reducedMotion,baseArt:art};
 }
 /** Transform the original mark via the same source-pixel map; do not refit the rune each pose. */
 export function mapSummonAttackMark(art,mark){
@@ -229,7 +230,7 @@ export function drawSummonAttackAnatomy(g,pose,{blocked=false,damaging=true,pale
  if(!pose||pose.reducedMotion||!['frog','kraken'].includes(pose.profile.type))return;
  if(pose.profile.type==='kraken'){
   const reach=hump(pose.phase,.16,.43,.76);if(reach<=0)return;
-  const x0=pose.sourceX,y0=pose.sourceY,tx=pose.targetX-(blocked?13:5),ty=pose.targetY;
+  const x0=pose.sourceX,y0=pose.sourceY,tx=blocked&&Number.isFinite(pose.wardStopX)?pose.wardStopX:pose.targetX-(blocked?13:5),ty=pose.targetY;
   const x1=x0+(tx-x0)*reach,y1=y0+(ty-y0)*reach,span=Math.hypot(x1-x0,y1-y0);
   if(span<3)return;
   const mid=palette?.midtone??'#6a5f81',light=palette?.highlight??'#c4a994',dark=palette?.shadow??'#392f4f';
@@ -239,7 +240,7 @@ export function drawSummonAttackAnatomy(g,pose,{blocked=false,damaging=true,pale
  }
  if(!damaging&&!blocked)return;
  const p=pose.phase,reach=hump(p,.21,.43,.67);if(reach<=0)return;
- const x0=pose.sourceX,y0=pose.sourceY,tx=pose.targetX-(blocked?12:4),ty=pose.targetY;
+ const x0=pose.sourceX,y0=pose.sourceY,tx=blocked&&Number.isFinite(pose.wardStopX)?pose.wardStopX:pose.targetX-(blocked?12:4),ty=pose.targetY;
  const x1=x0+(tx-x0)*reach,y1=y0+(ty-y0)*reach;
  const c=palette?.highlight??'#e2a298',dark=palette?.shadow??'#552d48';
  g.save();const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)));for(let i=0;i<=n;i++){let q=i/n,x=Math.round(x0+(x1-x0)*q),y=Math.round(y0+(y1-y0)*q+Math.sin(q*Math.PI)*2);g.fillStyle='#241a30';g.fillRect(x,y-1,2,3);g.fillStyle=dark;g.fillRect(x,y,2,2);g.fillStyle=c;g.fillRect(x,y,1,1);}g.fillStyle=c;g.fillRect(Math.round(x1)-1,Math.round(y1)-1,3,3);g.restore();

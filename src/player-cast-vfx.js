@@ -116,33 +116,35 @@ export function drawCastGlyph(g, glyph, x, baseline, t) {
 export function drawBuffApplication(g, event, x, baseline, t) {
   if (t < .18 || t > .82) return;
   const u = (t - .18) / .64, alpha = Math.sin(u * Math.PI);
-  const colors = palettes(event.castGlyph?.elements ?? (event.elements?.length ? event.elements : [event.element]));
+  const rawElements = event.castGlyph?.elements ?? (event.elements?.length ? event.elements : event.element ? [event.element] : event.families ?? []);
+  const colors = palettes(rawElements);
+  const scale = event.grand ? 1.25 : event.large ? 1.12 : 1;
   g.save();
   try {
     if (event.source === 'empower') {
       for (let i = 0; i < 5; i++) {
         const p = colors[i % colors.length], side = i % 2 ? -1 : 1;
-        const yy = baseline - 27 + side*(5 + i*2);
-        const reach = (17 + i*2) * (1 - u*.72);
-        const end = [x+19, baseline-29];
-        const path = [[x+19-reach, yy],[x+17-reach*.57, yy+side*3],
-          [x+18-reach*.24, end[1]+side*3],end];
-        trace(g,path,p.mid,alpha*.58,2);
-        trace(g,path,p.light,alpha*.95,.82);
-        dot(g,path[1][0]-side*3,path[1][1],p.hot,alpha*.67);
+        const yy = baseline - 27 + side * (5 + i * 2) * scale;
+        const reach = (17 + i * 2) * scale * (1 - u * .72);
+        const end = [x + 19, baseline - 29];
+        const path = [[x + 19 - reach, yy], [x + 17 - reach * .57, yy + side * 3],
+          [x + 18 - reach * .24, end[1] + side * 3], end];
+        trace(g, path, p.mid, alpha * .58, 2);
+        trace(g, path, p.light, alpha * .95, .82);
+        dot(g, path[1][0] - side * 3, path[1][1], p.hot, alpha * .67);
       }
-      dot(g,x+19,baseline-29,colors[0].core,alpha,2);
+      dot(g, x + 19, baseline - 29, colors[0].core, alpha, 2);
     } else {
       for (let i = 0; i < 5; i++) {
-        const p = colors[i % colors.length], a = Math.PI*1.07+i*.52;
-        arc(g,x,baseline-20,21,16,a,a+.43,p.mid,alpha*.56,2);
-        arc(g,x,baseline-20,21,16,a+.04,a+.39,p.light,alpha*.94,.78);
+        const p = colors[i % colors.length], a = Math.PI * 1.07 + i * .52;
+        arc(g, x, baseline - 20, 21 * scale, 16 * scale, a, a + .43, p.mid, alpha * .56, 2);
+        arc(g, x, baseline - 20, 21 * scale, 16 * scale, a + .04, a + .39, p.light, alpha * .94, .78);
       }
       for (let i = 0; i < 10; i++) {
-        const p = colors[i % colors.length], dx = (i % 2 ? 1 : -1)*(7 + i*1.31);
-        const yy = baseline-36 + ((u*47+i*4.7)%32);
-        trace(g,[[x+dx,yy-5],[x+dx,yy]],p.hot,alpha*.48,.72);
-        dot(g,x+dx,yy,p.light,alpha*.93);
+        const p = colors[i % colors.length], dx = (i % 2 ? 1 : -1) * (7 + i * 1.31) * scale;
+        const yy = baseline - 36 + ((u * 47 + i * 4.7) % 32);
+        trace(g, [[x + dx, yy - 5], [x + dx, yy]], p.hot, alpha * .48, .72);
+        dot(g, x + dx, yy, p.light, alpha * .93);
       }
     }
   } finally { g.restore(); }

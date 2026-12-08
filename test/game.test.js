@@ -1042,7 +1042,7 @@ test('direct blast formulas use a fixed center, apply elemental effects and resp
   stage.animate(grand.events);
   assert.deepEqual(events(stage).map(event => event.hits.length), [3, 3]);
   const defeated = cast(battle(['swarm']), 'blast fire pair');
-  assert.deepEqual(events(defeated).map(event => event.targets), [['enemy-0'], []]);
+  assert.deepEqual(events(defeated).map(event => event.targets), [['enemy-0']]);
 });
 
 test('grand shot pair uses both selected targets and bursts at each impact', () => {

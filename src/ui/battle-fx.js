@@ -1,4 +1,5 @@
 import { WORDS, elementFamily, ELEMENT_ICONS, ELEMENT_LABELS } from '../words.js';
+import { shieldProtection } from '../shields.js';
 import { ETERNITY_PHASE_HP, ETERNITY_FIRST_FORM_HP, eternityHealth, ENEMIES, RELIC_DRAFT_CATALOG, getMaxMana } from '../run.js';
 import { damageLabel, fizzleLabel, wardLabel } from '../render.js';
 import { $, queueFxClassRestart, upperCheckpoint, checkpointFloor } from './dom.js';
@@ -142,7 +143,9 @@ export function triggerEnemyCardFx(enemyId, fxClass) {
 
 export function renderShieldStatus(protection, elementBuffs = null, turn = 1) {
   const el = $('shield-status');
+  if (!el) return;
   const layers = protection?.details ?? [];
+  const block = Math.max(0, Number(protection?.block) || 0);
   const parts = [];
   if (layers.length) {
     parts.push(`โล่ ${layers.length} ชั้น · ${layers.map(layer => {
@@ -150,6 +153,9 @@ export function renderShieldStatus(protection, elementBuffs = null, turn = 1) {
       const name = elements.map(id => WORDS[id]?.label ?? (id === 'akki-blast' ? 'อัคคีระเบิด' : id)).join('+');
       return `${name ? name + ' ' : ''}${layer.hp}`;
     }).join(' / ')}`);
+  }
+  if (block > 0) {
+    parts.push(`เกราะ ${block}`);
   }
   if (elementBuffs && typeof elementBuffs === 'object') {
     const activeBuffs = Object.entries(elementBuffs)
@@ -213,6 +219,9 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
   let animPlayerMana = 0;
   let animPlayerMaxMana = 12;
   let animSummon = null;
+  let animTurn = 1;
+  let animElementBuffs = null;
+  let animProtection = null;
 
   function syncAnimatedSummonCard(fxClass = null) {
     const list = $('enemy-list');
@@ -294,6 +303,11 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     }
     const active = state.player?.summon || state.summon;
     animSummon = active && active.hp > 0 ? { ...active } : null;
+    animTurn = state.turn ?? 1;
+    animElementBuffs = state.player?.elementBuffs
+      ? Object.fromEntries(Object.entries(state.player.elementBuffs).map(([k, v]) => [k, v ? { ...v } : v]))
+      : {};
+    animProtection = shieldProtection(state.player?.shield);
   }
 
   function changeAnimatedPlayerHp(amount, maxGain = 0) {
@@ -438,11 +452,15 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       </span>`;
   }
 
-  function enemyImpactCoords(enemyId, fallbackX = 64) {
-    const enemy = getState()?.enemies?.find(candidate => candidate.id === enemyId);
-    if (!enemy) return { x: fallbackX, y: 64 };
+  function enemyImpactCoords(enemyId, fallbackX = 64, index = null) {
+    const enemies = getState()?.enemies;
+    const enemyIndex = enemies?.findIndex(candidate => candidate.id === enemyId) ?? -1;
+    if (enemyIndex < 0) return { x: fallbackX, y: 64 };
+    const enemy = enemies[enemyIndex];
+    const battlefield = getBattlefield();
+    const snapX = index !== null && index !== undefined ? battlefield?.snapshots?.[index]?.positions?.[enemyIndex] : undefined;
     return {
-      x: getBattlefield().enemyX(enemy) / 3.2,
+      x: (snapX ?? battlefield.enemyX(enemy)) / 3.2,
       y: ENEMIES[enemy.kind]?.isBoss ? 58 : 66,
     };
   }
@@ -471,7 +489,8 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     number.dataset.actor = actor;
     number.dataset.lane = lane;
     number.dataset.kind = heals ? 'heal' : incoming ? 'incoming' : 'damage';
-    number.dataset.element = elementFamily(event.element ?? '');
+    const rawElem = Array.isArray(event.element) ? event.element[0] : (event.element ?? '');
+    number.dataset.element = elementFamily(rawElem);
     const strong = Boolean(event.grand || event.large || event.heavy || event.weakness || event.killed || amount >= (heals ? 12 : 15));
     if (strong) number.classList.add('is-strong');
     if (event.weakness || event.killed) number.classList.add('is-gold');
@@ -482,7 +501,9 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     caption.textContent = name;
     number.append(digits, caption);
 
-    const x = actor === 'player' ? 51 : battlefield.snapshots?.[index]?.positions[enemyIndex] ?? enemyImpactCoords(actor).x;
+    const x = actor === 'player'
+      ? 51
+      : (battlefield.snapshots?.[index]?.positions?.[enemyIndex] ?? enemyImpactCoords(actor, 64, index).x * 3.2);
     const stagger = enemyIndex < 0 ? 0 : (state.enemies[enemyIndex].slot % 2) * 24;
     const offset = [0, 22, -22][Number(lane)];
     number.style.setProperty('--number-x', `calc(${x / 3.2}% + ${offset}px)`);
@@ -499,7 +520,10 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     const battlefield = getBattlefield();
     audio.combat(event);
     const status = $('animation-status-text');
-    if (event.protection) renderShieldStatus(event.protection);
+    if (event.protection) {
+      animProtection = event.protection;
+      renderShieldStatus(animProtection, animElementBuffs, animTurn);
+    }
     showCombatNumber(event, index);
     switch (event.type) {
       case 'projectile': {
@@ -507,7 +531,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         const element = (event.elements ?? [event.element]).map(id => WORDS[id]?.label ?? id).join('+');
         if (event.element !== 'storm') pulseSpellSlotsElem(event.element ?? 'fire');
         if (!event.blocked) {
-          const { x, y } = enemyImpactCoords(event.target);
+          const { x, y } = enemyImpactCoords(event.target, 64, index);
           pulseElementalOverlay(event.element ?? 'fire', x, y, {
             grand: Boolean(event.grand),
             large: Boolean(event.large),
@@ -576,16 +600,17 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       case 'blast': {
         pulseSpellSlotsElem(event.element ?? 'fire');
         const label = event.element === 'blackhole' ? 'หลุมดำยุบ' : event.element === 'meteor' ? 'อุกกาบาตตก' : event.devastation ? 'ทำลายล้าง' : event.radius === 2 ? 'มหาระเบิด' : 'ระเบิด';
-        const elements = (event.elements ?? []).map(id => WORDS[id].label).join('+');
+        const elements = (event.elements ?? []).map(id => WORDS[id]?.label ?? id).join('+');
         const targetXs = (event.targets ?? [])
-          .map(id => state?.enemies?.find(candidate => candidate.id === id))
-          .filter(Boolean)
-          .map(enemy => battlefield.enemyX(enemy) / 3.2);
-        const blastX = targetXs.length
-          ? targetXs.reduce((sum, val) => sum + val, 0) / targetXs.length
-          : event.slot !== undefined
-            ? battlefield.puddleX(event.slot) / 3.2
-            : 64;
+          .filter(id => state?.enemies?.some(candidate => candidate.id === id))
+          .map(id => enemyImpactCoords(id, 64, index).x);
+        const blastX = event.target === 'player'
+          ? 51 / 3.2
+          : targetXs.length
+            ? targetXs.reduce((sum, val) => sum + val, 0) / targetXs.length
+            : event.slot !== undefined
+              ? battlefield.puddleX(event.slot) / 3.2
+              : 64;
         const blastTheme = event.element ?? 'blast';
         const isBoostedBlast = Boolean(event.devastation || event.radius === 2 || blastTheme === 'meteor' || blastTheme === 'blackhole');
         pulseElementalOverlay(blastTheme, blastX, 64, {
@@ -595,7 +620,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
           withVignette: Boolean(event.grand || isBoostedBlast),
         });
         for (const id of event.wardedTargets ?? []) spawnEnemyPop(id, 'กันม่าน', 'ward');
-        status.textContent = `${[label, elements].filter(Boolean).join(' ')} · ${event.targets.length} เป้า`;
+        status.textContent = `${[label, elements].filter(Boolean).join(' ')} · ${event.targets?.length ?? 0} เป้า`;
         break;
       }
       case 'blackhole-open':
@@ -619,8 +644,9 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       case 'prism-shatter': {
         triggerEnemyCardFx(event.target, 'enemy-hit-shake');
         spawnEnemyPop(event.target, `ผลึกแตก +${event.amount}`, 'weak');
-        const { x, y } = enemyImpactCoords(event.target);
+        const { x, y } = enemyImpactCoords(event.target, 64, index);
         pulseElementalOverlay(event.element ?? 'lightning', x, y, { boosted: true });
+        if (event.damage) handleCombatStep(event.damage, index);
         status.textContent = `✨ ทลายผลึกธาตุ! +${event.amount} ดาเมจแท้`;
         break;
       }
@@ -696,7 +722,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         break;
       }
       case 'status': {
-        const label = { burn: 'เผาไหม้', chill: 'หนาว', freeze: 'แช่แข็ง' }[event.status];
+        const label = { burn: 'เผาไหม้', chill: 'หนาว', freeze: 'แช่แข็ง', wet: 'เปียก' }[event.status] ?? event.status;
         triggerEnemyCardFx(event.target, 'enemy-targeted-pulse');
         spawnEnemyPop(event.target, label, 'status');
         status.textContent = `ศัตรูติดสถานะ${label}`;
@@ -717,9 +743,10 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       }
       case 'wall-slam': {
         triggerEnemyCardFx(event.target, 'enemy-hit-shake');
-        const { x, y } = enemyImpactCoords(event.target);
+        const { x, y } = enemyImpactCoords(event.target, 64, index);
         pulseElementalOverlay('earth', x, y);
         spawnEnemyPop(event.target, event.collision ? 'ชนกระแทก!' : 'กระแทกขอบ!', 'status');
+        if (event.damage) handleCombatStep(event.damage, index);
         status.textContent = event.collision
           ? `ศัตรูชนกระแทกกัน! (ดาเมจกระแทกทะลุเกราะ ${event.amount})`
           : `ศัตรูถูกผลักกระแทกขอบสนาม! (${event.amount})`;
@@ -858,6 +885,15 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
           grand: Boolean(event.grand),
           large: Boolean(event.large),
         });
+        animElementBuffs ??= {};
+        for (const fam of event.families ?? (event.element ? [event.element] : [])) {
+          animElementBuffs[fam] = {
+            pct: event.pct ?? 0,
+            expires: animTurn + (event.turns ?? 1) - 1,
+            pierceBonus: event.pierce ?? 0,
+          };
+        }
+        renderShieldStatus(animProtection, animElementBuffs, animTurn);
         const famText = (event.families ?? []).map(f => `${ELEMENT_ICONS[f] ?? ''}${ELEMENT_LABELS[f] ?? f}`).join('+');
         status.textContent = `${WORDS[event.source]?.label ?? 'บัพ'}${famText} · พลังธาตุ +${event.pct}%${event.pierce ? ` เจาะ +${event.pierce}` : ''} (${event.turns} เทิร์น)`;
         break;
@@ -957,12 +993,14 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         break;
       }
       case 'summon_counter':
+        if (event.damage) handleCombatStep(event.damage, index);
         status.textContent = event.blocked
           ? 'สิ่งอัญเชิญสวนกลับ · ม่านศัตรูรับไว้'
           : `⚡ สิ่งอัญเชิญสวนกลับ −${event.amount ?? 0} ดาเมจ`;
         break;
       case 'summon_strike':
       case 'summon_relay':
+        if (event.damage) handleCombatStep(event.damage, index);
         status.textContent = event.blocked
           ? 'สิ่งอัญเชิญออกหมัดประสาน · ม่านศัตรูรับไว้'
           : `${event.relay ? '🔄 ส่งไม้ต่อ' : '⚔️ หมัดประสาน'} −${event.amount ?? 0} ดาเมจ`;

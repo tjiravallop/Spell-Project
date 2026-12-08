@@ -26,14 +26,15 @@ export function makeShield(layers) {
 
 export function shieldProtection(shield, block = 0) {
   const details = shieldLayers(shield);
+  const activeBlock = Math.max(0, Number(block) || 0);
   return {
-    amount: block + details.reduce((sum, layer) => sum + layer.hp, 0),
+    amount: activeBlock + details.reduce((sum, layer) => sum + layer.hp, 0),
     layers: details.length,
     element: details[0]?.effect,
     layerEffects: details.map(layer => layer.elements ?? (layer.effect ? [layer.effect] : [])),
     grand: Boolean(details[0]?.grand),
     large: Boolean(details[0]?.large),
     details,
-    block,
+    block: activeBlock,
   };
 }

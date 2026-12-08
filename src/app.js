@@ -1035,9 +1035,11 @@ function showGearRiftRewardDialog(info = state?.pendingGearReward) {
 
 function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = false) {
   const riftStageCleared = Boolean(state.rift && result.summary?.riftStageCleared);
-  const openingRoomCleared = riftStageCleared || (!isBossRoom(state) && !isRoomRevisit(state)
-    && !result.summary?.fellToFloor && !result.summary?.fellToFloor4
-    && (result.state.phase === 'reward' || result.state.room !== state.room && result.state.phase === 'battle'));
+  const openingRoomCleared = riftStageCleared
+    || (Boolean(result.summary?.roomRecovery) && !result.summary?.fellToFloor && !result.summary?.fellToFloor4)
+    || (!isBossRoom(state) && !isRoomRevisit(state)
+      && !result.summary?.fellToFloor && !result.summary?.fellToFloor4
+      && (result.state.phase === 'reward' || result.state.room !== state.room && result.state.phase === 'battle'));
   const events = openingRoomCleared ? [...result.events, {
     type: 'room-clear',
     code: riftStageCleared ? `รอยแยก ${result.summary.riftStageCleared}/3` : getFloorInfo(state.room, state.rooms.length).code,

@@ -7,9 +7,9 @@ const painters = new WeakMap();
 const visuals = Object.freeze({
   fill: { ms: 720, x: 142, scale: .88, type: 'heal' },
   fillMana: { ms: 720, x: 160, scale: .91, type: 'mana-refund' },
-  blast: { recipe: 'blast', ms: 680, x: 186, scale: .76, type: 'blast', element: 'blast', peak: .43 },
-  detonate: { recipe: 'blast shield fire', ms: 820, x: 160, scale: .64, type: 'blast', element: 'fire', target: 'player', peak: .39 },
-  detonateAkki: { recipe: 'blast shield akki', ms: 820, x: 160, scale: .64, type: 'blast', element: 'akki', target: 'player', peak: .39 },
+  blast: { ms: 680, x: 186, scale: .76, type: 'blast', element: 'blast', peak: .43 },
+  detonate: { ms: 820, x: 160, scale: .64, type: 'blast', element: 'fire', target: 'player', peak: .39 },
+  detonateAkki: { ms: 820, x: 160, scale: .64, type: 'blast', element: 'akki', target: 'player', peak: .39 },
   blackhole: { ms: 850, x: 191, scale: .90 },
   blackholeHold: { x: 191, scale: .90 },
   blackholeCollapse: { ms: 730, x: 191, scale: .90, peak: .42 },
@@ -21,8 +21,8 @@ const visuals = Object.freeze({
   meteorDevastation: { ms: 690, x: 196, scale: .84, peak: .24 },
   meteorAfterglow: { x: 196, scale: .84 },
   heal: { ms: 730, x: 160, scale: .87, type: 'heal' },
-  empower: { recipe: 'empower fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'empower' },
-  bless: { recipe: 'bless fire', ms: 780, x: 160, scale: .82, type: 'buff', element: 'fire', source: 'bless' },
+  empower: { ms: 780, x: 160, scale: .82 },
+  bless: { ms: 780, x: 160, scale: .82 },
 });
 const keysByRecipe = new Map(Object.entries(visuals).filter(([, data]) => data.recipe).map(([id, data]) => [data.recipe, id]));
 
@@ -49,49 +49,66 @@ export function approvedSpellVfxContact(event, arrival) {
 }
 
 export function withApprovedSpellVfx(events, parsed, reducedMotion) {
-  if (reducedMotion || !parsed?.ok) return events;
+  if (reducedMotion || !Array.isArray(events)) return events;
+  let tagged = null;
+  const mark = (i, patch) => {
+    tagged ??= [...events];
+    tagged[i] = { ...tagged[i], ...patch };
+  };
+  // Route active detonate and reactive shield-break blasts to their approved detonate art.
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    if (event?.type === 'blast' && event.target === 'player' && (event.element === 'fire' || event.element === 'akki')) {
+      mark(i, { spellVfx: event.element === 'akki' ? 'detonateAkki' : 'detonate' });
+    }
+  }
+  if (!parsed?.ok) return tagged ?? events;
   const { spell } = parsed;
   if (spell.form === 'meteor') {
     let previous = null;
     const power = spell.grand ? (spell.large ? 3.3 : 3) : spell.large ? 1.8 : 1;
-    return events.map(event => {
-      if (event.type !== 'blast' || event.element !== 'meteor') return event;
-      const tagged = {
-        ...event,
+    for (let i = 0; i < events.length; i++) {
+      const event = events[i];
+      if (event?.type !== 'blast' || event.element !== 'meteor') continue;
+      mark(i, {
         spellVfx: event.devastation ? 'meteorDevastation' : 'meteor',
         meteorVfx: { power, sequence: Boolean(spell.shots > 1), barrage: Boolean(spell.barrage), previous },
-      };
-      if (!event.devastation) previous = { target:event.target, originSlot:event.originSlot };
-      return tagged;
-    });
+      });
+      if (!event.devastation) previous = { target: event.target, originSlot: event.originSlot };
+    }
+    return tagged ?? events;
+  }
+  if (spell.form === 'blast' && !spell.blastShot) {
+    for (let i = 0; i < events.length; i++) {
+      const event = events[i];
+      if (event?.type === 'blast' && event.target !== 'player' && !event.protection && !['meteor', 'blackhole'].includes(event.element)) {
+        mark(i, { spellVfx: 'blast' });
+      }
+    }
+    return tagged ?? events;
   }
   const recovery = spell.form === 'heal' ? 'heal'
     : spell.form === 'fill' ? (spell.resource === 'mana' ? 'fillMana' : 'fill') : null;
   const kind = recovery ?? keysByRecipe.get(parsed.ids?.join(' '));
-  if (!kind) return events;
+  if (!kind) return tagged ?? events;
   const { type, source, target, element } = visuals[kind];
   const matches = event => event?.type === type && (!source || event.source === source)
     && (!target || event.target === target) && (!element || event.element === element)
     && (type !== 'heal' || (event.source === 'player' && event.target === 'player'))
     && (kind !== 'fillMana' || event.restored === true);
   const index = events.findIndex(event => matches(event) && (!recovery || !event.nextTurn));
-  if (index < 0) return events;
-  const tagged = [...events];
+  if (index < 0) return tagged ?? events;
   if (recovery) {
-    const profile = { power:spell.grand ? 3 : spell.large ? 1.8 : 1, pair:parsed.ids?.includes('pair') };
-    tagged[index] = { ...events[index], spellVfx: kind, recoveryVfx: profile };
+    const profile = { power: spell.grand ? 3 : spell.large ? 1.8 : 1, pair: parsed.ids?.includes('pair') };
+    mark(index, { spellVfx: kind, recoveryVfx: profile });
     if (kind === 'heal' && spell.nextHealing) {
       const regen = events.findIndex((event, i) => i > index && event.nextTurn && matches(event));
-      if (regen >= 0) tagged[regen] = { ...events[regen], spellVfx: kind, recoveryVfx: { ...profile, pulse:true } };
+      if (regen >= 0) mark(regen, { spellVfx: kind, recoveryVfx: { ...profile, pulse: true } });
     }
-    return tagged;
+    return tagged ?? events;
   }
-  let i = index;
-  do {
-    tagged[i] = { ...events[i], spellVfx: kind };
-    i += 1 + (events[i].effectCount ?? 0);
-  } while ((kind === 'detonate' || kind === 'detonateAkki') && matches(events[i]));
-  return tagged;
+  mark(index, { spellVfx: kind });
+  return tagged ?? events;
 }
 
 export function drawApprovedSpellVfx(ctx, kind, x, y, t, presentation) {
@@ -107,11 +124,14 @@ export function drawApprovedSpellVfx(ctx, kind, x, y, t, presentation) {
     // Status artwork hugs the player at the left edge, so scale its spread without
     // lifting the focal point off the actor on Large or Grand.
     const meteor = kind === 'meteor' || kind === 'meteorDevastation' || kind === 'meteorAfterglow';
-    const size = presentation ? (presentation.pulse ? .86 : Math.sqrt(presentation.power)) : 1;
+    const size = presentation ? (presentation.pulse ? .86 : Math.sqrt(presentation.power ?? 1)) : 1;
     const blackhole = kind === 'blackhole' || kind === 'blackholeHold' || kind === 'blackholeCollapse';
     ctx.scale(scale * size, scale * (meteor || blackhole ? Math.min(size, 1.38) : 1));
     ctx.translate(-anchor, -139);
-    paint[kind](Math.min(1, Math.max(0, t)), presentation);
+    const localPresentation = (kind === 'death' || kind === 'deathDevastation') && Number.isFinite(presentation?.originX)
+      ? { ...presentation, originX: anchor + (presentation.originX - x) / (scale * size) }
+      : presentation;
+    paint[kind](Math.min(1, Math.max(0, t)), localPresentation);
   } finally {
     ctx.restore();
   }

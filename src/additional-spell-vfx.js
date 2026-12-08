@@ -700,8 +700,9 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     px(targetX+12,y-44,death[5],1,1);
    }
 
-   function draw(t){
-    const mageX=96,targetX=186,y=floor;
+   function draw(t,presentation){
+    const mageX=Number.isFinite(presentation?.originX)?presentation.originX:96,targetX=186,y=floor;
+    const dir=Math.sign(targetX-mageX)||1;
 
     // Timeline phases: poses = [0.22 (Anticipation), 0.50 (Peak), 0.84 (Dissipation)]
     const appear=ease(step(t,.00,.14));
@@ -734,7 +735,7 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     drawSkullAndHood(targetX,reaperY,reaperScale,cleavePeak,reaperAlpha);
 
 
-    drawHorizontalWisps(mageX+26,targetX-28,y-31,t,hWispAlpha);
+    drawHorizontalWisps(mageX+dir*26,targetX-dir*28,y-31,t,hWispAlpha);
 
     drawTargetAndReap(targetX,y,hit,cleavePeak);
 
@@ -745,8 +746,8 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     drawDissipationSmoke(targetX,y,smokeAmt,t);
    }
 
-   function drawDevastation(t){
-    draw(t);
+   function drawDevastation(t,presentation){
+    draw(t,presentation);
     const x=186,y=floor;
     const charge=ease(step(t,.17,.39))*fade(t,.41,.54);
     const hit=ease(step(t,.36,.49))*fade(t,.52,.70);

@@ -17,8 +17,12 @@ function known(id) {
 }
 
 export function usesBlastImpact(event, reducedMotion) {
-  return !reducedMotion && event.type === 'blast' && event.target !== 'player'
-    && !event.protection && !['meteor', 'blackhole'].includes(event.element);
+  if (reducedMotion || event?.type !== 'blast') return false;
+  if (['meteor', 'blackhole', 'detonate', 'detonateAkki'].includes(event.spellVfx)) return false;
+  if (event.target === 'player' || event.protection) {
+    return !event.spellVfx && ['fire', 'akki'].includes(event.element);
+  }
+  return !['meteor', 'blackhole'].includes(event.element);
 }
 
 // Direct blasts carry their palettes. Secondary detonations can inherit the
@@ -37,7 +41,7 @@ export function withBlastImpactMaterials(events, parsed, reducedMotion) {
         tagged[i] = { ...event, blastVfxTail:trail };
       }
     }
-    if (!usesBlastImpact(event, false)) continue;
+    if (!usesBlastImpact(event, false) || event.target === 'player') continue;
     blastShotTrails?.set(event.target, event);
     const projectile = launched.get(event.target);
     const shapeImpact = parsed.spell.form !== 'blast' && projectile && !projectile.blocked ? projectile : null;

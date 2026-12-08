@@ -647,6 +647,8 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       actual,
       element,
       killed,
+      ...(options?.source && { source: options.source }),
+      ...(options?.reflected && { reflected: true }),
       ...(limit === 0 && amount > 0 && { phaseGate: true }),
       ...spellVfxFlags,
       ...(reduction && { reduction }),
@@ -1626,6 +1628,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       && (bypassWard || enemy.ward === 0)
       && (kind !== 'grand' || enemy.slot !== slot)
       && (bypassWard || (devastation && enemy === center) || !warded.has(enemy.id)));
+    if (!targets.length) return;
     const name = kind === 'wave' ? WORDS.blast.label : WORDS[kind].label;
     const bonus = devastation ? devastationUpgradeBonus : blastUpgradeBonus;
     const ratio = devastation ? (Math.max(secondaryDevastationBlastPct || 50, gear.devastationRatioPct) / 100) : blastSplashFactor;
@@ -1760,7 +1763,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
     if (triggerShieldEffects && gear.reflectIncomingPct > 0 && attacker?.hp > 0 && rawAmount > 0) {
       const reflDmg = Math.max(1, Math.round(rawAmount * gear.reflectIncomingPct / 100));
-      damage(attacker, reflDmg, 'plasma', attacker.armor);
+      damage(attacker, reflDmg, 'plasma', attacker.armor, null, { source: 'player', reflected: true });
       summary.sequence.push(`เกราะพลาสมาสะท้อน ${reflDmg} ดาเมจแท้ใส่ผู้โจมตี`);
     }
     if (triggerShieldEffects && veilBroke) {
@@ -2099,47 +2102,53 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (spell.shellBlast) {
       const targets = live().filter(candidate => Math.abs(candidate.slot - center) <= 1);
       const shellRatio = Math.max(0.6, blastSplashFactor);
-      blast(enemy.id, targets, element, target => {
-        const splashAdd = target.slot !== center ? gear.blastSplashBonus : 0;
-        const hadBurn = target.burn > 0 || (newBurn.get(target.id) ?? 0) > 0;
-        hit(target, Math.ceil(strength * shellRatio) + blastUpgradeBonus + splashAdd, pierce, elements);
-        if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(target.id) && target.hp > 0) {
-          gearBlastDetonated.add(target.id);
-          damage(target, gear.blastBurnDetonate, 'fire', target.armor);
-          summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
-        }
-        if (secondaryBlastArmorShred > 0 && target.hp > 0) applyEarthArmorShred(target, secondaryBlastArmorShred);
-      }, {
-        originSlot: center,
-        ...(uniqueElements.length > 1 ? { radius: 1 } : {}),
-        grand: Boolean(spell.grand),
-        large: Boolean(spell.large),
-        elements: uniqueElements,
-      });
+      if (targets.length) {
+        blast(enemy.id, targets, element, target => {
+          const splashAdd = target.slot !== center ? gear.blastSplashBonus : 0;
+          const hadBurn = target.burn > 0 || (newBurn.get(target.id) ?? 0) > 0;
+          hit(target, Math.ceil(strength * shellRatio) + blastUpgradeBonus + splashAdd, pierce, elements);
+          if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(target.id) && target.hp > 0) {
+            gearBlastDetonated.add(target.id);
+            damage(target, gear.blastBurnDetonate, 'fire', target.armor);
+            summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
+          }
+          if (secondaryBlastArmorShred > 0 && target.hp > 0) applyEarthArmorShred(target, secondaryBlastArmorShred);
+        }, {
+          originSlot: center,
+          ...(uniqueElements.length > 1 ? { radius: 1 } : {}),
+          grand: Boolean(spell.grand),
+          large: Boolean(spell.large),
+          elements: uniqueElements,
+        });
+      }
     }
     for (let count = 0; count < spell.blasts; count++) {
       const targets = live().filter(candidate => Math.abs(candidate.slot - center) <= 1);
-      blast(enemy.id, targets, elements[0], target => {
-        const splashAdd = target.slot !== center ? gear.blastSplashBonus : 0;
-        const hadBurn = target.burn > 0 || (newBurn.get(target.id) ?? 0) > 0;
-        hit(target, (target === enemy ? 5 : 3) + blastUpgradeBonus + splashAdd, pierce, elements);
-        if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(target.id) && target.hp > 0) {
-          gearBlastDetonated.add(target.id);
-          damage(target, gear.blastBurnDetonate, 'fire', target.armor);
-          summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
-        }
-        if (secondaryBlastArmorShred > 0 && target.hp > 0) applyEarthArmorShred(target, secondaryBlastArmorShred);
-      }, {
-        grand: Boolean(spell.grand),
-        large: Boolean(spell.large),
-      });
+      if (targets.length) {
+        blast(enemy.id, targets, elements[0], target => {
+          const splashAdd = target.slot !== center ? gear.blastSplashBonus : 0;
+          const hadBurn = target.burn > 0 || (newBurn.get(target.id) ?? 0) > 0;
+          hit(target, (target === enemy ? 5 : 3) + blastUpgradeBonus + splashAdd, pierce, elements);
+          if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(target.id) && target.hp > 0) {
+            gearBlastDetonated.add(target.id);
+            damage(target, gear.blastBurnDetonate, 'fire', target.armor);
+            summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
+          }
+          if (secondaryBlastArmorShred > 0 && target.hp > 0) applyEarthArmorShred(target, secondaryBlastArmorShred);
+        }, {
+          grand: Boolean(spell.grand),
+          large: Boolean(spell.large),
+        });
+      }
     }
     if (spell.grand && spell.form === 'shot') {
       const targets = live().filter(candidate => Math.abs(candidate.slot - center) === 1);
-      blast(enemy.id, targets, elements[0], target => hit(target, strength / 2 + blastUpgradeBonus, pierce, elements), {
-        grand: true,
-        large: Boolean(spell.large),
-      });
+      if (targets.length) {
+        blast(enemy.id, targets, elements[0], target => hit(target, strength / 2 + blastUpgradeBonus, pierce, elements), {
+          grand: true,
+          large: Boolean(spell.large),
+        });
+      }
     }
     if (pushCardEmpowers && !gust) {
       const steps = elements.includes('monsoon') ? 2 : 1;
@@ -2434,8 +2443,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       stripSummonTargetWard(enemy, 1);
     }
     if (titan) strength += unit.isGrand ? 12 : 8;
+    const strikeEvent = { type: 'summon_strike', source: 'summon', creature: id, element: unit.element, target: enemy.id, relay };
+    events.push(strikeEvent);
     const result = summonHit(enemy, strength, element, pierce, dragonTrueDamage || id === 'bird');
-    events.push({ type: 'summon_strike', source: 'summon', creature: id, element: unit.element, target: enemy.id, relay, ...result });
+    Object.assign(strikeEvent, result);
     summary.sequence.push(result.blocked
       ? `${unit.name} ออกหมัดประสาน · ม่านรับไว้`
       : `${unit.name} ออกหมัดประสาน ${result.amount} ดาเมจ`);
@@ -2469,9 +2480,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (id === 'dragon' && gear.dragonDoubleStrike) {
         const secondTarget = enemy.hp > 0 ? enemy : live()[0];
         if (secondTarget) {
+          const secondEvent = { type: 'summon_strike', source: 'summon', creature: id, element: unit.element, target: secondTarget.id, relay };
+          events.push(secondEvent);
           const secondRes = summonHit(secondTarget, strength, element, dragonTrueDamage ? secondTarget.armor : pierce, dragonTrueDamage);
           totalStrikeDealt += secondRes.amount ?? 0;
-          events.push({ type: 'summon_strike', source: 'summon', creature: id, element: unit.element, target: secondTarget.id, relay, ...secondRes });
+          Object.assign(secondEvent, secondRes);
           summary.sequence.push(`🐲 แหวนเนตรมังกรออกหมัดซ้ำ ${secondRes.amount} ดาเมจแท้!`);
         }
       }
@@ -3021,16 +3034,18 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const pairScale = round === 1 && rawIds.includes('pair') && gear.pairSecondHitPct > 0 ? (100 + gear.pairSecondHitPct) / 100 : 1;
         const powerAt = enemy => (strength + blastUpgradeBonus) * pairScale * (enemy.slot === slot ? 1 : blastSplashFactor) + (enemy.slot !== slot ? gear.blastSplashBonus : 0);
         const hits = targets.map(enemy => ({ enemy, slot: enemy.slot, power: powerAt(enemy) }));
-        blast(center.id, targets, element, enemy => {
-          const hadBurn = enemy.burn > 0 || (newBurn.get(enemy.id) ?? 0) > 0;
-          hit(enemy, powerAt(enemy), pierce, elements);
-          if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(enemy.id) && enemy.hp > 0) {
-            gearBlastDetonated.add(enemy.id);
-            damage(enemy, gear.blastBurnDetonate, 'fire', enemy.armor);
-            summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
-          }
-          if (secondaryBlastArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, secondaryBlastArmorShred);
-        }, { originSlot: slot, radius, elements, scale: 1, grand: Boolean(spell.grand), large: Boolean(spell.large), wardedTargets });
+        if (targets.length || wardedTargets.length) {
+          blast(center.id, targets, element, enemy => {
+            const hadBurn = enemy.burn > 0 || (newBurn.get(enemy.id) ?? 0) > 0;
+            hit(enemy, powerAt(enemy), pierce, elements);
+            if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(enemy.id) && enemy.hp > 0) {
+              gearBlastDetonated.add(enemy.id);
+              damage(enemy, gear.blastBurnDetonate, 'fire', enemy.armor);
+              summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
+            }
+            if (secondaryBlastArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, secondaryBlastArmorShred);
+          }, { originSlot: slot, radius, elements, scale: 1, grand: Boolean(spell.grand), large: Boolean(spell.large), wardedTargets });
+        }
         const sweep = { chained: false, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
         for (const h of hits) {
           elementAfterHit(h.enemy, elements, h.power, pierce, sweep, h.slot);
@@ -3071,16 +3086,18 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const rampScale = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + round * gear.barrageRampPctPerHit) / 100 : 1;
         const powerAt = enemy => (strength + blastUpgradeBonus) * scale * pairScale * rampScale * (enemy.slot === slot ? 1 : blastSplashFactor) + (enemy.slot !== slot ? gear.blastSplashBonus : 0);
         const hits = targets.map(enemy => ({ enemy, slot: enemy.slot, power: powerAt(enemy) }));
-        blast(center.id, targets, element, enemy => {
-          const hadBurn = enemy.burn > 0 || (newBurn.get(enemy.id) ?? 0) > 0;
-          hit(enemy, powerAt(enemy), pierce, elements);
-          if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(enemy.id) && enemy.hp > 0) {
-            gearBlastDetonated.add(enemy.id);
-            damage(enemy, gear.blastBurnDetonate, 'fire', enemy.armor);
-            summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
-          }
-          if (secondaryBlastArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, secondaryBlastArmorShred);
-        }, { originSlot: slot, radius, elements, scale, grand: Boolean(spell.grand), large: Boolean(spell.large), wardedTargets });
+        if (targets.length || wardedTargets.length) {
+          blast(center.id, targets, element, enemy => {
+            const hadBurn = enemy.burn > 0 || (newBurn.get(enemy.id) ?? 0) > 0;
+            hit(enemy, powerAt(enemy), pierce, elements);
+            if (hadBurn && gear.blastBurnDetonate > 0 && !gearBlastDetonated.has(enemy.id) && enemy.hp > 0) {
+              gearBlastDetonated.add(enemy.id);
+              damage(enemy, gear.blastBurnDetonate, 'fire', enemy.armor);
+              summary.sequence.push(`เพลิงปะทุเป้าติดเผา +${gear.blastBurnDetonate} ดาเมจแท้`);
+            }
+            if (secondaryBlastArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, secondaryBlastArmorShred);
+          }, { originSlot: slot, radius, elements, scale, grand: Boolean(spell.grand), large: Boolean(spell.large), wardedTargets });
+        }
         const sweep = { chained: false, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
         for (const hit of hits) {
           elementAfterHit(hit.enemy, elements, hit.power, pierce, sweep, hit.slot);
@@ -3500,9 +3517,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           + (id === 'boar' ? 4 : id === 'skeleton' ? 3 : 0)
           + (effect?.pierceBonus ?? 0)
           + (cGear.pierce ?? 0);
+        const counterEvent = { type: 'summon_counter', source: 'summon', target: targetEnemy.id, element: sUnit.element };
+        events.push(counterEvent);
         const result = summonHit(targetEnemy, counterDmg, sUnit.element, pierce, id === 'eagle');
+        Object.assign(counterEvent, result);
         let totalCounterDealt = result.amount || 0;
-        events.push({ type: 'summon_counter', source: 'summon', target: targetEnemy.id, element: sUnit.element, ...result });
         summary.sequence.push(result.blocked ? `${sUnit.name} สวนกลับ · ม่านรับไว้` : `${sUnit.name} สวนกลับ ${result.amount} ดาเมจ`);
         if (id === 'sprite' || id === 'siren') {
           if (gear.spriteSirenCounterMana > 0) refundSummonMana(gear.spriteSirenCounterMana);

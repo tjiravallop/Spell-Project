@@ -92,7 +92,7 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
   };
   const t = clamp(progress);
   context.clearRect(0, 0, 320, 180);
-  if (blend && !back) {
+  if (blend && !back && !['wave', 'storm'].includes(options.shape)) {
     if (event.form === 'axe') options.settings.size *= .6;
     VFXComposer.draw(context, options, t, { blend, modifiers:[], shots:1, blasts:0 });
   } else {
@@ -116,22 +116,56 @@ const body = { width:22, height:36, rows:Array.from({length:36},(_,y) => [[0,...
 )]]) };
 
 export function drawBattleShield(ctx, x, baseline, protection, { cast, progress, hit, now, reducedMotion }) {
-  if (!protection.layers || protection.shieldKind === 'guard') return false;
-  if (protection.element === 'veil') {
+  const layerEffects = Array.from({ length: protection.layers ?? 0 }, (_, i) => protection.layerEffects?.[i] ?? [protection.element]);
+  if (!protection.layers || protection.shieldKind === 'guard' || protection.shieldKind === 'brace'
+    || protection.element === 'brace' || layerEffects.some(effects => effects.includes('brace'))) {
+    return false;
+  }
+  const canvasW = ctx.canvas?.width ?? 320;
+  const canvasH = ctx.canvas?.height ?? 180;
+  const maxRx = Math.max(12, Math.min(x - 2, canvasW - 2 - x));
+  const maxBottom = Math.min(canvasH - 2, baseline + 12);
+  const minTop = 4;
+  const maxRy = Math.max(12, Math.floor((maxBottom - minTop) / 2));
+
+  const veilIndices = [];
+  const elementalLayers = [];
+  layerEffects.forEach((effects, i) => {
+    if (effects.includes('veil')) veilIndices.push(i);
+    else elementalLayers.push({ effects, i });
+  });
+
+  const drawVeilLayers = () => {
+    if (!veilIndices.length) return;
     const reveal = cast && !reducedMotion ? clamp(progress * 3.4) : 1;
     ctx.save();
-    ctx.globalAlpha *= reveal;
-    drawBattleWard(ctx, x, baseline - 38, 38, baseline, false);
-    ctx.restore();
+    try {
+      ctx.globalAlpha *= reveal;
+      veilIndices.slice(0, 4).forEach((layerIdx, order) => {
+        const detail = protection.details?.[layerIdx];
+        const isGrand = Boolean(detail ? detail.grand : protection.grand);
+        const isLarge = Boolean(detail ? detail.large : protection.large);
+        const veilScale = isGrand ? 2.2 : isLarge ? 1.5 : 1;
+        const width = Math.min(maxRx * 2, Math.round(38 * veilScale) + order * 6);
+        const height = Math.min(baseline - minTop, Math.round(38 * veilScale) + order * 5);
+        drawBattleWard(ctx, x, baseline - height, width, baseline, false);
+      });
+    } finally {
+      ctx.restore();
+    }
+  };
+
+  if (!elementalLayers.length) {
+    drawVeilLayers();
     return true;
   }
+
   const { ShieldPreview, SummonElementReference } = art();
   const size = protection.grand ? 3 : protection.large ? 1.8 : 1;
   const phase = reducedMotion ? .5 : now / 2400;
   const open = cast && !reducedMotion ? 1 - (1 - clamp(progress / .35)) ** 3 : 1;
   const opacity = open * (hit && !reducedMotion ? 1 : .83);
-  const rows = Array.from({ length:protection.layers }, (_,i) => {
-    const effects = protection.layerEffects?.[i] ?? [protection.element];
+  const rows = elementalLayers.map(({ effects }) => {
     const [a,b] = effects.map(id => id === 'blast' ? 'fire' : id === 'akki-blast' ? 'akki' : id);
     const fusion = a && b ? getFusedElementFromComponents(a,b) : null;
     const ids = (fusion ? [fusion] : [a,b]).filter(id => id && Object.hasOwn(SummonElementReference,id));
@@ -140,9 +174,12 @@ export function drawBattleShield(ctx, x, baseline, protection, { cast, progress,
   const elements = [...new Set(rows.flatMap(row => row.ids))];
   ctx.save();
   try {
-    const width = 23 * size * (.76 + .24 * open);
-    const height = 26 * size * (.76 + .24 * open);
-    const center = baseline - Math.min(height * .79, 47);
+    const visibleCount = Math.min(rows.length, 4);
+    const layerPad = Math.max(0, visibleCount - 1) * 2;
+    const width = Math.min(maxRx - layerPad, 23 * size * (.76 + .24 * open));
+    const height = Math.min(maxRy - layerPad, 26 * size * (.76 + .24 * open));
+    const maxLayerRy = height + layerPad;
+    const center = Math.max(minTop + maxLayerRy, Math.min(maxBottom - maxLayerRy, baseline - Math.min(height * .79, 56)));
     // Summon aura clips its left edge for summons. Shift the input anchor to keep both of the player's flanks.
     const offset = 100;
     for (const element of elements) {
@@ -157,12 +194,15 @@ export function drawBattleShield(ctx, x, baseline, protection, { cast, progress,
     }
     rows.forEach(({palettes},i) => {
       if (i > 3) return;
-      ShieldPreview.shell(ctx,x,center,width+i*3,height+i*3,palettes,phase,opacity*(i ? .65 : 1),true);
-      ShieldPreview.shell(ctx,x,center,width+i*3,height+i*3,palettes,phase,opacity*(i ? .65 : 1),false);
+      const rx = Math.min(maxRx, width + i * 2);
+      const ry = Math.min(maxRy, height + i * 2);
+      ShieldPreview.shell(ctx,x,center,rx,ry,palettes,phase,opacity*(i ? .65 : 1),true);
+      ShieldPreview.shell(ctx,x,center,rx,ry,palettes,phase,opacity*(i ? .65 : 1),false);
     });
   } finally {
     ctx.restore();
   }
+  drawVeilLayers();
   return true;
 }
 

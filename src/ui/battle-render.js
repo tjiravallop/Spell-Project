@@ -495,11 +495,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     const isRearMinion = isRearBossEncounter && !ENEMIES[enemy.kind]?.isBoss;
     const rearMinionIdx = isRearMinion ? rearMinionCounter++ : -1;
     const rearMinionAttr = isRearMinion ? ` data-rear-boss-minion="${rearMinionIdx}" data-rear-boss-count="${rearMinionTotal}"` : '';
-    const cardX = isRearMinion
-      ? (rearMinionTotal >= 3
-        ? [144, 214, 282][Math.min(2, rearMinionIdx)]
-        : (rearMinionIdx === 0 ? Math.min(positions.get(enemy.id), 182) : Math.max(positions.get(enemy.id), 266)))
-      : positions.get(enemy.id);
+    const cardX = positions.get(enemy.id);
     const cardY = isRearMinion ? 98 : (ENEMIES[enemy.kind]?.isBoss ? 42 : 56);
     const hpPct = `${Math.max(0, Math.min(100, enemy.hp / enemy.maxHp * 100))}%`;
     const isBossV2Hud = Boolean(hudEl && resolveEnemyBossV2Art(enemy.kind));
