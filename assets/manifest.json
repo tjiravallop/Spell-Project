@@ -12,6 +12,8 @@
     ]
   },
   "assets": [
+    { "id": "relic-sprites", "files": ["assets/relic-sprites.png"], "source": "Original 16×16 pixel emblems for tower relics", "size": [160, 16] },
+    { "id": "shop-sprites", "files": ["assets/shop-sprites.png"], "source": "Original 16×16 pixel sprites drawn for the sanctuary shop", "size": [128, 32] },
     {
       "id": "tower-pixel-sprites",
       "source": "src/tower-pixel-sprites.js",

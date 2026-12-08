@@ -238,7 +238,11 @@ test('Special Gear Forecast-to-Combat Parity & Mechanics', () => {
   wariState.player.maxHp = 100;
   equipDirect(wariState, ['scepter_wari_tsunami', 'bangle_wari_deluge']);
   const resWari = assertForecastParity(wariState, ['shot', 'wari'], 'e1');
-  assert.equal(resWari.state.enemies[1].ward, 1, 'wariStripAllWard strips 1 ward from non-adjacent e2');
+  assert.ok(
+    resWari.events.some(e => e.type === 'dispel' && e.target === 'e2' && e.amount === 1),
+    'wariStripAllWard strips 1 ward from non-adjacent e2 during Turn 1',
+  );
+  assert.equal(resWari.state.enemies[1].ward, 0, 'warden e2 clears ward on even Turn 2 after Turn 1 strip');
   assert.ok(resWari.summary.healed >= 14, 'wariHealBonus adds +10 extra heal');
 
   // 4. Sprite Mana-Siphon Wand + Sprite Glamour Shroud + Sprite Wellspring Ring

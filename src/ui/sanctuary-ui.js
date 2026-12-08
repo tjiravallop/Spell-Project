@@ -2,27 +2,22 @@ import { WORDS, START_WORDS, parseSpell } from '../words.js';
 import {
   MAX_BELT_ITEMS,
   MAX_STASH_ITEMS,
-  MAX_RELIC_SLOTS,
   MAX_CARD_UPGRADE,
   CARD_SECONDARY_UNLOCK_LEVEL,
-  RELIC_DRAFT_CATALOG,
   getAvailableShopItems,
   buyShopItem,
-  getEquippedRelics,
   getMaxMana,
   getCardUpgradeLevel,
   deckCapacity,
   hasCardSecondaryUpgrade,
   getCardUpgradeCost,
   getCardUpgradeSuccessRate,
-  getCardUpgradeMaterial,
+  getCardUpgradeMaterials,
   upgradeWordCard,
   SHOP_ITEMS,
   getCardSecondaryEffect,
   describeCardUpgradeEffect,
   getFloorInfo,
-  isSanctuaryFloorUnlocked,
-  getSanctuaryCheckpoints,
   getSanctuaryContinueRoom,
   restAtSanctuary,
   updateSanctuaryLoadout,
@@ -74,10 +69,13 @@ import { icon } from '../icons.js';
 import { getSanctuaryStory } from '../story.js';
 import { MASTER_FORMULAS } from '../combos.js';
 import { cardFilterControls, applyCardFilters } from './card-filters.js';
+import { cardPortrait } from './card-art.js';
+import { itemSpriteStyle } from './item-sprites.js';
+import { relicVaultMarkup } from './relic-ui.js';
+import { renderTowerMap } from './tower-map.js';
 import {
   $,
   escape,
-  restLocationLabel,
   cardMeta,
   rarityClass,
   playingCardFace,
@@ -87,6 +85,7 @@ import {
 
 let forgeWord = START_WORDS[0];
 let forgeResult = null;
+let forgeMaterialId = null;
 let forgeImpactTimer = 0;
 
 function renderForge(state) {
@@ -97,7 +96,7 @@ function renderForge(state) {
   const scroll = list.scrollTop;
   list.innerHTML = owned.map(id => {
     const level = getCardUpgradeLevel(state, id);
-    return `<button id="forge-choice-${id}" type="button" class="forge-choice ${rarityClass(WORDS[id])}" data-forge-word="${id}" data-filter-card="${id}" aria-pressed="${id === forgeWord}">${icon(id)}<span>${escape(WORDS[id].label)}</span><small>+${level}</small></button>`;
+    return `<button id="forge-choice-${id}" type="button" class="forge-choice ${rarityClass(WORDS[id])}" data-forge-word="${id}" data-filter-card="${id}" aria-pressed="${id === forgeWord}">${cardPortrait(id, level) || icon(id)}<span class="forge-choice-info"><strong>${escape(WORDS[id].label)}</strong><small>+${level}</small></span></button>`;
   }).join('');
   const filters = $('sanctuary-card-filters');
   if (!filters.firstElementChild) filters.innerHTML = cardFilterControls('forge');
@@ -108,7 +107,11 @@ function renderForge(state) {
   const level = getCardUpgradeLevel(state, forgeWord);
   const maxed = level >= MAX_CARD_UPGRADE;
   const next = Math.min(MAX_CARD_UPGRADE, level + 1);
-  const material = getCardUpgradeMaterial(player);
+  const materials = getCardUpgradeMaterials(player);
+  const baseChance = getCardUpgradeSuccessRate(level, false, 0, forgeWord);
+  const canBoost = !maxed && baseChance < 100;
+  const material = canBoost ? materials.find(item => item.id === forgeMaterialId) : null;
+  forgeMaterialId = material?.id ?? null;
   const goldCost = getCardUpgradeCost(level, forgeWord);
   const affordable = player.gold >= goldCost;
   const chance = getCardUpgradeSuccessRate(level, Boolean(material), material?.bonus, forgeWord);
@@ -116,12 +119,24 @@ function renderForge(state) {
   const secondaryInfo = getCardSecondaryEffect(forgeWord, Math.max(CARD_SECONDARY_UNLOCK_LEVEL, level));
 
   $('forge-stage-card').className = `forge-stage-card ${rarityClass(word)}`;
-  $('forge-stage-card').innerHTML = `${icon(forgeWord)}<span>+${level}</span>`;
+  $('forge-stage-card').innerHTML = `${cardPortrait(forgeWord, level) || icon(forgeWord)}<span>+${level}</span>`;
   $('forge-word-name').textContent = word.label;
   $('forge-level-change').textContent = maxed ? `เต็มระดับ +${level}` : `+${level} → +${next}`;
   $('forge-next-effect').textContent = describeCardUpgradeEffect(forgeWord, next);
   $('forge-terms').hidden = maxed;
+  $('forge-material-picker').hidden = maxed;
+  const picker = $('forge-material-select');
+  picker.innerHTML = '<option value="">ไม่ใช้ไอเทม</option>' + materials.map(item =>
+    `<option value="${item.id}">${escape(SHOP_ITEMS[item.id].name)} · +${item.bonus} จุด · มี ${item.count} ชิ้น</option>`
+  ).join('');
+  picker.value = forgeMaterialId ?? '';
+  picker.disabled = !canBoost || materials.length === 0 || Boolean(forgeImpactTimer);
+  $('forge-material-note').textContent = !canBoost ? 'โอกาสพื้นฐาน 100% อยู่แล้ว'
+    : !materials.length ? 'ไม่มีไอเทมช่วยตีบวกในคลัง'
+    : 'ไอเทมที่เลือกจะใช้ 1 ชิ้น แม้ตีบวกไม่สำเร็จ';
   $('forge-chance').textContent = `${chance}%`;
+  $('forge-chance-change').hidden = !material;
+  $('forge-chance-change').textContent = material ? `พื้นฐาน ${baseChance}% · ไอเทม +${chance - baseChance} จุด` : '';
   const materialName = material ? (SHOP_ITEMS[material.id]?.name || 'วัตถุดิบตีบวก') : null;
   $('forge-cost').textContent = material ? `${goldCost} ทอง + ${materialName}` : `${goldCost} ทอง`;
   $('sanctuary-forge-gold').textContent = `${player.gold} ทอง`;
@@ -140,10 +155,11 @@ function renderForge(state) {
   if (forgeImpactTimer) {
     result.textContent = 'กำลังตีบวก…';
   } else if (attempt) {
+    const usedMaterial = attempt.materialId ? ` · ใช้ ${SHOP_ITEMS[attempt.materialId].name} 1 ชิ้น` : '';
     const effect = attempt.milestoneUnlocked && attempt.secondaryEffect ? ` · ${attempt.secondaryEffect.label}` : '';
     result.textContent = attempt.failed
-      ? `ตี +${attempt.attemptedLevel} พลาด · คงระดับ +${attempt.newLevel}`
-      : `ตีบวกสำเร็จ · +${attempt.newLevel}${effect}`;
+      ? `ตี +${attempt.attemptedLevel} พลาด · คงระดับ +${attempt.newLevel}${usedMaterial}`
+      : `ตีบวกสำเร็จ · +${attempt.newLevel}${effect}${usedMaterial}`;
   } else {
     result.textContent = 'ถ้าตีพลาด ระดับจะคงเดิม';
   }
@@ -157,12 +173,12 @@ let armoryFeedback = '';
 
 function renderShop(state) {
   const { player } = state;
+  $('shop-capacity').textContent = `เข็มขัด ${player.items.length}/${MAX_BELT_ITEMS} · คลังสำรอง ${player.stash.length}/${MAX_STASH_ITEMS}`;
   const consumables = getAvailableShopItems(state).map(item => ({
     key: item.id,
     kind: 'item',
     category: item.category === 'rift' ? 'rift' : item.vaultOnly ? 'forge' : item.hpRestore || item.manaRestore ? 'restore' : 'battle',
     name: item.name,
-    icon: item.icon,
     cost: item.cost,
     subtitle: item.category === 'rift' ? 'รอยแยกศาสตรา' : '',
     raw: item,
@@ -181,7 +197,6 @@ function renderShop(state) {
       kind: 'gear',
       category: 'gear',
       name: gear.name,
-      icon: gear.icon,
       cost: gear.price,
       owned: ownedGearIds.has(gear.id),
       isVaultShowcase,
@@ -204,6 +219,10 @@ function renderShop(state) {
 
   const isSelectedGear = typeof selectedShopItem === 'string' && selectedShopItem.startsWith('gear:');
   let current = visible.find(candidate => candidate.key === selectedShopItem);
+  const selectedGearId = isSelectedGear ? selectedShopItem.slice(5) : null;
+  if (!current && ownedGearIds.has(selectedGearId)) {
+    current = { key: selectedShopItem, kind: 'gear', raw: getGearById(selectedGearId) };
+  }
   if (!current && selectedShopItem && !isSelectedGear && state.purchasedShopItems.includes(selectedShopItem) && SHOP_ITEMS[selectedShopItem]) {
     const soldItem = SHOP_ITEMS[selectedShopItem];
     current = {
@@ -211,7 +230,6 @@ function renderShop(state) {
       kind: 'item',
       category: soldItem.category === 'rift' ? 'rift' : soldItem.vaultOnly ? 'forge' : soldItem.hpRestore || soldItem.manaRestore ? 'restore' : 'battle',
       name: soldItem.name,
-      icon: soldItem.icon,
       cost: soldItem.cost,
       sold: true,
       raw: soldItem,
@@ -226,7 +244,7 @@ function renderShop(state) {
       ? (candidate.owned ? 'มีแล้ว' : `${candidate.cost} ทอง`)
       : `${candidate.cost} ทอง`;
     const rarityCls = candidate.kind === 'gear' ? `gear-rarity-${candidate.raw.rarity}` : '';
-    return `<button id="shop-choice-${candidate.key.replace(':', '-')}" class="shop-choice ${rarityCls}" type="button" data-shop-choice="${escape(candidate.key)}" aria-pressed="${candidate.key === selectedShopItem}"><span class="shop-choice-icon" aria-hidden="true">${escape(candidate.icon)}</span><span class="shop-choice-text"><span>${escape(candidate.name)}</span>${candidate.subtitle ? `<em class="shop-choice-sub">${escape(candidate.subtitle)}</em>` : ''}</span><small>${tag}</small></button>`;
+    return `<button id="shop-choice-${candidate.key.replace(':', '-')}" class="shop-choice ${rarityCls}" type="button" data-shop-choice="${escape(candidate.key)}" aria-pressed="${candidate.key === selectedShopItem}"><span class="shop-choice-icon item-sprite" aria-hidden="true" style="${itemSpriteStyle(candidate.raw)}"></span><span class="shop-choice-text"><span>${escape(candidate.name)}</span>${candidate.subtitle ? `<em class="shop-choice-sub">${escape(candidate.subtitle)}</em>` : ''}</span><small>${tag}</small></button>`;
   }).join('');
   list.scrollTop = scroll;
 
@@ -238,6 +256,7 @@ function renderShop(state) {
   $('shop-detail-content').hidden = !current;
   if (!current) return;
 
+  $('shop-item-icon').style.cssText = itemSpriteStyle(current.raw);
   const compareEl = $('shop-item-compare');
   const buy = $('shop-buy-btn');
 
@@ -247,7 +266,6 @@ function renderShop(state) {
     const shortfall = gear.price - player.gold;
     const equippedMap = getEquippedGearEntries(player);
     const equippedSlot = equippedMap[gear.slot];
-    $('shop-item-icon').textContent = gear.icon;
     $('shop-item-name').textContent = gear.name;
     $('shop-item-description').textContent = `${GEAR_SLOT_LABELS[gear.slot]} · ${GEAR_RARITY_LABELS[gear.rarity]} · ${gear.style} — ${gear.summary}`;
     if (compareEl) {
@@ -273,7 +291,6 @@ function renderShop(state) {
   const beltSpace = !item.vaultOnly && player.items.length < MAX_BELT_ITEMS;
   const hasSpace = beltSpace || player.stash.length < MAX_STASH_ITEMS;
   const shortfall = item.cost - player.gold;
-  $('shop-item-icon').textContent = item.icon;
   $('shop-item-name').textContent = item.name;
   $('shop-item-description').textContent = item.description;
   if (compareEl) compareEl.hidden = true;
@@ -300,45 +317,8 @@ function renderArmory(state) {
   const statSummaryEl = $('armory-stat-summary');
   if (statSummaryEl) {
     const stats = summarizeActiveGearStats(p);
-    statSummaryEl.textContent = stats.length
-      ? stats.join(' · ')
-      : 'ยังไม่ได้สวมใส่อุปกรณ์ · เลือกซื้อได้ในร้านค้าหมวด “อุปกรณ์”';
-  }
-
-  const slotsEl = $('armory-slots');
-  if (slotsEl) {
-    slotsEl.innerHTML = GEAR_SLOTS.map(slot => {
-      const entry = equippedEntries[slot];
-      const slotLabel = GEAR_SLOT_LABELS[slot];
-      const slotIcon = GEAR_SLOT_ICONS[slot];
-      if (!entry) {
-        return `<article class="armory-slot-card is-empty" data-armory-slot="${slot}">
-          <div class="armory-slot-head">
-            <span class="armory-slot-label">${slotIcon} ${slotLabel}</span>
-            <span class="armory-slot-state">ว่าง</span>
-          </div>
-          <p class="armory-slot-empty-copy">ยังไม่ได้สวมใส่${slotLabel}</p>
-        </article>`;
-      }
-      const { def, refine } = entry;
-      const selected = selectedArmoryGearId === def.id;
-      return `<article class="armory-slot-card is-filled gear-rarity-${def.rarity} ${selected ? 'is-selected' : ''}" data-armory-slot="${slot}">
-        <div class="armory-slot-head">
-          <span class="armory-slot-label">${slotIcon} ${slotLabel}</span>
-          <span class="armory-slot-state">${GEAR_RARITY_LABELS[def.rarity]}${refine > 0 ? ` · +${refine}` : ''}</span>
-        </div>
-        <button type="button" class="armory-slot-select" data-armory-select="${def.id}">
-          <span class="armory-slot-icon" aria-hidden="true">${escape(def.icon)}</span>
-          <span class="armory-slot-info">
-            <strong>${escape(def.name)}${refine > 0 ? ` +${refine}` : ''}</strong>
-            <small>${escape(def.summary)}</small>
-          </span>
-        </button>
-        <div class="armory-slot-foot">
-          <button type="button" class="secondary-button small-button" data-armory-unequip="${slot}">ถอดออก</button>
-        </div>
-      </article>`;
-    }).join('');
+    const count = GEAR_SLOTS.filter(slot => equippedEntries[slot]).length;
+    statSummaryEl.textContent = [`สวมใส่ ${count} / ${GEAR_SLOTS.length} ช่อง`, ...stats].join(' · ');
   }
 
   const filteredVault = owned.filter(entry => {
@@ -346,8 +326,45 @@ function renderArmory(state) {
     return def && (armorySlotFilter === 'all' || def.slot === armorySlotFilter);
   });
 
-  if (!owned.some(e => e.id === selectedArmoryGearId)) {
-    selectedArmoryGearId = equipped.weapon || equipped.armor || equipped.accessory || filteredVault[0]?.id || owned[0]?.id || null;
+  if (!owned.some(entry => entry.id === selectedArmoryGearId)) {
+    selectedArmoryGearId = GEAR_SLOTS.map(slot => equipped[slot]).find(Boolean)
+      ?? filteredVault[0]?.id ?? owned[0]?.id ?? null;
+  }
+
+  const slotsEl = $('armory-slots');
+  if (slotsEl) {
+    slotsEl.innerHTML = GEAR_SLOTS.map(slot => {
+      const entry = equippedEntries[slot];
+      const slotLabel = GEAR_SLOT_LABELS[slot];
+      const sprite = itemSpriteStyle({ slot });
+      if (!entry) {
+        return `<article class="armory-slot-card is-empty" data-armory-slot="${slot}">
+          <div class="armory-slot-head">
+            <span class="armory-slot-label">${slotLabel}</span>
+            <span class="armory-slot-state">ว่าง</span>
+          </div>
+          <button class="armory-slot-select" type="button" data-armory-browse="${slot}" aria-label="ดู${slotLabel}ในคลัง">
+            <span class="armory-slot-icon item-sprite" aria-hidden="true" style="${sprite}"></span>
+            <span class="armory-slot-empty-copy">ดูอุปกรณ์ในคลัง</span>
+          </button>
+        </article>`;
+      }
+      const { def, refine } = entry;
+      const selected = selectedArmoryGearId === def.id;
+      return `<article class="armory-slot-card is-filled gear-rarity-${def.rarity} ${selected ? 'is-selected' : ''}" data-armory-slot="${slot}">
+        <div class="armory-slot-head">
+          <span class="armory-slot-label">${slotLabel}</span>
+          <span class="armory-slot-state">${GEAR_RARITY_LABELS[def.rarity]}${refine > 0 ? ` · +${refine}` : ''}</span>
+        </div>
+        <button id="armory-equipped-${slot}" type="button" class="armory-slot-select" data-armory-select="${def.id}" aria-pressed="${selected}">
+          <span class="armory-slot-icon item-sprite" aria-hidden="true" style="${sprite}"></span>
+          <span class="armory-slot-info"><strong>${escape(def.name)}${refine > 0 ? ` +${refine}` : ''}</strong></span>
+        </button>
+        <div class="armory-slot-foot">
+          <button type="button" class="secondary-button small-button" data-armory-unequip="${slot}">ถอดออก</button>
+        </div>
+      </article>`;
+    }).join('');
   }
 
   for (const btn of $('armory-slot-filters').querySelectorAll('[data-armory-filter]')) {
@@ -366,12 +383,12 @@ function renderArmory(state) {
     const isEq = equipped[def.slot] === def.id;
     const isSel = selectedArmoryGearId === def.id;
     return `<button id="armory-vault-${def.id}" type="button" class="armory-vault-item gear-rarity-${def.rarity} ${isEq ? 'is-equipped' : ''}" data-armory-select="${def.id}" aria-pressed="${isSel}">
-      <span class="armory-vault-icon" aria-hidden="true">${escape(def.icon)}</span>
+      <span class="armory-vault-icon item-sprite" aria-hidden="true" style="${itemSpriteStyle(def)}"></span>
       <span class="armory-vault-body">
-        <strong>${escape(def.name)}${entry.refine > 0 ? ` +${entry.refine}` : ''}</strong>
+        <strong>${escape(def.name)}</strong>
         <small>${GEAR_SLOT_LABELS[def.slot]} · ${GEAR_RARITY_LABELS[def.rarity]}${isEq ? ' · สวมใส่อยู่' : ''}</small>
       </span>
-      <span class="armory-vault-meta">${entry.refine > 0 ? `+${entry.refine}` : 'Lv.0'}</span>
+      <span class="armory-vault-meta">${entry.refine > 0 ? `+${entry.refine}` : ''}</span>
     </button>`;
   }).join('');
 
@@ -379,6 +396,7 @@ function renderArmory(state) {
   const selectedDef = selectedEntry ? getGearById(selectedEntry.id) : null;
   $('armory-detail-empty').hidden = Boolean(selectedDef);
   $('armory-detail-body').hidden = !selectedDef;
+  $('armory-result').textContent = armoryFeedback;
   if (!selectedDef) return;
 
   const refine = selectedEntry.refine ?? 0;
@@ -393,21 +411,32 @@ function renderArmory(state) {
   const salvageMatName = salvageReward ? (SHOP_ITEMS[salvageReward.materialId]?.name ?? 'หินตีบวก') : 'หินตีบวก';
   const stashFull = (p.stash ?? []).length >= MAX_STASH_ITEMS;
 
-  $('armory-item-icon').textContent = selectedDef.icon;
+  const current = equippedEntries[selectedDef.slot];
+  $('armory-current-gear').hidden = isEq;
+  $('armory-current-name').textContent = current
+    ? `${current.def.name}${current.refine > 0 ? ` +${current.refine}` : ''}`
+    : 'ช่องนี้ว่าง';
+  $('armory-current-summary').textContent = current?.def.summary ?? '';
+  $('armory-current-bonus').textContent = current?.refine > 0
+    ? `โบนัส +${current.refine} · ${describeGearRefineBonus(current.def, current.refine)}`
+    : '';
+  $('armory-item-icon').style.cssText = itemSpriteStyle(selectedDef);
+  $('armory-item-icon').className = `armory-item-icon item-sprite gear-rarity-${selectedDef.rarity}`;
   $('armory-item-name').textContent = `${selectedDef.name}${refine > 0 ? ` +${refine}` : ''}`;
   $('armory-item-meta').textContent = `${GEAR_SLOT_LABELS[selectedDef.slot]} · ${GEAR_RARITY_LABELS[selectedDef.rarity]} · ${selectedDef.style} · ${isEq ? 'สวมใส่อยู่' : 'ในคลัง'}`;
   $('armory-item-summary').textContent = selectedDef.summary;
-  $('armory-item-refine-bonus').textContent = maxed
-    ? `โบนัสตีบวกสูงสุด (+${refine}): ${describeGearRefineBonus(selectedDef, refine)}`
-    : `โบนัสตีบวกปัจจุบัน (+${refine}): ${describeGearRefineBonus(selectedDef, refine)} → ระดับ +${refine + 1}: ${describeGearRefineBonus(selectedDef, refine + 1)}`;
+  $('armory-item-refine-bonus').textContent = refine > 0
+    ? `โบนัส +${refine} · ${describeGearRefineBonus(selectedDef, refine)}`
+    : '';
 
   $('armory-refine-terms').hidden = maxed;
+  $('armory-next-bonus').textContent = maxed ? '' : describeGearRefineBonus(selectedDef, refine + 1);
   $('armory-refine-chance').textContent = `${refineRate}% (พลาดไม่ลดระดับ)`;
   const matLabel = reqMatId ? ` + ${SHOP_ITEMS[reqMatId]?.name ?? reqMatId}${hasMat ? '' : ' (ขาด)'}` : '';
   $('armory-refine-cost').textContent = `${refineCost} ทอง${matLabel}`;
 
   const equipBtn = $('armory-equip-btn');
-  equipBtn.textContent = isEq ? 'ถอดออก' : 'สวมใส่';
+  equipBtn.textContent = isEq ? 'ถอดออก' : current ? `เปลี่ยน${GEAR_SLOT_LABELS[selectedDef.slot]}` : 'สวมใส่';
   equipBtn.dataset.armoryAction = isEq ? 'unequip' : 'equip';
 
   const refineBtn = $('armory-refine-btn');
@@ -426,63 +455,11 @@ function renderArmory(state) {
 
   const salvageBtn = $('armory-salvage-btn');
   salvageBtn.disabled = stashFull;
-  salvageBtn.textContent = stashFull ? 'คลังสำรองเต็ม' : `ย่อยรับ ${salvageMatName}`;
-
-  const resultEl = $('armory-result');
-  resultEl.textContent = armoryFeedback || 'ตีบวกอุปกรณ์ไม่ลดระดับเมื่อพลาด · ขายคืนได้ 40% ของราคา';
-}
-
-export function renderSanctuaryTravel(state) {
-  const select = $('sanctuary-floor-select');
-  const previous = select.value;
-  const cleared = new Set(state.clearedRooms ?? []);
-  const highest = Math.max(state.highestRoom ?? 0, state.room);
-  const floors = new Map();
-  state.rooms.forEach((enemies, index) => {
-    if (index > highest && !cleared.has(index)) return;
-    const info = getFloorInfo(index, state.rooms.length);
-    if (!floors.has(info.floor)) floors.set(info.floor, []);
-    floors.get(info.floor).push({ index, info, enemies });
-  });
-
-  const currentSanctuary = state.sanctuaryFloor ?? 5;
-  const rests = getSanctuaryCheckpoints(state)
-    .filter(floor => floor !== currentSanctuary && isSanctuaryFloorUnlocked(state, floor))
-    .map(floor => [floor, restLocationLabel(floor)]);
-  const floorOptions = [...floors.keys()].reverse().map(floor =>
-    `<option value="floor-${floor}">ชั้น ${floor}</option>`).join('');
-  const restOptions = rests.map(([floor, label]) =>
-    `<option value="rest-${floor}">${label}</option>`).join('');
-  const options = '<option value="">เลือกชั้นหรือจุดพัก</option>'
-    + (floorOptions ? `<optgroup label="ชั้นต่อสู้">${floorOptions}</optgroup>` : '')
-    + (restOptions ? `<optgroup label="จุดพัก">${restOptions}</optgroup>` : '');
-  if (select.dataset.options !== options) {
-    select.innerHTML = options;
-    select.value = [...select.options].some(option => option.value === previous) ? previous : '';
-    select.dataset.options = options;
-  }
-
-  const rooms = floors.get(Number(select.value.slice('floor-'.length)));
-  const rest = rests.find(([floor]) => select.value === `rest-${floor}`);
-  const map = $('sanctuary-floor-map');
-  $('sanctuary-revisit-note').hidden = !rooms?.some(({ index }) => cleared.has(index));
-  if (rest) {
-    const [floor, label] = rest;
-    map.innerHTML = `<button type="button" class="secondary-button" data-enter-sanctuary="${floor}">ไป${label}</button>`;
-    return;
-  }
-  map.innerHTML = rooms ? `<div class="sanctuary-floor-rooms">${rooms.map(({ index, info, enemies }) => {
-    const done = cleared.has(index);
-    const title = info.isBoss ? info.displayName : `ห้อง ${info.code}`;
-    const names = enemies.map(kind => ENEMIES[kind].name).join(' · ');
-    return `<button type="button" class="sanctuary-room-btn ${done ? 'is-cleared' : 'is-next'}" data-revisit-room="${index}">
-      <strong>${title}</strong><span class="map-room-tag ${done ? 'revisit' : 'next'}">${done ? 'ผ่านแล้ว' : 'พร้อมลุย'}</span>
-      <span class="sanctuary-room-enemies">${escape(names)}</span>
-    </button>`;
-  }).join('')}</div>` : '';
+  salvageBtn.textContent = stashFull ? 'คลังสำรองเต็ม' : `ย่อยรับ ${salvageMatName} ×${salvageReward?.count ?? 1}`;
 }
 
 let riftMode = 'card';
+let selectedRiftTier = null;
 let gearCompassSlot = null;
 let gearInstability = false;
 
@@ -497,154 +474,113 @@ export function setRiftMode(mode = 'card') {
   riftMode = mode === 'gear' ? 'gear' : 'card';
 }
 
-export function renderRiftPanel(state) {
-  const list = $('rift-tier-list');
-  if (!list || !state) return;
-  const status = getRiftDailyStatus(state);
-  const pill = $('rift-quota-pill');
-  if (pill) {
-    pill.textContent = `${status.remaining} / ${status.cap} รอบ`;
-    pill.classList.toggle('is-empty', status.remaining <= 0);
-  }
-  const sub = $('rift-quota-sub');
-  if (sub) {
-    sub.textContent = `ผ่านหอคอยสูงสุดชั้น ${status.cap} (ได้ ${status.cap} รอบ/วัน · ใช้ไปแล้ว ${status.used}) · ผ่านชั้นเพิ่มในวันนี้รับรอบเพิ่มทันที`;
-  }
+function renderRiftModifiers(state) {
+  const orb = SHOP_ITEMS.orb_rift_instability;
+  const orbCount = countOwnedShopItem(state.player, orb.id);
+  if (orbCount === 0) gearInstability = false;
+  const compassButtons = [null, ...GEAR_SLOTS].map(slot => {
+    const item = slot ? SHOP_ITEMS[getCompassItemIdForSlot(slot)] : null;
+    const count = item ? countOwnedShopItem(state.player, item.id) : 0;
+    const label = slot ? GEAR_SLOT_LABELS[slot] : 'ทุกประเภท';
+    return `<button type="button" id="rift-compass-${slot ?? 'any'}" class="gear-mod-btn" data-gear-compass="${slot ?? ''}" aria-pressed="${gearCompassSlot === slot}" ${item && !count ? 'disabled' : ''}>
+      ${item ? `<span class="item-sprite" aria-hidden="true" style="${itemSpriteStyle(item)}"></span>` : ''}
+      <span>${label}${item ? ` <small>×${count}</small>` : ''}</span>
+    </button>`;
+  }).join('');
 
-  for (const tab of document.querySelectorAll('#rift-mode-tabs [data-rift-mode]')) {
+  $('gear-rift-modifier-controls').innerHTML = `<div class="gear-mod-group">
+    <strong class="gear-mod-label" id="rift-compass-label">เข็มทิศระบุประเภทอุปกรณ์</strong>
+    <p class="rift-mod-help">เลือกใช้ 1 ชิ้นเมื่อเข้ารอยแยก</p>
+    <div class="gear-mod-options" role="group" aria-labelledby="rift-compass-label">${compassButtons}</div>
+  </div>
+  <div class="gear-mod-group">
+    <button type="button" id="rift-orb-toggle" class="gear-mod-btn gear-orb-btn" data-gear-instability="true" aria-pressed="${gearInstability}" aria-describedby="rift-orb-effect" ${orbCount ? '' : 'disabled'}>
+      <span class="item-sprite" aria-hidden="true" style="${itemSpriteStyle(orb)}"></span>
+      <span>${orb.name} <small>×${orbCount}</small></span>
+    </button>
+    <p id="rift-orb-effect" class="rift-mod-help">ใช้ 1 ลูกเมื่อเข้า ศัตรูเกราะ +1 และโจมตี +15% โอกาสรางวัลระดับสูงเพิ่ม 20%</p>
+  </div>`;
+}
+
+export function renderRiftPanel(state) {
+  const panel = $('sanctuary-rift-panel');
+  if (!panel || !state) return;
+  const gearMode = riftMode === 'gear';
+  const status = getRiftDailyStatus(state);
+  const unlockedTiers = RIFT_TIERS.filter(tier => isRiftTierUnlocked(state, tier));
+  const tier = selectedRiftTier ?? unlockedTiers.at(-1) ?? RIFT_TIERS[0];
+  const unlocked = unlockedTiers.includes(tier);
+  const pending = gearMode && Boolean(state.pendingGearReward);
+  const cleared = gearMode ? new Set(state.clearedGearRifts ?? []) : new Set();
+
+  panel.dataset.mode = riftMode;
+  $('rift-quota-pill').textContent = `${status.remaining} / ${status.cap} รอบ`;
+  $('rift-quota-pill').classList.toggle('is-empty', status.remaining <= 0);
+  $('rift-quota-sub').textContent = gearMode
+    ? 'ใช้รอบร่วมกับรอยแยกการ์ดคำ เมื่อหมดรอบใช้กุญแจของชั้นนั้นได้'
+    : 'ใช้รอบร่วมกับรอยแยกศาสตรา ผ่านชั้นเพิ่มเพื่อรับรอบเพิ่ม';
+  $('rift-rules-note').innerHTML = gearMode
+    ? '<strong>เลือกอุปกรณ์ 1 จาก 3 ชิ้น</strong><span>สู้ 3 ด่าน ฟื้น 20% ของ HP สูงสุด (ขั้นต่ำ 12) หลังด่าน 1–2 ของซ้ำตีบวกฟรี เมื่อเต็มระดับรับทองและหิน</span>'
+    : '<strong>สุ่มรับการ์ดคำ 1 ใบ</strong><span>สู้มินิบอส 2 ด่านและบอสประจำชั้น รับการ์ดจากพูลของชั้นที่เลือกเมื่อพิชิตครบ</span>';
+  for (const tab of panel.querySelectorAll('[data-rift-mode]')) {
     tab.setAttribute('aria-pressed', String(tab.dataset.riftMode === riftMode));
   }
 
-  if (gearCompassSlot) {
-    const cid = getCompassItemIdForSlot(gearCompassSlot);
-    if (!cid || countOwnedShopItem(state.player, cid) <= 0) gearCompassSlot = null;
+  if (gearCompassSlot && !countOwnedShopItem(state.player, getCompassItemIdForSlot(gearCompassSlot))) {
+    gearCompassSlot = null;
   }
-  if (gearInstability && countOwnedShopItem(state.player, 'orb_rift_instability') <= 0) {
-    gearInstability = false;
-  }
+  $('gear-rift-pending-banner').hidden = !pending;
+  $('gear-rift-modifiers').hidden = !gearMode;
+  if (gearMode) renderRiftModifiers(state);
 
-  const rulesNote = $('rift-rules-note');
-  const modBox = $('gear-rift-modifiers');
-  const pendingBanner = $('gear-rift-pending-banner');
-  const modControls = $('gear-rift-modifier-controls');
-
-  if (riftMode === 'card') {
-    if (rulesNote) {
-      rulesNote.innerHTML = 'สู้ต่อเนื่อง <strong>3 ด่าน</strong> (มินิบอส X8-3 → มินิบอส X9-3 → บอสใหญ่ชั้นหลักสิบ) · ผ่านครบ 3 ด่าน <strong>สุ่มรับการ์ดคำ 1 ใบทันที</strong> ตามเพดานรางวัลของชั้นนั้น (เลือกไม่ได้)';
-    }
-    if (modBox) modBox.hidden = true;
-    list.innerHTML = RIFT_TIERS.map(tier => {
-      const unlocked = isRiftTierUnlocked(state, tier);
-      const stageRooms = getRiftStageRooms(tier);
-      const stageLabels = [`${tier - 2}-3`, `${tier - 1}-3`, `บอส ${tier}★`];
-      const stagesHtml = stageRooms.map((roomIdx, idx) => {
-        const enemyKinds = state.rooms?.[roomIdx] ?? [];
-        const names = enemyKinds.map(kind => ENEMIES[kind]?.name ?? kind).join(' · ');
-        return `<li><b>ด่าน ${idx + 1} (${stageLabels[idx]})</b><span>${escape(names)}</span></li>`;
-      }).join('');
-      const pool = getRiftRewardPool(state, tier);
-      const unowned = pool.filter(id => !ownsRewardWord(state, id)).length;
-      const rates = rewardRarityRates(tier);
-      const canEnter = unlocked && status.remaining > 0;
-      const btnText = !unlocked
-        ? `🔒 ผ่านบอสชั้น ${tier} เพื่อปลดล็อก`
-        : status.remaining <= 0
-          ? `โควต้าวันนี้หมดแล้ว (${status.remaining}/${status.cap})`
-          : `🌀 เข้ารอยแยกชั้น ${tier} (−1 รอบ)`;
-      return `<article class="rift-tier-card ${unlocked ? 'is-unlocked' : 'is-locked'}" data-rift-tier-card="${tier}">
-        <div class="rift-tier-head">
-          <strong>รอยแยกชั้น ${tier}</strong>
-          <span class="rift-tier-badge">${unlocked ? 'เปิดแล้ว' : `ล็อกชั้น ${tier}`}</span>
-        </div>
-        <ul class="rift-stage-list">${stagesHtml}</ul>
-        <div class="rift-tier-ceiling">เพดานรางวัลชั้น ${tier} · พูล ${pool.length} ใบ (ยังไม่มี ${unowned} ใบ) · Epic ${rates.epic}% · Legend ${rates.legendary}%</div>
-        <button type="button" class="${canEnter ? 'primary-button' : 'secondary-button'} rift-enter-btn" data-enter-rift="${tier}" ${canEnter ? '' : 'disabled'}>${escape(btnText)}</button>
-      </article>`;
-    }).join('');
-    return;
-  }
-
-  if (rulesNote) {
-    rulesNote.innerHTML = 'สู้ต่อเนื่อง <strong>3 ด่าน</strong> (ด่าน 1–2 ศัตรูประจำชั้น ฟื้น +20% Max HP หลังจบด่าน · ด่าน 3 <strong>บอสศาสตราประจำเทียร์</strong>) · เปิดหีบ <strong>เลือก 1 จาก 3 ชิ้น</strong> · ซ้ำต่ำกว่า +5 ตีบวกฟรี +1 · +5 แปลงเป็นทองและหิน';
-  }
-  if (modBox) modBox.hidden = false;
-  if (pendingBanner) pendingBanner.hidden = !state.pendingGearReward;
-
-  if (modControls) {
-    const orbCount = countOwnedShopItem(state.player, 'orb_rift_instability');
-    const compassButtons = [
-      `<button type="button" class="gear-mod-btn" data-gear-compass="" aria-pressed="${gearCompassSlot === null}">สุ่มครบ 3 ประเภท</button>`,
-      ...GEAR_SLOTS.map(slot => {
-        const cid = getCompassItemIdForSlot(slot);
-        const count = countOwnedShopItem(state.player, cid);
-        const pressed = gearCompassSlot === slot;
-        return `<button type="button" class="gear-mod-btn" data-gear-compass="${slot}" aria-pressed="${pressed}" ${count <= 0 ? 'disabled' : ''}>${GEAR_SLOT_ICONS[slot]} ล็อก${GEAR_SLOT_LABELS[slot]} (${count})</button>`;
-      }),
-    ].join('');
-
-    modControls.innerHTML = `<div class="gear-mod-group">
-        <span class="gear-mod-label">เข็มทิศเจาะจงหมวดอุปกรณ์ (ใช้ 1 ชิ้นเมื่อเข้าดันเจี้ยน)</span>
-        <div class="gear-mod-options">${compassButtons}</div>
-      </div>
-      <div class="gear-mod-group">
-        <span class="gear-mod-label">ลูกแก้วแปรปรวนมิติ (มี ${orbCount} ชิ้น)</span>
-        <button type="button" class="gear-mod-btn gear-orb-btn" data-gear-instability="true" aria-pressed="${gearInstability}" ${orbCount <= 0 ? 'disabled' : ''}>🔮 เสี่ยงพลังแปรปรวน (+1 เกราะ · +15% โจมตี · ดันโอกาสดรอประดับสูง +20%)</button>
-      </div>`;
-  }
-
-  const hasPending = Boolean(state.pendingGearReward);
-  const clearedSet = new Set(state.clearedGearRifts ?? []);
-
-  list.innerHTML = RIFT_TIERS.map(tier => {
-    const unlocked = isRiftTierUnlocked(state, tier);
-    const stageRooms = getRiftStageRooms(tier);
-    const stageLabels = [`${tier - 2}-3`, `${tier - 1}-3`, `ศาสตรา ${tier}★`];
-    const gearBossKind = GEAR_RIFT_BOSS_BY_TIER[tier];
-    const stagesHtml = stageRooms.map((roomIdx, idx) => {
-      const enemyKinds = idx === 2 && gearBossKind ? [gearBossKind] : (state.rooms?.[roomIdx] ?? []);
-      const names = enemyKinds.map(kind => ENEMIES[kind]?.name ?? kind).join(' · ');
-      return `<li><b>ด่าน ${idx + 1} (${stageLabels[idx]})</b><span>${escape(names)}</span></li>`;
-    }).join('');
-
-    const rates = getGearRiftDropRates(tier, gearInstability);
-    const rateParts = [
-      rates.common > 0 ? `ธรรมดา ${rates.common}%` : '',
-      rates.rare > 0 ? `หายาก ${rates.rare}%` : '',
-      rates.special > 0 ? `พิเศษ ${rates.special}%` : '',
-      rates.epic > 0 ? `มหากาพย์ ${rates.epic}%` : '',
-      rates.legendary > 0 ? `ตำนาน ${rates.legendary}%` : '',
-    ].filter(Boolean).join(' · ');
-
-    const keyId = getRiftKeyIdForTier(tier);
-    const keyCount = countOwnedShopItem(state.player, keyId);
-    const keyName = SHOP_ITEMS[keyId]?.name ?? 'กุญแจรอยแยก';
-    const useKey = status.remaining <= 0;
-    const canEnter = unlocked && !hasPending && (!useKey || keyCount > 0);
-    const isCleared = clearedSet.has(tier);
-
-    let btnText;
-    if (hasPending) {
-      btnText = '🎁 เปิดหีบศาสตราที่รอรับก่อน';
-    } else if (!unlocked) {
-      btnText = `🔒 ผ่านบอสชั้น ${tier} เพื่อปลดล็อก`;
-    } else if (!useKey) {
-      btnText = `⚔ เข้ารอยแยกศาสตราชั้น ${tier} (−1 รอบ)`;
-    } else if (keyCount > 0) {
-      btnText = `🗝 ใช้${keyName}เข้าชั้น ${tier} (มี ${keyCount})`;
-    } else {
-      btnText = `หมดโควต้า · ต้องใช้${keyName}`;
-    }
-
-    return `<article class="rift-tier-card gear-rift-card ${unlocked ? 'is-unlocked' : 'is-locked'} ${isCleared ? 'is-cleared' : ''}" data-gear-rift-card="${tier}">
-      <div class="rift-tier-head">
-        <strong>รอยแยกศาสตราชั้น ${tier}</strong>
-        <span class="rift-tier-badge">${!unlocked ? `ล็อกชั้น ${tier}` : isCleared ? '✓ พิชิตแล้ว' : 'เปิดแล้ว'}</span>
-      </div>
-      <ul class="rift-stage-list">${stagesHtml}</ul>
-      <div class="rift-tier-ceiling">${escape(rateParts)}${gearCompassSlot ? ` · ล็อก ${GEAR_SLOT_LABELS[gearCompassSlot]}` : ''}${gearInstability ? ' · แปรปรวน +20%' : ''}</div>
-      <button type="button" class="${canEnter ? 'primary-button' : 'secondary-button'} rift-enter-btn" data-enter-gear-rift="${tier}" data-gear-rift-use-key="${useKey ? 'true' : 'false'}" ${canEnter ? '' : 'disabled'}>${escape(btnText)}</button>
-    </article>`;
+  $('rift-tier-buttons').innerHTML = RIFT_TIERS.map(floor => {
+    const tierState = !unlockedTiers.includes(floor) ? 'ล็อก' : cleared.has(floor) ? 'พิชิตแล้ว' : 'เปิดแล้ว';
+    return `<button type="button" id="rift-tier-${floor}" class="rift-tier-option" data-rift-tier="${floor}" aria-pressed="${floor === tier}">
+      <strong>${floor}</strong><small>${tierState}</small>
+    </button>`;
   }).join('');
+
+  const gearBoss = gearMode ? GEAR_RIFT_BOSS_BY_TIER[tier] : null;
+  const stages = getRiftStageRooms(tier).map((room, index) => {
+    const enemies = index === 2 && gearBoss ? [gearBoss] : state.rooms?.[room] ?? [];
+    const names = enemies.map(kind => ENEMIES[kind]?.name ?? kind).join(' · ');
+    const label = index === 2 ? 'บอสประจำชั้น' : `ด่าน ${index + 1} · ${tier - 2 + index}-3`;
+    return `<li><b>${label}</b><span>${escape(names)}</span></li>`;
+  }).join('');
+
+  const rates = gearMode ? getGearRiftDropRates(tier, gearInstability) : rewardRarityRates(tier);
+  const rarities = gearMode ? Object.keys(GEAR_RARITY_LABELS) : ['epic', 'legendary'];
+  const rateRows = rarities.filter(rarity => !gearMode || rates[rarity] > 0).map(rarity =>
+    `<div><dt>${GEAR_RARITY_LABELS[rarity]}</dt><dd>${rates[rarity]}%</dd></div>`
+  ).join('');
+  const pool = gearMode ? [] : getRiftRewardPool(state, tier);
+  const unowned = pool.filter(id => !ownsRewardWord(state, id)).length;
+  const rewardNote = gearMode
+    ? gearCompassSlot ? `ใช้เข็มทิศระบุ${GEAR_SLOT_LABELS[gearCompassSlot]}` : 'สุ่มอุปกรณ์ทุกประเภท'
+    : `พูล ${pool.length} ใบ · ยังไม่มี ${unowned} ใบ`;
+
+  const useKey = gearMode && status.remaining <= 0;
+  const keyId = gearMode ? getRiftKeyIdForTier(tier) : null;
+  const keyCount = keyId ? countOwnedShopItem(state.player, keyId) : 0;
+  const keyName = SHOP_ITEMS[keyId]?.name ?? 'กุญแจรอยแยก';
+  const canEnter = unlocked && !pending && (useKey ? keyCount > 0 : status.remaining > 0);
+  let entryLabel = 'เข้ารอยแยก · ใช้ 1 รอบ';
+  if (!unlocked) entryLabel = `ต้องผ่านบอสชั้น ${tier}`;
+  else if (pending) entryLabel = 'รับหีบศาสตราที่ค้างอยู่ก่อน';
+  else if (useKey) entryLabel = keyCount ? `ใช้${keyName} 1 ดอก (มี ${keyCount})` : `หมดรอบ · ต้องใช้${keyName}`;
+  else if (!canEnter) entryLabel = 'โควต้าวันนี้หมดแล้ว';
+
+  const entryData = gearMode ? `data-enter-gear-rift="${tier}" data-gear-rift-use-key="${useKey}"` : `data-enter-rift="${tier}"`;
+  $('rift-tier-list').innerHTML = `<article class="rift-tier-card ${unlocked ? 'is-unlocked' : 'is-locked'}">
+    <div class="rift-tier-head"><h3>รอยแยกชั้น ${tier}</h3><span class="rift-tier-badge">${!unlocked ? 'ล็อก' : cleared.has(tier) ? 'พิชิตแล้ว' : 'เปิดแล้ว'}</span></div>
+    <ol class="rift-stage-list">${stages}</ol>
+    <div class="rift-tier-ceiling">
+      <strong>${gearMode ? 'โอกาสออกในหีบศาสตรา' : 'โอกาสสุ่มการ์ดระดับสูง'}</strong>
+      <dl class="rift-rates">${rateRows}</dl>
+      <p>${rewardNote}</p>
+    </div>
+    <button type="button" class="${canEnter ? 'primary-button' : 'secondary-button'} rift-enter-btn" ${entryData} ${canEnter ? '' : 'disabled'}>${escape(entryLabel)}</button>
+  </article>`;
 }
 
 export function openSanctuaryRiftPanel(ctx, mode = null) {
@@ -657,6 +593,7 @@ export function openSanctuaryRiftPanel(ctx, mode = null) {
     'sanctuary-armory-panel',
     'sanctuary-upgrade-panel',
     'sanctuary-deck-panel',
+    'sanctuary-charm-panel',
     'sanctuary-tome-panel',
     'sanctuary-map-panel',
     'sanctuary-rift-panel',
@@ -791,7 +728,7 @@ export function renderSanctuary(ctx) {
   renderShop(state);
   renderArmory(state);
 
-  renderSanctuaryTravel(state);
+  if (!$('sanctuary-map-panel').hidden) renderTowerMap($('sanctuary-floor-map'), state);
 
   const activeEquipped = ctx.getEquipped();
   const cap = deckCapacity(state);
@@ -855,59 +792,23 @@ export function renderSanctuary(ctx) {
       : 'บันทึกชุดคำที่เลือก';
   }
 
-  const ownedRelics = p.relics ?? [];
-  const equippedRelics = getEquippedRelics(p);
-  if ($('sanctuary-charm-count')) {
-    $('sanctuary-charm-count').textContent = `สวมใส่ ${equippedRelics.length} / ${MAX_RELIC_SLOTS} ช่อง`;
-  }
-  const charmSlotsEl = $('sanctuary-charm-slots');
-  if (charmSlotsEl) {
-    const sparkMarkup = '<span class="charm-sparks" aria-hidden="true"><i class="charm-spark"></i><i class="charm-spark"></i><i class="charm-spark"></i><i class="charm-spark"></i><i class="charm-spark"></i><i class="charm-spark"></i></span>';
-    charmSlotsEl.innerHTML = Array.from({ length: MAX_RELIC_SLOTS }, (_, slotIdx) => {
-      const relicId = equippedRelics[slotIdx];
-      const relic = relicId ? RELIC_DRAFT_CATALOG.find(r => r.id === relicId) : null;
-      if (!relic) {
-        return `<article class="charm-slot empty" data-charm-slot="${slotIdx}"><div class="charm-slot-top"><span class="charm-slot-num">ช่องเครื่องรางที่ ${slotIdx + 1}</span><span class="charm-slot-state">ว่าง</span></div><div class="charm-slot-empty-copy"><strong>ยังไม่ได้สวมใส่เครื่องราง</strong><span>${ownedRelics.some(id => !equippedRelics.includes(id)) ? 'กด “สวมใส่เครื่องราง” จากคลังด้านล่าง' : 'ดรอปจากบอสหลักชั้น 10 / 20 / 30 / 40 / 50'}</span></div></article>`;
-      }
-      return `<article class="charm-slot filled" data-charm-slot="${slotIdx}" data-equipped-relic="${relic.id}">${sparkMarkup}<div class="charm-slot-top"><span class="charm-slot-num">ช่องเครื่องรางที่ ${slotIdx + 1}</span><span class="charm-slot-state">✦ ทำงานอยู่</span></div><div class="charm-slot-main"><span class="charm-icon-pedestal"><span class="charm-rune-halo" aria-hidden="true"></span><span class="relic-draft-icon">${relic.icon}</span></span><div><strong>${escape(relic.name)}</strong><p>${escape(relic.summary)}</p></div></div><button type="button" class="secondary-button relic-action-btn" data-unequip-relic="${relic.id}">ถอดเครื่องราง</button></article>`;
-    }).join('');
-  }
-
-  const relicList = $('sanctuary-relic-list');
-  if (relicList) {
-    const slotsFull = equippedRelics.length >= MAX_RELIC_SLOTS;
-    const vaultSparks = '<span class="charm-sparks is-subtle" aria-hidden="true"><i class="charm-spark"></i><i class="charm-spark"></i><i class="charm-spark"></i><i class="charm-spark"></i></span>';
-    relicList.innerHTML = RELIC_DRAFT_CATALOG.map(relic => {
-      const owned = ownedRelics.includes(relic.id);
-      const equippedIdx = equippedRelics.indexOf(relic.id);
-      const isEquipped = equippedIdx >= 0;
-      const statusText = !owned
-        ? `⏳ ${relic.status}`
-        : isEquipped
-          ? `✦ สวมใส่อยู่ (ช่องเครื่องรางที่ ${equippedIdx + 1})`
-          : '📦 เก็บในคลัง (ถอดไว้ — เอฟเฟกต์ปิดชั่วคราว)';
-      const actionBtn = !owned
-        ? ''
-        : isEquipped
-          ? `<button type="button" class="secondary-button relic-action-btn" data-unequip-relic="${relic.id}">ถอดออกจากช่องเครื่องราง</button>`
-          : `<button type="button" class="primary-button relic-action-btn" data-equip-relic="${relic.id}" ${slotsFull ? 'disabled' : ''}>${slotsFull ? `ช่องเครื่องรางเต็ม (${MAX_RELIC_SLOTS}/${MAX_RELIC_SLOTS})` : 'สวมใส่ในช่องเครื่องราง'}</button>`;
-      const iconHtml = isEquipped
-        ? `<span class="charm-icon-pedestal is-compact"><span class="charm-rune-halo" aria-hidden="true"></span><span class="relic-draft-icon">${relic.icon}</span></span>`
-        : `<span class="relic-draft-icon">${relic.icon}</span>`;
-      return `<article class="relic-draft-card ${owned ? 'is-owned' : ''} ${isEquipped ? 'is-equipped' : ''}" data-relic-card="${relic.id}">${isEquipped ? vaultSparks : ''}<div class="relic-draft-head">${iconHtml}<div><strong>${escape(relic.name)}</strong><span class="relic-floor-badge">ดรอปจากบอสชั้นที่ ${relic.dropFloor}</span></div></div><p class="relic-draft-desc">${escape(relic.summary)}</p><small class="relic-draft-status">${escape(statusText)}</small>${actionBtn}</article>`;
-    }).join('');
-  }
+  const relicPanel = $('sanctuary-charm-panel');
+  if (relicPanel) relicPanel.innerHTML = relicVaultMarkup(p, {
+    editable: true,
+    showUndiscovered: Boolean(relicPanel.querySelector('.relic-undiscovered')?.open),
+  });
 }
 
 export function bindSanctuaryEvents(ctx) {
   const sanctuaryMenu = $('sanctuary-menu');
   const sanctuaryPanels = {
-    shop: ['sanctuary-shop-panel', 'ร้านค้า'],
+    shop: ['sanctuary-shop-panel', 'ร้านค้าเวทมนตร์'],
     armory: ['sanctuary-armory-panel', 'คลังอุปกรณ์'],
-    forge: ['sanctuary-upgrade-panel', 'ตีบวก'],
+    forge: ['sanctuary-upgrade-panel', 'แท่นตีบวกการ์ด'],
     deck: ['sanctuary-deck-panel', 'ชุดคำ'],
+    relics: ['sanctuary-charm-panel', 'คลังเครื่องราง'],
     tome: ['sanctuary-tome-panel', 'ตำรา'],
-    map: ['sanctuary-map-panel', 'เลือกชั้นอื่น'],
+    map: ['sanctuary-map-panel', 'แผนที่หอคอย'],
     rift: ['sanctuary-rift-panel', 'รอยแยกมิติ'],
   };
 
@@ -915,7 +816,7 @@ export function bindSanctuaryEvents(ctx) {
     ['[data-sanctuary-menu="shop"]', 'bag'], ['#sanctuary-rest-btn', 'fire'],
     ['[data-sanctuary-menu="forge"]', 'forge'], ['[data-sanctuary-menu="armory"]', 'shield'],
     ['[data-open-inventory]', 'bag'], ['[data-sanctuary-menu="deck"]', 'pair'],
-    ['[data-sanctuary-menu="tome"]', 'book'],
+    ['[data-sanctuary-menu="tome"]', 'book'], ['#sanctuary-map-open', 'map'],
   ]) {
     $('sanctuary-view').querySelector(selector)?.insertAdjacentHTML('afterbegin', icon(iconId));
   }
@@ -925,8 +826,12 @@ export function bindSanctuaryEvents(ctx) {
       const [activePanel, title] = sanctuaryPanels[button.dataset.sanctuaryMenu];
       for (const [panel] of Object.values(sanctuaryPanels)) $(panel).hidden = panel !== activePanel;
       $('sanctuary-menu-title').textContent = title;
-      if (activePanel === 'sanctuary-upgrade-panel') renderForge(ctx.getState());
+      if (activePanel === 'sanctuary-upgrade-panel') {
+        forgeMaterialId = null;
+        renderForge(ctx.getState());
+      }
       if (activePanel === 'sanctuary-rift-panel') renderRiftPanel(ctx.getState());
+      if (activePanel === 'sanctuary-map-panel') renderTowerMap($('sanctuary-floor-map'), ctx.getState());
       if (activePanel === 'sanctuary-armory-panel') {
         armoryFeedback = '';
         renderArmory(ctx.getState());
@@ -1016,10 +921,17 @@ export function bindSanctuaryEvents(ctx) {
     const state = ctx.getState();
     if (!state || state.phase !== 'sanctuary') return;
 
-    const filterBtn = event.target.closest('[data-armory-filter]');
+    if (event.target.closest('#armory-back-to-vault')) {
+      ($(`armory-vault-${selectedArmoryGearId}`) ?? $('armory-vault-title')).focus();
+      return;
+    }
+
+    const filterBtn = event.target.closest('[data-armory-filter], [data-armory-browse]');
     if (filterBtn) {
-      armorySlotFilter = filterBtn.dataset.armoryFilter;
+      armorySlotFilter = filterBtn.dataset.armoryFilter ?? filterBtn.dataset.armoryBrowse;
+      $('armory-vault-list').scrollTop = 0;
       renderArmory(state);
+      if (filterBtn.dataset.armoryBrowse) $('armory-vault-title').focus();
       return;
     }
 
@@ -1028,6 +940,10 @@ export function bindSanctuaryEvents(ctx) {
       selectedArmoryGearId = selectBtn.dataset.armorySelect;
       armoryFeedback = '';
       preserveFocus(() => renderArmory(state));
+      if (getComputedStyle($('armory-back-to-vault')).display !== 'none') {
+        $('armory-item-name').focus({ preventScroll: true });
+        $('armory-workbench').scrollIntoView({ block: 'start' });
+      }
       ctx.audio.play('place');
       return;
     }
@@ -1132,13 +1048,22 @@ export function bindSanctuaryEvents(ctx) {
   });
 
   const forgeStage = $('forge-stage');
+  $('forge-find-card').addEventListener('click', () => $('forge-library-title').focus());
   $('sanctuary-upgrade-list').addEventListener('click', event => {
     const choice = event.target.closest('[data-forge-word]');
     if (!choice || forgeImpactTimer || choice.dataset.forgeWord === forgeWord) return;
     forgeWord = choice.dataset.forgeWord;
+    forgeMaterialId = null;
     forgeResult = null;
     forgeStage.classList.remove('is-striking');
     preserveFocus(() => renderForge(ctx.getState()));
+    if (event.detail && $('forge-find-card').getClientRects().length) $('forge-word-name').focus();
+  });
+
+  $('forge-material-select').addEventListener('change', event => {
+    if (forgeImpactTimer) return;
+    forgeMaterialId = event.currentTarget.value || null;
+    renderForge(ctx.getState());
   });
 
   $('forge-upgrade-btn').addEventListener('click', event => {
@@ -1146,7 +1071,8 @@ export function bindSanctuaryEvents(ctx) {
     const state = ctx.getState();
     if (forgeImpactTimer || button.disabled || state?.phase !== 'sanctuary') return;
     try {
-      forgeResult = upgradeWordCard(state, forgeWord);
+      forgeResult = upgradeWordCard(state, forgeWord, 'stat', { materialId: forgeMaterialId });
+      forgeMaterialId = null;
       ctx.setState(forgeResult.state);
       ctx.persist();
       const reveal = () => {
@@ -1162,6 +1088,7 @@ export function bindSanctuaryEvents(ctx) {
         forgeStage.dataset.outcome = 'pending';
         $('forge-result').dataset.outcome = 'pending';
         $('forge-result').textContent = 'กำลังตีบวก…';
+        $('forge-material-select').disabled = true;
         button.setAttribute('aria-disabled', 'true');
         queueFxClassRestart(forgeStage, ['is-striking'], 'is-striking');
         forgeImpactTimer = setTimeout(reveal, 230);
@@ -1182,18 +1109,25 @@ export function bindSanctuaryEvents(ctx) {
       ctx.audio.play('place');
       return;
     }
+    const tierBtn = event.target.closest('[data-rift-tier]');
+    if (tierBtn) {
+      selectedRiftTier = Number(tierBtn.dataset.riftTier);
+      preserveFocus(() => renderRiftPanel(state));
+      ctx.audio.play('place');
+      return;
+    }
     const compassBtn = event.target.closest('[data-gear-compass]');
     if (compassBtn && !compassBtn.disabled) {
       const slot = compassBtn.dataset.gearCompass || null;
       gearCompassSlot = gearCompassSlot === slot ? null : slot;
-      renderRiftPanel(state);
+      preserveFocus(() => renderRiftPanel(state));
       ctx.audio.play('place');
       return;
     }
     const orbBtn = event.target.closest('[data-gear-instability]');
     if (orbBtn && !orbBtn.disabled) {
       gearInstability = !gearInstability;
-      renderRiftPanel(state);
+      preserveFocus(() => renderRiftPanel(state));
       ctx.audio.play('place');
     }
   });
@@ -1224,7 +1158,6 @@ export function bindSanctuaryEvents(ctx) {
     } catch (error) { ctx.toast(error.message); }
   });
 
-  $('sanctuary-floor-select').addEventListener('change', () => renderSanctuaryTravel(ctx.getState()));
 
   $('sanctuary-unlock-formula-btn')?.addEventListener('click', () => {
     const state = ctx.getState();

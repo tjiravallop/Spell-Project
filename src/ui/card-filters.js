@@ -6,20 +6,25 @@ const filters = {
   forge: { search: '', role: '', rarity: '', status: '' },
   inventory: { search: '', role: '', rarity: '', status: '' },
   deck: { search: '', role: '', rarity: '', status: '' },
+  loadout: { search: '', role: '', rarity: '', status: '' },
 };
+
+function isDeckSurface(surface) {
+  return surface === 'deck' || surface === 'loadout';
+}
 
 export function cardFilterControls(surface) {
   const current = filters[surface];
   const options = (entries, selected) => entries.map(([value, label]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${label}</option>`).join('');
   const search = `<label>ค้นหาการ์ด<input type="search" data-card-filter="search" value="${escape(current.search)}" placeholder="ชื่อการ์ด เช่น ไฟ หรือ หมา" autocomplete="off"></label>`;
-  const statusOptions = surface === 'deck'
+  const statusOptions = isDeckSurface(surface)
     ? [['', 'ทุกสถานะ'], ['deck', '✓ พกในสำรับ'], ['unequipped', 'ยังไม่พก'], ['upgraded', 'ตีบวกแล้ว'], ['unupgraded', 'ยังไม่ตีบวก'], ['max', 'ตีบวกเต็ม +10']]
     : [['', 'ทุกสถานะ'], ['deck', 'พกในสำรับ'], ['upgraded', 'ตีบวกแล้ว'], ['unupgraded', 'ยังไม่ตีบวก'], ['max', 'ตีบวกเต็ม +10']];
   const advanced = `<label>ประเภท<select data-card-filter="role">${options([['', 'ทุกประเภท'], ['role-form', 'รูปแบบโจมตี'], ['role-element', 'ธาตุ'], ['role-summon', 'อัญเชิญ / สัตว์'], ['role-defense', 'ป้องกัน'], ['role-support', 'ฟื้นฟู / บัพ'], ['role-mod', 'คำเสริม']], current.role)}</select></label>
     <label>ความหายาก<select data-card-filter="rarity">${options([['', 'ทุกระดับ'], ...Object.entries(RARITIES)], current.rarity)}</select></label>
     <label>สถานะ<select data-card-filter="status">${options(statusOptions, current.status)}</select></label>
     <button type="button" class="secondary-button card-filter-reset" data-card-filter-reset>ล้างตัวกรอง</button>`;
-  const controls = surface === 'forge'
+  const controls = surface === 'forge' || surface === 'loadout'
     ? `${search}<details class="forge-filters"><summary>ตัวกรอง</summary><div>${advanced}</div></details>`
     : search + advanced;
   return `<div class="card-filters" aria-label="ตัวกรองการ์ด">${controls}
@@ -39,7 +44,7 @@ export function applyCardFilters(panel, state) {
     const word = WORDS[id];
     if (!word) continue;
     const level = getCardUpgradeLevel(state, id);
-    const isEquipped = surface === 'deck' && typeof card.getAttribute === 'function' && card.getAttribute('aria-pressed') !== null
+    const isEquipped = isDeckSurface(surface) && typeof card.getAttribute === 'function' && card.getAttribute('aria-pressed') !== null
       ? card.getAttribute('aria-pressed') === 'true'
       : state.player.words.includes(id);
     const matchesStatus = !filter.status

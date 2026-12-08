@@ -75,10 +75,10 @@ test('Dynamic stats scale accurately from +0 through +10 without hardcoding', ()
   assert.equal(getCardDynamicStats('light', 6).penalty, 13);
   assert.equal(getCardDynamicStats('light', 10).penalty, 5);
 
-  // delay: shield 4 at +0, 9 at +5, 14 at +10
-  assert.equal(getCardDynamicStats('delay', 0).shield, 4);
-  assert.equal(getCardDynamicStats('delay', 5).shield, 9);
-  assert.equal(getCardDynamicStats('delay', 10).shield, 14);
+  // delay: shield 8 at +0, 13 at +5, 18 at +10
+  assert.equal(getCardDynamicStats('delay', 0).shield, 8);
+  assert.equal(getCardDynamicStats('delay', 5).shield, 13);
+  assert.equal(getCardDynamicStats('delay', 10).shield, 18);
 
   // fire: 10 at +0, 15 at +5, 20 at +10
   assert.equal(getCardDynamicStats('fire', 0).damage, 10);
@@ -96,10 +96,16 @@ test('Dynamic stats scale accurately from +0 through +10 without hardcoding', ()
   assert.equal(ice10.damage, 16);
   assert.equal(ice10.chill, 7);
 
-  // spear: damage 0 bonus, 0 pierce at +0; 1 pierce at +3; 3 pierce at +9
+  // spear: damage 0 bonus, 0 pierce at +0..+4; 1 pierce at +5; 2 pierce at +10 (Math.floor(lv / 5))
   assert.equal(getCardDynamicStats('spear', 0).pierce, 0);
-  assert.equal(getCardDynamicStats('spear', 3).pierce, 1);
-  assert.equal(getCardDynamicStats('spear', 9).pierce, 3);
+  assert.equal(getCardDynamicStats('spear', 4).pierce, 0);
+  assert.equal(getCardDynamicStats('spear', 5).pierce, 1);
+  assert.equal(getCardDynamicStats('spear', 10).pierce, 2);
+
+  // dust: block 8 + lv * 2 (เกราะธุลี)
+  assert.equal(getCardDynamicStats('dust', 0).block, 8);
+  assert.equal(getCardDynamicStats('dust', 5).block, 18);
+  assert.equal(getCardDynamicStats('dust', 10).block, 28);
 
   // magma: 22 dmg, 6 erupt at +0; 32 dmg, 16 erupt at +5; 42 dmg, 26 erupt at +10
   const m0 = getCardDynamicStats('magma', 0);
@@ -134,7 +140,7 @@ test('Upgrade comparison formatting matches requirements (e.g. light 15% -> 13%)
   assert.match(compFire0, /10 → 11/);
 
   const compDelay0 = getCardUpgradeComparison('delay', 0);
-  assert.match(compDelay0, /4 → 5/);
+  assert.match(compDelay0, /8 → 9/);
 });
 
 test('Card details structure provides cost, target, duration, condition and stats', () => {

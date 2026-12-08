@@ -15,6 +15,7 @@ import {
   MAX_CARD_UPGRADE,
 } from '../src/run.js';
 import { simulateTurn } from '../src/combat.js';
+import { getTowerSpellBonus } from '../src/upper-tower.js';
 import { playingCardFace } from '../src/ui/dom.js';
 
 const CARDS_41_TO_60 = [
@@ -38,16 +39,16 @@ test('Cards 41-60 in WORDS order exist with labels and glyphs', () => {
 test('Capability badges are concise and accurate for cards 41-60', () => {
   const expected = {
     meteor: 'สุ่มตก 3 ครั้ง/ข้ามม่าน',
-    veil: 'ม่าน 14/กันล้น 8',
+    veil: 'ม่าน 22/กันล้น 14',
     shield: 'โล่ 6/อยู่ 2 เทิร์น',
-    chakram: 'เป้าเดี่ยว 180%',
+    chakram: 'เป้าเดี่ยว 155%',
     beam: 'ทะลุม่าน',
     wave: 'โจมตีหมู่ (ทุกตัว)',
     storm: 'กระจายข้าง 150%/75%',
     heal: 'ฟื้นฟู 4 HP',
     self: 'เป้าหมายผู้ร่าย',
-    empower: 'บัฟธาตุ 3 เทิร์น',
-    bless: 'บัฟแรง+เจาะ 1 (3 เทิร์น)',
+    empower: 'บัฟธาตุ+เกราะ 8',
+    bless: 'บัฟแรง+เจาะ 1/เกราะ 14',
     fill: 'เติมเลือด/มานา',
     blood: 'ฟื้นฟู 7 HP',
     mana: 'ฟื้นฟู 6 MP',
@@ -74,13 +75,13 @@ test('Dynamic stats scale accurately from +0 through +10 for cards 41-60', () =>
   assert.equal(getCardDynamicStats('meteor', 5).splashDamage, 22);
   assert.equal(getCardDynamicStats('meteor', 10).splashDamage, 32);
 
-  // veil: capacity 14/29/44, overflow 8/18/28
-  assert.equal(getCardDynamicStats('veil', 0).capacity, 14);
-  assert.equal(getCardDynamicStats('veil', 5).capacity, 29);
-  assert.equal(getCardDynamicStats('veil', 10).capacity, 44);
-  assert.equal(getCardDynamicStats('veil', 0).overflowGate, 8);
-  assert.equal(getCardDynamicStats('veil', 5).overflowGate, 18);
-  assert.equal(getCardDynamicStats('veil', 10).overflowGate, 28);
+  // veil: capacity 22/37/52, overflow 14/24/34
+  assert.equal(getCardDynamicStats('veil', 0).capacity, 22);
+  assert.equal(getCardDynamicStats('veil', 5).capacity, 37);
+  assert.equal(getCardDynamicStats('veil', 10).capacity, 52);
+  assert.equal(getCardDynamicStats('veil', 0).overflowGate, 14);
+  assert.equal(getCardDynamicStats('veil', 5).overflowGate, 24);
+  assert.equal(getCardDynamicStats('veil', 10).overflowGate, 34);
 
   // shield: capacity 6/16/26
   assert.equal(getCardDynamicStats('shield', 0).capacity, 6);
@@ -227,8 +228,8 @@ test('Upgrade comparison formatting matches requirements for cards 41-60', () =>
   assert.match(compMeteor0, /12 → 14/);
 
   const compVeil0 = getCardUpgradeComparison('veil', 0);
-  assert.match(compVeil0, /14 → 17/);
-  assert.match(compVeil0, /8 → 10/);
+  assert.match(compVeil0, /22 → 25/);
+  assert.match(compVeil0, /14 → 16/);
 
   const compShield0 = getCardUpgradeComparison('shield', 0);
   assert.match(compShield0, /6 → 8/);
@@ -324,7 +325,7 @@ test('Beam, Veil, Shield, Heal, Fill, Blood, Mana, Meteor combat parity', () => 
   const resVeil = simulateTurn(stateVeil, ['veil'], enemyVeil.id);
   const shieldEv = resVeil.events.find(e => e.type === 'shield' && e.shieldKind === 'veil');
   assert.ok(shieldEv, 'Veil should generate a shield event of kind veil');
-  assert.equal(shieldEv.amount, 14, 'Veil shield base amount should be 14');
+  assert.equal(shieldEv.amount, 22, 'Veil shield base amount should be 22');
   assert.equal(resVeil.state.player.shield.effect, 'veil', 'Player shield effect should be veil');
 
   // 3. Heal + Self
@@ -414,4 +415,65 @@ test('Card descriptions and formulas at all levels have no undefined, null, or N
       assert.ok(details.condition, `${id}+${lv} condition missing`);
     }
   }
+});
+
+test('Phase 5 regression: empower & bless grant scaled tempo block on cast and Rift +4% MaxHP for bless', () => {
+  // 1. empower at +0 on room 0 (towerBonus = 0) -> tempoBlock = 8
+  const emp0 = createRun('p5-emp-0', true);
+  emp0.phase = 'battle';
+  emp0.room = 0;
+  emp0.player.words = ['empower', 'fire'];
+  emp0.player.hand = ['empower', 'fire'];
+  emp0.player.mana = 12;
+  const enemy0 = createEnemy('obsidian_golem', 0); // attacks turn 2 for 12
+  emp0.turn = 2;
+  emp0.enemies = [enemy0];
+  const resEmp0 = simulateTurn(emp0, ['empower', 'fire'], enemy0.id);
+  assert.equal(resEmp0.ok, true);
+  assert.equal(resEmp0.summary.tempoBlock, 8);
+  assert.equal(resEmp0.summary.blocked, 8);
+  assert.equal(resEmp0.summary.incoming, 4);
+
+  // 2. empower at +5 on room 20 -> base (8 + 2*5 = 18) scaled by towerBonus
+  const emp5 = createRun('p5-emp-5', true);
+  emp5.phase = 'battle';
+  emp5.room = 20;
+  emp5.player.cardUpgrades = { empower: 5 };
+  emp5.player.words = ['empower', 'fire'];
+  emp5.player.hand = ['empower', 'fire'];
+  emp5.player.mana = 12;
+  emp5.enemies = [createEnemy('striker', 0)];
+  const expectedEmp5 = Math.round(18 * (1 + Math.min(180, getTowerSpellBonus(20)) / 100));
+  const resEmp5 = simulateTurn(emp5, ['empower', 'fire'], emp5.enemies[0].id);
+  assert.equal(resEmp5.ok, true);
+  assert.equal(resEmp5.summary.tempoBlock, expectedEmp5);
+
+  // 3. bless at +0 on room 0 (non-Rift) -> tempoBlock = 14
+  const bls0 = createRun('p5-bless-0', true);
+  bls0.phase = 'battle';
+  bls0.room = 0;
+  bls0.player.words = ['bless', 'fire'];
+  bls0.player.hand = ['bless', 'fire'];
+  bls0.player.mana = 12;
+  bls0.enemies = [createEnemy('striker', 0)];
+  const resBls0 = simulateTurn(bls0, ['bless', 'fire'], bls0.enemies[0].id);
+  assert.equal(resBls0.ok, true);
+  assert.equal(resBls0.summary.tempoBlock, 14);
+
+  // 4. bless in Rift (+4% MaxHP) at +5 on room 20
+  const blsRift = createRun('p5-bless-rift', true);
+  blsRift.phase = 'battle';
+  blsRift.room = 20;
+  blsRift.isRift = true;
+  blsRift.player.maxHp = 150;
+  blsRift.player.hp = 150;
+  blsRift.player.cardUpgrades = { bless: 5 };
+  blsRift.player.words = ['bless', 'fire'];
+  blsRift.player.hand = ['bless', 'fire'];
+  blsRift.player.mana = 12;
+  blsRift.enemies = [createEnemy('striker', 0)];
+  const expectedBlsRift = Math.round((14 + 3 * 5) * (1 + Math.min(180, getTowerSpellBonus(20)) / 100)) + Math.floor(150 * 0.04);
+  const resBlsRift = simulateTurn(blsRift, ['bless', 'fire'], blsRift.enemies[0].id);
+  assert.equal(resBlsRift.ok, true);
+  assert.equal(resBlsRift.summary.tempoBlock, expectedBlsRift);
 });

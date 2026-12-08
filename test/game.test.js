@@ -8,6 +8,7 @@ import {
   getSanctuaryDeckPresets, saveSanctuaryDeckPreset, applySanctuaryDeckPreset, deleteSanctuaryDeckPreset,
   getRewardPool, getRewardPoolForRoom, rewardRarityRates, RELIC_DRAFT_CATALOG, MAX_RELIC_SLOTS, getEquippedRelics, equipRelic, unequipRelic,
   getCardSecondaryEffect, describeCardUpgradeEffect, getCardUpgradeCost, getCardUpgradeSuccessRate, CARD_RARITY_COST_MULTIPLIER, CARD_RARITY_RATE_PENALTY, SHOP_ITEMS,
+  firstClimaxTurn, enemyClimaxBonus,
   FLOOR5_START_ROOM, FLOOR6_START_ROOM, FLOOR10_BOSS_ROOM, FLOOR11_START_ROOM, FLOOR13_BOSS_ROOM, FLOOR14_BOUNDARY_ROOM, FLOOR15_START_ROOM, FLOOR16_START_ROOM, FLOOR18_BOSS_ROOM, FLOOR19_BOUNDARY_ROOM, FLOOR20_BOSS_ROOM,
   FLOOR21_START_ROOM, FLOOR24_BOUNDARY_ROOM, FLOOR25_BOSS_ROOM, FLOOR26_START_ROOM, FLOOR29_BOUNDARY_ROOM, FLOOR30_BOSS_ROOM, FLOOR31_START_ROOM, FLOOR40_BOSS_ROOM, FLOOR50_BOSS_ROOM, TOTAL_TOWER_ROOMS, UPPER_RESTS,
 } from '../src/run.js';
@@ -237,7 +238,7 @@ test('rift boss damage windows stay deterministic and old saves preserve boss HP
   assert.equal(result.summary.damage, 15);
   assert.equal(result.state.enemies[0].hp, 250);
   assert.deepEqual(levelUpRewards(80), { hpGain: 5, mpGain: 4 });
-  assert.deepEqual(levelUpRewards(85), { hpGain: 2, mpGain: 2 });
+  assert.deepEqual(levelUpRewards(85), { hpGain: 4, mpGain: 2 });
 });
 
 test('late bosses remember damaging forms, allow alternatives and preserve the read through saving', () => {
@@ -621,8 +622,8 @@ test('meteor drops 3 seeded-random strikes with main/splash damage through wards
   const charge = battle(['loom_sovereign']);
   charge.turn = 2;
   const veil = cast(charge, 'veil');
-  assert.equal(veil.summary.blocked, 22);
-  assert.equal(veil.summary.incoming, 14);
+  assert.equal(veil.summary.blocked, 36);
+  assert.equal(veil.summary.incoming, 0);
 });
 
 test('the spell catalog and save accept discoveries outside the old manual list and ceiling', () => {
@@ -702,10 +703,10 @@ test('storm pair, two-element and blast formulas preserve independent wards and 
 
   const devastation = cast(state, 'shot fire devastation', center);
   assert.equal(WORDS.devastation.rarity, 'legendary');
-  assert.equal(devastation.summary.cost, 8);
-  assert.deepEqual(hp(devastation), [42, 42, 22, 42, 52]);
+  assert.equal(devastation.summary.cost, 10);
+  assert.deepEqual(hp(devastation), [43, 43, 26, 43, 52]);
   assert.equal(devastation.events.find(event => event.type === 'blast').devastation, true);
-  assert.deepEqual(hp(cast(state, 'storm fire devastation', center)), [37, 22, 7, 22, 52]);
+  assert.deepEqual(hp(cast(state, 'storm fire devastation', center)), [39, 26, 14, 26, 52]);
 });
 
 test('beam pair, wave pair and blast, storm pierce, and grand work across attack forms', () => {
@@ -852,8 +853,8 @@ test('devastation is a final attack suffix that preserves targeting and existing
     const base = parseSpell(words);
     const upgraded = parseSpell([...words, 'devastation']);
     assert.equal(upgraded.ok, true, phrase);
-    assert.equal(upgraded.cost, base.cost + 5, phrase);
-    assert.deepEqual(upgraded.spell, { ...base.spell, multiplier: base.spell.multiplier * 2, cost: base.cost + 5, devastation: true });
+    assert.equal(upgraded.cost, base.cost + 7, phrase);
+    assert.deepEqual(upgraded.spell, { ...base.spell, multiplier: +(base.spell.multiplier * 1.65).toFixed(4), cost: base.cost + 7, devastation: true });
     assert.ok(DEVASTATION_FORMULAS.some(candidate => candidate.join(' ') === `${phrase} devastation`));
   }
   for (const phrase of [
@@ -871,16 +872,16 @@ test('devastation is a final attack suffix that preserves targeting and existing
   const bursts = result => result.events.filter(event => event.type === 'blast' && event.devastation);
   state.enemies[2].ward = 1;
   const beam = cast(state, 'beam fire devastation', 'enemy-2');
-  assert.deepEqual(hp(beam), [42, 42, 32, 42, 42]);
+  assert.deepEqual(hp(beam), [43, 43, 35, 43, 43]);
   assert.equal(beam.summary.enemyStatus['enemy-2'].ward, 1);
   const paired = cast(state, 'shot fire pair devastation', 'enemy-2');
-  assert.deepEqual(hp(paired), [42, 42, 22, 42, 42]);
+  assert.deepEqual(hp(paired), [43, 43, 26, 43, 43]);
   assert.equal(bursts(paired).length, 1);
   const dispelled = cast(state, 'shot fire dispel devastation', 'enemy-2');
-  assert.deepEqual(hp(dispelled), [42, 42, 22, 42, 42]);
+  assert.deepEqual(hp(dispelled), [43, 43, 26, 43, 43]);
   state.enemies[2].ward = 0;
   const wave = cast(state, 'wave fire devastation', 'enemy-2');
-  assert.deepEqual(hp(wave), [34, 34, 34, 34, 34]);
+  assert.deepEqual(hp(wave), [37, 37, 37, 37, 37]);
   assert.equal(bursts(wave)[0].target, 'enemy-2');
   const doubleBlast = cast(state, 'storm fire blast devastation', 'enemy-2');
   assert.equal(doubleBlast.events.filter(event => event.type === 'blast').length, 2);
@@ -915,7 +916,7 @@ test('epic hybrid cards use the existing elemental slots and each has its own ef
   storm.enemies[1].slot = 2;
   const thunder = cast(storm, 'shot thunderstorm');
   assert.equal(thunder.summary.enemyStatus['enemy-0'].slot, 1);
-  assert.deepEqual(thunder.events.filter(event => event.type === 'damage').map(event => event.amount), [20, 10]);
+  assert.deepEqual(thunder.events.filter(event => event.type === 'damage').map(event => event.amount), [20, 12, 10]);
   assert.ok(thunder.events.findIndex(event => event.type === 'push') < thunder.events.findIndex(event => event.type === 'chain-lightning'));
   const blocked = battle(['rune_ram']);
   blocked.enemies[0].ward = 1;
@@ -1119,7 +1120,7 @@ test('shield protection carries one turn, and two layers detonate across the fie
   const twice = cast(state, 'shield fire pair').state;
   assert.deepEqual(twice.player.shield.layers, [6, 6]);
   const detonation = cast(twice, 'blast shield fire');
-  assert.equal(detonation.summary.damage, 10);
+  assert.equal(detonation.summary.damage, 16);
   assert.equal(detonation.state.player.shield, null);
   assert.equal(simulateTurn(state, ['blast', 'shield', 'fire']).ok, false);
 });
@@ -1129,7 +1130,7 @@ test('elemental shields counter each attacker, explosive shield only triggers on
   const fire = cast(state, 'shield fire pair');
   assert.deepEqual(fire.state.enemies.map(enemy => enemy.burn), [3, 3, 3]);
   const blast = cast(state, 'shield fire blast');
-  assert.equal(blast.summary.damage, 15);
+  assert.equal(blast.summary.damage, 21);
   assert.deepEqual(blast.state.enemies.map(enemy => enemy.burn), [0, 0, 0]);
   const ice = cast(state, 'shield ice');
   const stacked = cast(ice.state, 'shield fire');
@@ -1294,7 +1295,7 @@ test('early game over resets cards and discovered spells in the saved run', () =
   state.player.words.push('beam');
   state.stats.discovered = ['shot fire'];
   state.player.hp = 1;
-  state.turn = 7;
+  state.turn = 10;
   const result = simulateTurn(state, 'guard');
   assert.equal(result.state.phase, 'lost');
   assert.deepEqual(result.state.collection, []);
@@ -1392,8 +1393,8 @@ test('previous tower save gains a reproducible hand without losing progress', ()
 });
 
 
-test('clearing an opening fight heals up to eight before the boss', () => {
-  for (const [hp, expected] of [[20, 28], [33, 36]]) {
+test('clearing an opening fight heals up to twelve before the boss', () => {
+  for (const [hp, expected] of [[20, 32], [33, 36]]) {
     const state = createRun('room-heal');
     state.player.hp = hp;
     const result = cast(state, 'shot fire pair');
@@ -1447,8 +1448,8 @@ test('an ember scroll can clear an opening room and report the victory recovery'
   state.player.items = ['ember_scroll'];
   const result = useBattleItem(state, 0);
   assert.equal(result.state.room, 1);
-  assert.equal(result.summary.roomRecovery, 8);
-  assert.equal(result.state.player.hp, 31);
+  assert.equal(result.summary.roomRecovery, 12);
+  assert.equal(result.state.player.hp, 35);
   assert.equal(result.events[0].killed, true);
 });
 
@@ -1560,13 +1561,13 @@ test('3x3 floor subrooms, RPG level-ups (+HP every level, +MP every 5th), shop i
 
   const transition = battle(['striker']);
   transition.player.level = 24;
-  transition.player.exp = 24;
+  transition.player.exp = 44;
   const at25 = cast(transition, 'shot fire pair').state.player;
-  assert.deepEqual([at25.level, at25.exp, nextExpForLevel(at25.level)], [25, 9, 55]);
+  assert.deepEqual([at25.level, at25.exp, nextExpForLevel(at25.level)], [25, 9, 85]);
 
   const late = battle(['striker']);
   late.player.level = 29;
-  late.player.exp = 50;
+  late.player.exp = 80;
   const at30 = cast(late, 'shot fire pair').state.player;
   assert.deepEqual([at30.level, at30.exp, at30.maxHp, at30.maxMana], [30, 5, 41, 16]);
 
@@ -1980,8 +1981,8 @@ test('Floor 10 special boss (ember_overlord), first artifact drop & passive bonu
   assert.equal(boss10.room, 24);
   assert.equal(isBossRoom(boss10), true);
   assert.equal(boss10.enemies[0].kind, 'ember_overlord');
-  assert.equal(boss10.enemies[0].hp, 135);
-  assert.equal(boss10.enemies[0].armor, 3);
+  assert.equal(boss10.enemies[0].hp, 110);
+  assert.equal(boss10.enemies[0].armor, 2);
   assert.equal(boss10.enemies[0].ward, 1);
 
   // Check 4-turn cyclic behavior: T1(8, w1/a3) -> T2(10, w0/a4) -> T3(charge, w1/a2) -> T4(16, w0/a0 weak point!)
@@ -2756,8 +2757,8 @@ test('shot blast variants and grand shield pair parse, register in catalog, and 
     ['shot blast large fire', 9],
     ['shot blast fire ice', 8],
     ['shot blast ice fire', 8],
-    ['shot blast devastation', 10],
-    ['shot blast fire devastation', 12],
+    ['shot blast devastation', 12],
+    ['shot blast fire devastation', 14],
     ['grand shot blast', 8],
     ['grand shot blast fire', 10],
     ['grand shield pair', 12],
@@ -2842,15 +2843,15 @@ test('expanded heal, shield, blast, form modifiers, grand pairs, and epic/legend
     ['grand shield large', 8], ['grand shield fire', 7], ['grand shield brace', 7],
     ['veil pair', 14], ['veil large', 9], ['veil large pair', 18], ['grand veil', 10],
     ['blast pair', 7], ['blast large', 6], ['blast large pair', 9], ['blast fire large', 8],
-    ['blast devastation', 9], ['blast fire devastation', 11], ['grand blast fire ice', 10],
+    ['blast devastation', 11], ['blast fire devastation', 13], ['grand blast fire ice', 10],
     ['shot blast fire burn', 8], ['shot blast ice freeze', 10], ['shot blast fire pierce', 8],
     ['shot blast fire push', 8], ['shot blast fire dispel', 9], ['shot blast fire seal', 9],
     ['beam fire burn', 5], ['beam fire large', 6], ['beam fire blast', 6], ['beam fire pierce', 5],
     ['wave fire large', 7], ['wave ice freeze', 8], ['wave fire burn', 6], ['wave fire pull', 6],
     ['storm fire large', 9], ['storm fire burn', 8], ['storm ice freeze', 10], ['storm fire seal', 9],
     ['grand beam fire pair', 14], ['grand wave fire pair', 16],
-    ['meteor large', 11], ['meteor pair', 18], ['grand meteor', 12], ['meteor devastation', 14],
-    ['blackhole large', 22], ['grand blackhole', 23], ['blackhole devastation', 25],
+    ['meteor large', 11], ['meteor pair', 18], ['grand meteor', 12], ['meteor devastation', 16],
+    ['blackhole large', 22], ['grand blackhole', 23], ['blackhole devastation', 27],
   ];
   for (const [phrase, cost] of validPhrases) {
     const parsed = parseSpell(phrase.split(' '));
@@ -2875,10 +2876,10 @@ test('expanded heal, shield, blast, form modifiers, grand pairs, and epic/legend
   assert.equal(healBig.summary.healed, 8);
   assert.equal(healBig.summary.shield, 3);
 
-  // grand veil: 18 veil + renews +4 next turn; striker deals 3 => 15 + 3 = 18 (capped at 18)
+  // grand veil: 26 veil + renews +4 next turn; striker deals 3 => 23 + 4 = 27 (capped at 26)
   const veilRes = cast(battle(['striker']), 'grand veil');
   assert.equal(veilRes.state.player.shield.effect, 'veil');
-  assert.equal(veilRes.state.player.shield.layers[0], 18);
+  assert.equal(veilRes.state.player.shield.layers[0], 26);
 
   // meteor pair drops 6 seeded-random meteors; meteor devastation adds radius-2 burst
   const mState = battle(['rune_ram', 'rune_ram', 'rune_ram', 'rune_ram']);
@@ -3085,12 +3086,12 @@ test('earth, water, wind Tier-1 and pathaphi, wari, vayu Tier-2 elements balance
   assert.equal(wariRes.state.enemies[1].chill, 0); // spent on striker turn 1 attack (3 - 2 = 1)
   assert.equal(wariRes.events.find(ev => ev.type === 'attack' && ev.source === 'enemy-1').rawAttack, 1);
 
-  // Wind & Vayu push behavior (Tier-2 deals 2x Tier-1 damage)
+  // Wind & Vayu push behavior (Tier-2 deals 2x Tier-1 damage; arch_codex is a boss so clean slide triggers +12 airShearDmg)
   const windHit = cast(neutralArmored(1), 'shot wind');
-  assert.equal(windHit.summary.damage, 5); // 7 - 2 armor
+  assert.equal(windHit.summary.damage, 17); // 7 - 2 armor + 12 airShearDmg
   assert.equal(windHit.state.enemies[0].slot, 1);
   const vayuHit = cast(neutralArmored(1), 'shot vayu');
-  assert.equal(vayuHit.summary.damage, 12); // 14 - 2 armor
+  assert.equal(vayuHit.summary.damage, 24); // 14 - 2 armor + 12 airShearDmg
   assert.equal(vayuHit.state.enemies[0].slot, 1);
   assert.equal(cast(neutralArmored(1), 'shield wind').state.enemies[0].slot, 1);
 
@@ -3158,9 +3159,9 @@ test('Tier 1-3 rarities and all 15 Tier 3 dual-element fusions work with distinc
   assert.equal(mudRes.summary.damage, 16);
   assert.equal(mudRes.events.find(ev => ev.type === 'attack').rawAttack, 3); // 6 attack - 3 chill = 3
 
-  // 2. Dust (ธุลี): Power 18, shreds 1 armor, pushes (wall slam 6)
+  // 2. Dust (ธุลี): Power 18, shreds 1 armor, pushes (arch_codex is a boss -> +12 airShearDmg)
   const dustRes = cast(neutralArmored(1), 'shot dust');
-  assert.equal(dustRes.summary.damage, 16); // 18 - 2 armor = 16
+  assert.equal(dustRes.summary.damage, 28); // 18 - 2 armor + 12 airShearDmg = 28
   assert.equal(dustRes.state.enemies[0].armor, 1); // 2 - 1 = 1 armor left
   assert.equal(dustRes.state.enemies[0].permanentArmorShred, 1);
 
@@ -3439,7 +3440,7 @@ test('blast shot variants (ระเบิด ลูก / ระเบิด ล
     ['blast shot fire burn', 8],
     ['blast shot ice freeze', 10],
     ['blast shot fire dispel', 9],
-    ['blast shot fire devastation', 12],
+    ['blast shot fire devastation', 14],
     ['grand blast shot', 8],
     ['grand blast shot fire', 10],
     ['grand blast shot pair', 16],
@@ -3495,7 +3496,7 @@ test('chakram epic form deals heavy pure single-target damage without splash unl
     ['chakram fire blast', 7],
     ['grand chakram fire', 8],
     ['grand chakram fire pair', 16],
-    ['chakram fire devastation', 10],
+    ['chakram fire devastation', 12],
   ]) {
     const parsed = parseSpell(phrase.split(' '));
     assert.equal(parsed.ok, true, phrase);
@@ -3512,11 +3513,11 @@ test('chakram epic form deals heavy pure single-target damage without splash unl
   const shotFire = cast(state, 'shot fire', 'enemy-1');
   const chakramFire = cast(state, 'chakram fire', 'enemy-1');
   assert.ok(chakramFire.summary.damage > shotFire.summary.damage);
-  assert.deepEqual(Object.values(chakramFire.summary.enemyHp), [100, 82, 100]);
+  assert.deepEqual(Object.values(chakramFire.summary.enemyHp), [100, 84, 100]);
 
   // grand chakram fire scales x1.5 purely on single target with ZERO splash to neighbors
   const grandChakram = cast(state, 'grand chakram fire', 'enemy-1');
-  assert.deepEqual(Object.values(grandChakram.summary.enemyHp), [100, 73, 100]);
+  assert.deepEqual(Object.values(grandChakram.summary.enemyHp), [100, 76, 100]);
 
   // Adding blast modifier explicitly allows splash damage
   const blastChakram = cast(state, 'chakram fire blast', 'enemy-1');
@@ -3579,7 +3580,7 @@ test('barrage legendary suffix only works at end of attack spells and fires 5 ti
   // Chakram barrage hits 5x purely single-target
   const chBarrage = cast(state, 'chakram fire barrage', 'enemy-1');
   assert.equal(chBarrage.events.filter(ev => ev.type === 'projectile').length, 5);
-  assert.deepEqual(Object.values(chBarrage.summary.enemyHp), [200, 200 - 5 * 18, 200]);
+  assert.deepEqual(Object.values(chBarrage.summary.enemyHp), [200, 200 - 5 * 16, 200]);
 
   // Meteor barrage drops 15 seeded-random meteors
   for (const enemy of state.enemies) { enemy.maxHp = enemy.hp = 500; }
@@ -3767,9 +3768,10 @@ test('Batch 2 Rare & first 2 Special cards: tailored main scaling and +7/+9/+10 
   beamState.enemies[0].ward = 2;
   beamState.player.cardUpgrades = { beam: 10 };
   const beamRes = cast(beamState, 'beam fire', 'enemy-0');
-  // (10 + 10) * 1.2 = 24 + 10 ward bonus = 34; armor 3 - 3 pierce = 0 -> 34 dmg, ward 2 -> 1
+  // (10 + 10) * 1.2 = 24 + 10 ward bonus = 34; armor 3 - 3 pierce = 0 -> 34 dmg, stripped 1 ward on Turn 1 (warden clears to 0 on Turn 2)
   assert.equal(beamRes.summary.damage, 34);
-  assert.equal(beamRes.state.enemies[0].ward, 1);
+  assert.ok(beamRes.events.some(e => e.type === 'dispel' && e.target === 'enemy-0' && e.amount === 1));
+  assert.equal(beamRes.state.enemies[0].ward, 0);
 
   // 13. wave +10: +20 form dmg (2x), +2 pierce, +20% dmg always, and +2 chill on all hit targets
   const waveState = battle(['armored']);
@@ -3925,7 +3927,7 @@ test('Batch 3 remaining 10 Special cards: tailored main scaling and +7/+9/+10 se
   assert.ok(wariRes.state.enemies.every(e => e.wetUntil >= 2));
   assert.equal(wariRes.summary.manaRefunded, 1);
 
-  // 24. vayu +10: +20 base dmg (34), pushes 2 slots, collision deals 6 + 10 + 14 = 30 true dmg to BOTH, +4 chill & -1 armor to BOTH
+  // 24. vayu +10: +20 base dmg (34), pushes 2 slots, collision deals 6 + 10 + 14 = 30 true dmg to BOTH, +4 (+8 stagger) = 12 chill & -1 armor to BOTH
   const vayuState = battle(['armored', 'armored']);
   vayuState.enemies[0].slot = 0;
   vayuState.enemies[1].slot = 2;
@@ -3933,12 +3935,12 @@ test('Batch 3 remaining 10 Special cards: tailored main scaling and +7/+9/+10 se
   vayuState.player.cardUpgrades = { vayu: 10 };
   const vayuRes = cast(vayuState, 'shot vayu', 'enemy-0');
   // enemy-0: (34 - 3 armor = 31) + 30 collision = 61 -> 59 HP; slides 0 -> 1 then collides into slot 2!
-  // enemy-1: 30 collision -> 90 HP; BOTH get +4 chill and armor 3 -> 2
+  // enemy-1: 30 collision -> 90 HP; BOTH get +4 (vayu) + 8 (Special/Epic Wind collision stagger) = 12 chill and armor 3 -> 2
   assert.equal(vayuRes.state.enemies[0].slot, 1);
   assert.equal(vayuRes.summary.enemyHp['enemy-0'], 59);
   assert.equal(vayuRes.summary.enemyHp['enemy-1'], 90);
-  assert.equal(vayuRes.summary.enemyStatus['enemy-0'].chill, 4);
-  assert.equal(vayuRes.summary.enemyStatus['enemy-1'].chill, 4);
+  assert.equal(vayuRes.summary.enemyStatus['enemy-0'].chill, 12);
+  assert.equal(vayuRes.summary.enemyStatus['enemy-1'].chill, 12);
   assert.equal(vayuRes.state.enemies[0].armor, 2);
   assert.equal(vayuRes.state.enemies[1].armor, 2);
 
@@ -4023,25 +4025,25 @@ test('Batch 3 remaining 10 Special cards: tailored main scaling and +7/+9/+10 se
 });
 
 test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 secondary effects work in combat', () => {
-  // 31. magma +10: +20 base dmg (42), +10 burn, puddle erupts for 6+20=26 true dmg, -3 armor, +12 zero-armor true dmg, & splashes 13 true dmg to adjacent
+  // 31. magma +10: +30 base dmg (52), +10 burn, puddle erupts for 6+20=26 true dmg, -3 armor, +12 zero-armor true dmg, & splashes 13 true dmg to adjacent
   const magmaState = battle(['armored', 'armored']);
   magmaState.enemies[0].slot = 0;
   magmaState.enemies[1].slot = 1;
   for (const e of magmaState.enemies) { e.hp = e.maxHp = 150; }
   magmaState.player.cardUpgrades = { magma: 10 };
   const magmaHit = cast(magmaState, 'shot magma', 'enemy-0');
-  // 42 - 3 armor = 39 dmg -> 111 HP; burn = 10; puddle at slot 0
-  assert.equal(magmaHit.summary.enemyHp['enemy-0'], 111);
+  // 52 - 3 armor = 49 dmg -> 101 HP; burn = 10; puddle at slot 0
+  assert.equal(magmaHit.summary.enemyHp['enemy-0'], 101);
   assert.equal(magmaHit.state.enemies[0].burn, 10);
   assert.deepEqual(magmaHit.state.magmaPuddles, [0]);
   // Next turn guard: puddle erupts on slot 0 -> 26 true dmg, shreds armor 3->0, triggers +12 zero-armor true dmg (total 38), splashes 13 true dmg to slot 1!
-  // (plus burn ticks 10 on enemy-0 after player action during enemy phase -> enemy-0 takes 38 during eruption + 10 burn = 48 -> 63 HP)
+  // (plus burn ticks 10 on enemy-0 after player action during enemy phase -> enemy-0 takes 38 during eruption + 10 burn = 48 -> 53 HP)
   const magmaErupt = cast(magmaHit.state, 'guard');
-  assert.equal(magmaErupt.summary.enemyHp['enemy-0'], 111 - 26 - 12);
+  assert.equal(magmaErupt.summary.enemyHp['enemy-0'], 101 - 26 - 12);
   assert.equal(magmaErupt.summary.enemyHp['enemy-1'], 150 - 13);
   assert.equal(magmaErupt.state.enemies[0].armor, 0);
 
-  // 32. mudmire +10: +20 base dmg (38) * 1.15 = 44, +10 mud block, +10 heal, chill 3+5+7=15, splashes wet+chill 15 to adjacent, -2 armor
+  // 32. mudmire +10: +30 base dmg (48) * 1.15 = 55, +10 mud block, +10 heal, chill 3+5+7=15, splashes wet+chill 15 to adjacent, -2 armor
   const mudState = battle(['armored', 'striker']);
   mudState.enemies[0].slot = 0;
   mudState.enemies[1].slot = 1;
@@ -4050,59 +4052,59 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   mudState.player.hp = 60;
   mudState.player.cardUpgrades = { mudmire: 10 };
   const mudRes = cast(mudState, 'shot mudmire', 'enemy-0');
-  // 38 * 1.15 = 43.7 -> 44; 44 - 3 armor = 41 dmg; armor 3 -> 1; both chilled 15 & wet; healed 10
-  assert.equal(mudRes.summary.damage, 41);
+  // 48 * 1.15 = 55.2 -> 55; 55 - 3 armor = 52 dmg; armor 3 -> 1; both chilled 15 & wet; healed 10
+  assert.equal(mudRes.summary.damage, 52);
   assert.equal(mudRes.state.enemies[0].armor, 1);
   assert.equal(mudRes.summary.enemyStatus['enemy-0'].chill, 15);
   assert.equal(mudRes.summary.enemyStatus['enemy-1'].chill, 15);
   assert.ok(mudRes.state.enemies[1].wetUntil >= 2);
   assert.equal(mudRes.summary.healed, 10);
 
-  // 33. dust +10: +20 base dmg (38), shreds 1+2=3 armor, obscures primary, pushes 2 slots, collides for 6+10+14=30 true dmg each, collider loses -1 armor & obscured
+  // 33. dust +10: +30 base dmg (48), shreds 1+2=3 armor, obscures primary, pushes 2 slots, collides for 6+10+14=30 true dmg each, collider loses -1 armor & obscured
   const dustState = battle(['armored', 'armored']);
   dustState.enemies[0].slot = 0;
   dustState.enemies[1].slot = 2;
   for (const e of dustState.enemies) { e.hp = e.maxHp = 150; }
   dustState.player.cardUpgrades = { dust: 10 };
   const dustRes = cast(dustState, 'shot dust', 'enemy-0');
-  // enemy-0: (38 - 3 = 35) + 30 collision = 65 -> 85 HP; armor 3->0; obscured; slides 0->1
+  // enemy-0: (48 - 3 = 45) + 30 collision = 75 -> 75 HP; armor 3->0; obscured; slides 0->1
   // enemy-1: 30 collision -> 120 HP; armor 3->2; obscured
   assert.equal(dustRes.state.enemies[0].slot, 1);
-  assert.equal(dustRes.summary.enemyHp['enemy-0'], 85);
+  assert.equal(dustRes.summary.enemyHp['enemy-0'], 75);
   assert.equal(dustRes.summary.enemyHp['enemy-1'], 120);
   assert.equal(dustRes.state.enemies[0].armor, 0);
   assert.equal(dustRes.state.enemies[1].armor, 2);
   assert.equal(dustRes.summary.enemyStatus['enemy-0'].obscured, true);
   assert.equal(dustRes.summary.enemyStatus['enemy-1'].obscured, true);
 
-  // 34. permafrost +10: +20 base dmg (38), +26 earth block + 16 sec shield = 42, chill +7, shreds 2+1=3 armor (3->0) -> freezes target!
+  // 34. permafrost +10: +30 base dmg (48), +26 earth block + 16 sec shield = 42, chill +7, shreds 2+1=3 armor (3->0) -> freezes target!
   const permaState = battle(['armored']);
   permaState.enemies[0].hp = permaState.enemies[0].maxHp = 150;
   permaState.player.cardUpgrades = { permafrost: 10 };
   const permaRes = cast(permaState, 'shot permafrost', 'enemy-0');
-  assert.equal(permaRes.summary.damage, 35);
+  assert.equal(permaRes.summary.damage, 45);
   assert.equal(permaRes.state.enemies[0].armor, 0);
   assert.equal(permaRes.summary.enemyStatus['enemy-0'].chill, 7);
   assert.equal(permaRes.summary.enemyStatus['enemy-0'].freeze, 1);
   assert.equal(permaRes.summary.secondaryShield, 16);
 
-  // 35. magnet +10: +20 base dmg (38), pierce 2+5=7, pulls range 2 into primary, collision deals 6+20+12=38 true dmg each, -1 armor & +3 chill on colliders
+  // 35. magnet +10: +30 base dmg (48), pierce 2+5=7, pulls range 2 into primary, collision deals 6+20+12=38 true dmg each, -1 armor & +3 (+8 stagger) = 11 chill on colliders
   const magState = battle(['armored', 'armored']);
   magState.enemies[0].slot = 0;
   magState.enemies[1].slot = 2;
   for (const e of magState.enemies) { e.hp = e.maxHp = 150; }
   magState.player.cardUpgrades = { magnet: 10 };
   const magRes = cast(magState, 'shot magnet', 'enemy-0');
-  // enemy-0: 38 (armor pierced by 7) + 38 collision = 76 -> 74 HP; enemy-1 slides 2->1 then collides into slot 0 for 38 -> 112 HP; both armor 3->2 & chill +3
+  // enemy-0: 48 (armor pierced by 7) + 38 collision = 86 -> 64 HP; enemy-1 slides 2->1 then collides into slot 0 for 38 -> 112 HP; both armor 3->2 & chill +11
   assert.equal(magRes.state.enemies[1].slot, 1);
-  assert.equal(magRes.summary.enemyHp['enemy-0'], 74);
+  assert.equal(magRes.summary.enemyHp['enemy-0'], 64);
   assert.equal(magRes.summary.enemyHp['enemy-1'], 112);
   assert.equal(magRes.state.enemies[0].armor, 2);
   assert.equal(magRes.state.enemies[1].armor, 2);
-  assert.equal(magRes.summary.enemyStatus['enemy-0'].chill, 3);
-  assert.equal(magRes.summary.enemyStatus['enemy-1'].chill, 3);
+  assert.equal(magRes.summary.enemyStatus['enemy-0'].chill, 11);
+  assert.equal(magRes.summary.enemyStatus['enemy-1'].chill, 11);
 
-  // 36. mist +10: +20 base dmg (38), +10 burn, chill 5+6=11, +12 sec shield, spreads wet+obscured to ALL enemies, +15 true scald dmg vs already-wet target
+  // 36. mist +10: +30 base dmg (48), +10 burn, chill 5+6=11, +12 sec shield, spreads wet+obscured to ALL enemies, +15 true scald dmg vs already-wet target
   const mistState = battle(['striker', 'striker', 'striker']);
   mistState.enemies[0].slot = 0;
   mistState.enemies[1].slot = 2;
@@ -4111,21 +4113,21 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   mistState.enemies[0].wetUntil = 5;
   mistState.player.cardUpgrades = { mist: 10 };
   const mistRes = cast(mistState, 'shot mist', 'enemy-0');
-  // 38 + 15 true scald = 53 dmg; burn 10; chill 11; ALL enemies wet & obscured; +12 sec shield
-  assert.equal(mistRes.summary.damage, 53);
+  // 48 + 15 true scald = 63 dmg; burn 10; chill 11; ALL enemies wet & obscured; +12 sec shield
+  assert.equal(mistRes.summary.damage, 63);
   assert.equal(mistRes.state.enemies[0].burn, 10);
   assert.equal(mistRes.summary.enemyStatus['enemy-0'].chill, 11);
   assert.equal(mistRes.summary.secondaryShield, 12);
   assert.ok(mistRes.state.enemies.every(e => e.wetUntil >= 2 && mistRes.summary.enemyStatus[e.id].obscured === true));
 
-  // 37. hail +10: wet target gets +35% dmg (38*1.35=51), freezes, -2 armor, spreads +5 chill to others, +1 MP; dry target gets chill 2+5+7=14 & becomes wet!
+  // 37. hail +10: wet target gets +35% dmg (48*1.35=65), freezes, -2 armor, spreads +5 chill to others, +1 MP; dry target gets chill 2+5+7=14 & becomes wet!
   const hailWetState = battle(['armored', 'striker']);
   for (const e of hailWetState.enemies) { e.hp = e.maxHp = 150; }
   hailWetState.enemies[0].wetUntil = 5;
   hailWetState.player.cardUpgrades = { hail: 10 };
   const hailWetRes = cast(hailWetState, 'shot hail', 'enemy-0');
-  // round(38 * 1.35) = 51 - 3 armor = 48 dmg; freeze = 1; armor 3->1; enemy-1 chill +5; +1 MP refund
-  assert.equal(hailWetRes.summary.damage, 48);
+  // round(48 * 1.35) = 65 - 3 armor = 62 dmg; freeze = 1; armor 3->1; enemy-1 chill +5; +1 MP refund
+  assert.equal(hailWetRes.summary.damage, 62);
   assert.equal(hailWetRes.summary.enemyStatus['enemy-0'].freeze, 1);
   assert.equal(hailWetRes.state.enemies[0].armor, 1);
   assert.equal(hailWetRes.summary.enemyStatus['enemy-1'].chill, 5);
@@ -4138,7 +4140,7 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   assert.equal(hailDryRes.summary.enemyStatus['enemy-0'].chill, 14);
   assert.ok(hailDryRes.state.enemies[0].wetUntil >= 2);
 
-  // 38. monsoon +10: +20 base dmg (38), pushes all (collision 6+10+12=28 true dmg), heals 14 + 12 + 8% MaxHP (8) = 34, chill +3 on pushed, +2 MP refund on collision
+  // 38. monsoon +10: +30 base dmg (48), pushes all (collision 6+10+12=28 true dmg), heals 14 + 12 + 8% MaxHP (8) = 34, chill +3 (+8 stagger) = 11 on pushed, +2 MP refund on collision
   const monState = battle(['armored', 'armored']);
   monState.enemies[0].slot = 0;
   monState.enemies[1].slot = 1;
@@ -4147,26 +4149,26 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   monState.player.hp = 50;
   monState.player.cardUpgrades = { monsoon: 10 };
   const monRes = cast(monState, 'shot monsoon', 'enemy-0');
-  // enemy-0: (38 - 3 = 35) + 28 collision = 63 -> 87 HP; enemy-1: 28 collision -> 122 HP (then slides 1->2); both wet & chill +3; healed 34; +2 MP refund
-  assert.equal(monRes.summary.enemyHp['enemy-0'], 87);
+  // enemy-0: (48 - 3 = 45) + 28 collision = 73 -> 77 HP; enemy-1: 28 collision -> 122 HP (then slides 1->2); both wet & chill +11; healed 34; +2 MP refund
+  assert.equal(monRes.summary.enemyHp['enemy-0'], 77);
   assert.equal(monRes.summary.enemyHp['enemy-1'], 122);
   assert.equal(monRes.summary.healed, 34);
-  assert.equal(monRes.summary.enemyStatus['enemy-0'].chill, 3);
-  assert.equal(monRes.summary.enemyStatus['enemy-1'].chill, 3);
+  assert.equal(monRes.summary.enemyStatus['enemy-0'].chill, 11);
+  assert.equal(monRes.summary.enemyStatus['enemy-1'].chill, 11);
   assert.equal(monRes.summary.manaRefunded, 2);
 
-  // 39. shockstream +10: +20 base dmg (38), pierce 2+6=8, shocks wet enemies for 10+20+18=48 (including already-wet primary!), +1 MP per wet shocked (up to 3)
+  // 39. shockstream +10: +30 base dmg (48), pierce 2+6=8, shocks wet enemies for 10+20+18=48 (including already-wet primary!), +1 MP per wet shocked (up to 3)
   const shockState = battle(['armored', 'armored', 'armored']);
   for (const e of shockState.enemies) { e.hp = e.maxHp = 150; e.wetUntil = 5; }
   shockState.player.cardUpgrades = { shockstream: 10 };
   const shockRes = cast(shockState, 'shot shockstream', 'enemy-0');
-  // primary: (38 + 2 wet conductivity = 40) + 48 reshock = 88 -> 62 HP; others: 48 each -> 102 HP; 3 wet shocked -> +3 MP refund!
-  assert.equal(shockRes.summary.enemyHp['enemy-0'], 150 - 40 - 48);
+  // primary: (48 + 2 wet conductivity = 50) + 48 reshock = 98 -> 52 HP; others: 48 each -> 102 HP; 3 wet shocked -> +3 MP refund!
+  assert.equal(shockRes.summary.enemyHp['enemy-0'], 150 - 50 - 48);
   assert.equal(shockRes.summary.enemyHp['enemy-1'], 150 - 48);
   assert.equal(shockRes.summary.enemyHp['enemy-2'], 150 - 48);
   assert.equal(shockRes.summary.manaRefunded, 3);
 
-  // 40. thunderstorm +10: +20 base dmg (40), pierce 2+5=7, collision 6+10+12=28 true dmg + zaps collided blocker (95% = 38) + chains BOTH sides at 95% (38)!
+  // 40. thunderstorm +10: +30 base dmg (50), pierce 2+5=7, collision 6+10+12=28 true dmg + zaps collided blocker (95% = 48) + chains BOTH sides at 95% (48)!
   const thState = battle(['armored', 'armored', 'armored']);
   thState.enemies[0].slot = 0;
   thState.enemies[1].slot = 1;
@@ -4174,12 +4176,12 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   for (const e of thState.enemies) { e.hp = e.maxHp = 200; }
   thState.player.cardUpgrades = { thunderstorm: 10 };
   const thRes = cast(thState, 'shot thunderstorm', 'enemy-1');
-  // enemy-1 (slot 1): 40 primary (pierced) + 28 collision into slot 2 = 68 -> 132 HP
-  // enemy-2 (slot 2): 28 collision + 38 collide-zap + 38 chain = 104 -> 96 HP
-  // enemy-0 (slot 0): 38 chain (both sides!) -> 162 HP
-  assert.equal(thRes.summary.enemyHp['enemy-1'], 200 - 40 - 28);
-  assert.equal(thRes.summary.enemyHp['enemy-2'], 200 - 28 - 38 - 38);
-  assert.equal(thRes.summary.enemyHp['enemy-0'], 200 - 38);
+  // enemy-1 (slot 1): 50 primary (pierced) + 28 collision into slot 2 = 78 -> 122 HP
+  // enemy-2 (slot 2): 28 collision + 48 collide-zap + 48 chain = 124 -> 76 HP
+  // enemy-0 (slot 0): 48 chain (both sides!) -> 152 HP
+  assert.equal(thRes.summary.enemyHp['enemy-1'], 200 - 50 - 28);
+  assert.equal(thRes.summary.enemyHp['enemy-2'], 200 - 28 - 48 - 48);
+  assert.equal(thRes.summary.enemyHp['enemy-0'], 200 - 48);
 });
 
 test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling and +10 secondary effects', () => {
@@ -4193,7 +4195,7 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
     assert.ok(describeCardUpgradeEffect(id, 10).length > 0, `${id} should describe upgrade`);
   }
 
-  // 41. heatwave +10: +20 dmg (42), burn 4+10+12=26 primary & 14 adj with lingeringBurn, push collision 6+10+12=28 true dmg each, +15 true detonate vs already-burning target
+  // 41. heatwave +10: +30 dmg (52), burn 4+10+12=26 primary & 14 adj with lingeringBurn, push collision 6+10+12=28 true dmg each, +15 true detonate vs already-burning target
   const heatState = battle(['striker', 'striker']);
   heatState.enemies[0].slot = 0;
   heatState.enemies[1].slot = 1;
@@ -4202,15 +4204,15 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
   heatState.enemies[0].burnTurn = 1;
   heatState.player.cardUpgrades = { heatwave: 10 };
   const heatRes = cast(heatState, 'shot heatwave', 'enemy-0');
-  // enemy-0: 42 primary + 15 burn detonate + 28 collision = 85 -> 115 HP (burn 5 ticks at start of turn? no, burn ticks at turn end -> check newBurn + remaining)
-  assert.equal(heatRes.summary.enemyHp['enemy-0'], 200 - 42 - 15 - 28);
+  // enemy-0: 52 primary + 15 burn detonate + 28 collision = 95 -> 105 HP (burn 5 ticks at start of turn? no, burn ticks at turn end -> check newBurn + remaining)
+  assert.equal(heatRes.summary.enemyHp['enemy-0'], 200 - 52 - 15 - 28);
   assert.equal(heatRes.summary.enemyHp['enemy-1'], 200 - 28);
   assert.equal(heatRes.state.enemies[0].lingeringBurn, true);
   assert.equal(heatRes.state.enemies[1].lingeringBurn, true);
   assert.ok(heatRes.state.enemies[0].burn >= 26);
   assert.equal(heatRes.state.enemies[1].burn, 14);
 
-  // 42. chillgale +10: +20 dmg (38), chill 4+5+8=17 + splash 4 lastingChill, pushes 2 slots, collision 6+10+12=28 true dmg each + FREEZES chilled colliders!
+  // 42. chillgale +10: +30 dmg (48), chill 4+5+8=17 + splash 4 lastingChill, pushes 2 slots, collision 6+10+12=28 true dmg each + FREEZES chilled colliders!
   const cgState = battle(['striker', 'striker']);
   cgState.enemies[0].slot = 0;
   cgState.enemies[1].slot = 2;
@@ -4219,7 +4221,7 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
   cgState.player.cardUpgrades = { chillgale: 10 };
   const cgRes = cast(cgState, 'shot chillgale', 'enemy-0');
   assert.equal(cgRes.state.enemies[0].slot, 1);
-  assert.equal(cgRes.summary.enemyHp['enemy-0'], 200 - 38 - 28);
+  assert.equal(cgRes.summary.enemyHp['enemy-0'], 200 - 48 - 28);
   assert.equal(cgRes.summary.enemyHp['enemy-1'], 200 - 28);
   assert.equal(cgRes.summary.enemyStatus['enemy-0'].freeze, 1);
   assert.equal(cgRes.summary.enemyStatus['enemy-1'].freeze, 1);
@@ -4234,20 +4236,20 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
   assert.equal(plRes.state.enemies[0].burn, 8);
   assert.equal(plRes.state.enemies[0].armor, 1);
 
-  // 44. scald +10: +20 dmg (40), shreds 2+2=4 armor (3->0) -> +18 true zero-armor dmg, chill 5+8=13, burn 5+8=13, applies wet, +1 MP refund!
+  // 44. scald +10: +30 dmg (50), shreds 2+2=4 armor (3->0) -> +18 true zero-armor dmg, chill 5+8=13, burn 5+8=13, applies wet, +1 MP refund!
   const scState = battle(['armored']);
   scState.enemies[0].hp = scState.enemies[0].maxHp = 200;
   scState.player.cardUpgrades = { scald: 10 };
   const scRes = cast(scState, 'shot scald', 'enemy-0');
-  // 40 - 3 armor = 37 + 18 zero-armor true = 55 dmg
-  assert.equal(scRes.summary.damage, 55);
+  // 50 - 3 armor = 47 + 18 zero-armor true = 65 dmg
+  assert.equal(scRes.summary.damage, 65);
   assert.equal(scRes.state.enemies[0].armor, 0);
   assert.equal(scRes.state.enemies[0].burn, 13);
   assert.ok(scRes.state.enemies[0].wetUntil >= 2);
   assert.equal(scRes.summary.enemyStatus['enemy-0'].chill, 13);
   assert.equal(scRes.summary.manaRefunded, 1);
 
-  // 45. frostvolt +10: +20 dmg (40), pierce 2+5+5=12, chains BOTH sides at 95% (38), freezes already-chilled neighbor, +1 MP refund
+  // 45. frostvolt +10: +30 dmg (50), pierce 2+5+5=12, chains BOTH sides at 95% (48), freezes already-chilled neighbor, +1 MP refund
   const fvState = battle(['armored', 'armored', 'armored']);
   fvState.enemies[0].slot = 0;
   fvState.enemies[1].slot = 1;
@@ -4256,9 +4258,9 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
   fvState.enemies[0].chill = 3;
   fvState.player.cardUpgrades = { frostvolt: 10 };
   const fvRes = cast(fvState, 'shot frostvolt', 'enemy-1');
-  assert.equal(fvRes.summary.enemyHp['enemy-1'], 200 - 40);
-  assert.equal(fvRes.summary.enemyHp['enemy-0'], 200 - 38);
-  assert.equal(fvRes.summary.enemyHp['enemy-2'], 200 - 38);
+  assert.equal(fvRes.summary.enemyHp['enemy-1'], 200 - 50);
+  assert.equal(fvRes.summary.enemyHp['enemy-0'], 200 - 48);
+  assert.equal(fvRes.summary.enemyHp['enemy-2'], 200 - 48);
   assert.equal(fvRes.summary.enemyStatus['enemy-0'].freeze, 1);
   assert.equal(fvRes.summary.manaRefunded, 1);
 
@@ -4325,17 +4327,17 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
   assert.equal(stmRes.summary.enemyStatus['enemy-1'].chill, 3);
   assert.equal(stmRes.summary.manaRefunded, 2);
 
-  // 50. barrage +10: 4 hits with pierce +6, +6 MP refund, -1 armor (up to 3), finale (4th hit) deals 2x damage!
+  // 50. barrage +10: 5 hits with pierce +3, +3 MP refund, -1 armor (up to 3), finale (5th hit) deals 1.5x damage!
   const barState = battle(['armored']);
   barState.enemies[0].hp = barState.enemies[0].maxHp = 300;
   barState.player.maxMana = barState.player.mana = 24;
   barState.player.cardUpgrades = { barrage: 10 };
   const barRes = cast(barState, 'shot fire barrage', 'enemy-0');
   assert.equal(barRes.state.enemies[0].armor, 0); // shredded 3 armor across hits
-  assert.equal(barRes.summary.manaRefunded, 6);
+  assert.equal(barRes.summary.manaRefunded, 3);
   const dmgEvents = barRes.events.filter(ev => ev.type === 'damage');
   assert.equal(dmgEvents.length, 5);
-  assert.equal(dmgEvents[4].amount, dmgEvents[0].amount * 2); // finale 2x!
+  assert.equal(dmgEvents[4].amount, Math.round(dmgEvents[0].amount * 1.5)); // finale 1.5x!
 
   // 51. devastation +10: 100% blast splash in radius 2, strips 1 ward from secondary targets, -2 armor, +2 MP refund!
   const devState = battle(['armored', 'armored', 'armored']);
@@ -4438,7 +4440,7 @@ test('new cards (spear, empower, bless, fill, blood, mana) respect rarities, gra
   assert.equal(spSoloHit.summary.enemyHp['enemy-0'], 100 - 8);
   assert.equal(spSoloHit.summary.enemyHp['enemy-1'], 100);
 
-  // SPEAR +10 secondary (spear_skewer): back 85%, pierce +3 (+3 main = +6), shred -1 armor, double-hit refunds +1 MP
+  // SPEAR +10 secondary (spear_skewer): back 70%, pierce +2 (+2 main = +4), no armor shred, double-hit refunds +1 MP
   const sp10 = battle(['armored', 'armored']);
   sp10.enemies[0].slot = 1;
   sp10.enemies[1].slot = 2;
@@ -4446,11 +4448,11 @@ test('new cards (spear, empower, bless, fill, blood, mana) respect rarities, gra
   sp10.player.maxMana = sp10.player.mana = 12;
   sp10.player.cardUpgrades = { spear: 10 };
   const sp10Hit = cast(sp10, 'spear fire', 'enemy-0');
-  // base (10 + 10) = 20 -> primary 80% = 16 (pierce 6 >= armor 3 -> full 16), behind 85% = 17!
+  // base (10 + 10) = 20 -> primary 80% = 16 (pierce 4 >= armor 3 -> full 16), behind 70% = 14!
   assert.equal(sp10Hit.summary.enemyHp['enemy-0'], 100 - 16);
-  assert.equal(sp10Hit.summary.enemyHp['enemy-1'], 100 - 17);
-  assert.equal(sp10Hit.state.enemies[0].armor, 2);
-  assert.equal(sp10Hit.state.enemies[1].armor, 2);
+  assert.equal(sp10Hit.summary.enemyHp['enemy-1'], 100 - 14);
+  assert.equal(sp10Hit.state.enemies[0].armor, 3);
+  assert.equal(sp10Hit.state.enemies[1].armor, 3);
   assert.equal(sp10Hit.summary.manaRefunded, 1);
 
   // 2. EMPOWER (เสริม, rare) & BLESS (อวยพร, special): user's example phrases & 3-turn buff duration
@@ -4758,6 +4760,227 @@ test('Early floor drop rates gate fused epic elements, avoid Floor 1-5 epics, an
       assert.ok(highRarityCount <= 1, `Seed ${s} room ${r} offered ${highRarityCount} epic/legendary cards in one screen`);
     }
   }
+});
+
+test('Phase 5 regression: all 15 Epic Fused Elements scale +3/lv (elemMult = 3) at +10 vs +0', () => {
+  const pctBonus = { mudmire: 1.15, plasma: 1.28 };
+  const overpierceBonus = { plasma: 20 }; // plasma +10 gains +8 pierce (total 10 vs 0 armor -> +20 overpierce)
+  for (const id of Object.keys(FUSED_ELEMENTS)) {
+    const baseState = battle(['striker']);
+    baseState.enemies[0].hp = baseState.enemies[0].maxHp = 500;
+    baseState.player.maxMana = baseState.player.mana = 20;
+    baseState.player.cardUpgrades = { [id]: 0 };
+
+    const upgState = structuredClone(baseState);
+    upgState.player.cardUpgrades = { [id]: 10 };
+
+    const res0 = cast(baseState, `shot ${id}`, 'enemy-0');
+    const res10 = cast(upgState, `shot ${id}`, 'enemy-0');
+    const hit0 = res0.events.find(e => e.type === 'damage')?.amount ?? 0;
+    const hit10 = res10.events.find(e => e.type === 'damage')?.amount ?? 0;
+    assert.equal(hit0, WORDS[id].damage, `${id} +0 primary damage should equal base ${WORDS[id].damage}`);
+    const expected10 = Math.round((WORDS[id].damage + 30) * (pctBonus[id] ?? 1)) + (overpierceBonus[id] ?? 0);
+    assert.equal(hit10, expected10, `${id} +10 primary damage (${hit10}) should reflect +3/lv (+30) scaling`);
+  }
+});
+
+test('Phase 5 regression: pushEnemy solo-boss Air Shear deals armor-piercing airShearDmg once on clean slide and skips on collision/wall', () => {
+  // 1. Clean slide on solo boss (sentinel: isBoss=true, armor=2) at lv 0 -> 7-2=5 shot dmg + 12 armor-piercing airShearDmg = 17
+  const clean0 = battle(['sentinel']);
+  clean0.enemies[0].slot = 0;
+  clean0.enemies[0].hp = clean0.enemies[0].maxHp = 200;
+  clean0.enemies[0].armor = 4;
+  const res0 = cast(clean0, 'shot wind', 'enemy-0');
+  assert.equal(res0.state.enemies[0].slot, 1);
+  assert.equal(res0.summary.damage, (7 - 4) + 12, 'Solo boss takes 12 armor-piercing airShearDmg on clean slide');
+  assert.ok(res0.summary.sequence.some(line => line.includes('กรรเชียงลมเฉือนบอส · 12 ดาเมจ (ทะลุเกราะ)')));
+
+  // 2. Upgraded wind (+5) scales airShearDmg = 12 + 5*4 = 32, and +10 extra push step triggers airShearDmg ONCE per pushEnemy call
+  const clean5 = battle(['sentinel']);
+  clean5.enemies[0].slot = 0;
+  clean5.enemies[0].hp = clean5.enemies[0].maxHp = 200;
+  clean5.enemies[0].armor = 4;
+  clean5.player.cardUpgrades = { wind: 5 };
+  const res5 = cast(clean5, 'shot wind', 'enemy-0');
+  assert.equal(res5.state.enemies[0].slot, 1);
+  assert.equal(res5.summary.damage, (7 + 5 - 4) + (12 + 5 * 4), 'wind +5 deals 32 airShearDmg');
+
+  const clean10 = battle(['sentinel']);
+  clean10.enemies[0].slot = 0;
+  clean10.enemies[0].hp = clean10.enemies[0].maxHp = 200;
+  clean10.enemies[0].armor = 4;
+  clean10.player.cardUpgrades = { wind: 10 };
+  const res10 = cast(clean10, 'shot wind', 'enemy-0');
+  assert.equal(res10.state.enemies[0].slot, 2, 'wind +10 pushes 2 empty slots cleanly');
+  const airShearLines = res10.summary.sequence.filter(line => line.includes('กรรเชียงลมเฉือนบอส'));
+  assert.equal(airShearLines.length, 1, 'airShearDmg triggers strictly ONCE per pushEnemy call');
+  assert.equal(res10.summary.damage, (7 + 10 - 4) + (12 + 10 * 4));
+
+  // 3. Wall collision (boss already at slot 4) -> collided=true, NO airShearDmg
+  const wallState = battle(['sentinel']);
+  wallState.enemies[0].slot = 4;
+  wallState.enemies[0].hp = wallState.enemies[0].maxHp = 200;
+  wallState.enemies[0].armor = 4;
+  const wallRes = cast(wallState, 'shot wind', 'enemy-0');
+  assert.equal(wallRes.state.enemies[0].slot, 4);
+  assert.equal(wallRes.summary.sequence.some(line => line.includes('กรรเชียงลมเฉือนบอส')), false, 'Wall slam does not trigger airShearDmg');
+
+  // 4. Unit collision (blocker at slot 1) -> collided=true, NO airShearDmg
+  const collideState = battle(['sentinel', 'striker']);
+  collideState.enemies[0].slot = 0;
+  collideState.enemies[1].slot = 1;
+  collideState.enemies[0].hp = collideState.enemies[0].maxHp = 200;
+  collideState.enemies[1].hp = collideState.enemies[1].maxHp = 200;
+  const collideRes = cast(collideState, 'shot wind', 'enemy-0');
+  assert.equal(collideRes.state.enemies[0].slot, 0);
+  assert.equal(collideRes.summary.sequence.some(line => line.includes('กรรเชียงลมเฉือนบอส')), false, 'Enemy collision does not trigger airShearDmg');
+});
+
+test('Phase 6 regression: iron_warden (wardTurn: 1) and warden (even-turn 0 ward) start Turn 1 with Ward 1 without permanent every-turn Ward', () => {
+  assert.equal(ENEMIES.iron_warden.wardTurn, 1);
+  const wardCadence = (kind, turns) => turns.map(turn => {
+    const s = battle([kind]);
+    s.turn = turn;
+    prepareEnemies(s);
+    return s.enemies[0].ward;
+  });
+
+  assert.deepEqual(wardCadence('iron_warden', [1, 2, 3, 4, 5]), [1, 0, 0, 1, 0], 'iron_warden refreshes Ward only on turn % 3 === 1');
+  assert.deepEqual(wardCadence('warden', [1, 2, 3, 4]), [1, 0, 1, 0], 'warden starts Turn 1 with Ward 1 and clears Ward on even turns');
+});
+
+test('Phase 6 regression: firstClimaxTurn and enemyClimaxBonus use Turn 10/step 2 pre-Sanctuary and Turn 20+ stall escalation at room >= 200', () => {
+  for (const room of [0, 11]) {
+    assert.equal(firstClimaxTurn(room), 10);
+    assert.equal(enemyClimaxBonus(9, room), 0);
+    assert.equal(enemyClimaxBonus(10, room), 1);
+    assert.equal(enemyClimaxBonus(11, room), 1);
+    assert.equal(enemyClimaxBonus(12, room), 2);
+  }
+  assert.equal(firstClimaxTurn(12), 7);
+  assert.equal(enemyClimaxBonus(7, 12), 1);
+  assert.equal(enemyClimaxBonus(8, 12), 2);
+
+  assert.equal(firstClimaxTurn(200), 8);
+  assert.equal(enemyClimaxBonus(20, 200), 7);
+  assert.equal(enemyClimaxBonus(22, 200), 9, 'room 200..244 adds +1 stall bonus at Turn 22');
+  assert.equal(enemyClimaxBonus(24, 200), 11, 'room 200..244 adds +2 stall bonus at Turn 24');
+  assert.ok(enemyClimaxBonus(22, 200) > enemyClimaxBonus(22, 199));
+
+  // F100 (room >= 245) Turn 22+ stall prevention: +3 per turn after Turn 22
+  assert.equal(firstClimaxTurn(249), 8);
+  assert.equal(enemyClimaxBonus(22, 249), 8);
+  assert.equal(enemyClimaxBonus(23, 249), 11, 'room >= 245 adds +3 at Turn 23');
+  assert.equal(enemyClimaxBonus(24, 249), 15, 'room >= 245 adds +6 at Turn 24');
+});
+
+test('Phase 6 regression: detonate scales with detonated shield HP (akki > fire) and devastation triggers radius-2 shockwave/ward-strip when primary Ward absorbs first hit', () => {
+  const makeDetonateState = (shieldHp, effect = 'fire', armor = 2) => {
+    const s = battle(['striker']);
+    s.enemies[0].hp = s.enemies[0].maxHp = 200;
+    s.enemies[0].armor = armor;
+    s.player.maxMana = s.player.mana = 20;
+    s.player.shield = { layers: [shieldHp], expires: s.turn + 1, effect, triggered: false, layerDetails: [{ hp: shieldHp, expires: s.turn + 1, effect, triggered: false }] };
+    return s;
+  };
+
+  // 1. Larger detonated shield HP deals strictly more fire detonate damage
+  const fireSmall = cast(makeDetonateState(6, 'fire'), 'blast shield fire');
+  const fireLarge = cast(makeDetonateState(20, 'fire'), 'blast shield fire');
+  assert.ok(fireLarge.summary.damage > fireSmall.summary.damage, `20-HP shield detonate (${fireLarge.summary.damage}) > 6-HP (${fireSmall.summary.damage})`);
+
+  // 2. Special akki detonate outscales Common fire detonate on identical 20-HP shield (higher ratio + pierce 3 vs 1)
+  const akkiLarge = cast(makeDetonateState(20, 'akki'), 'blast shield akki');
+  assert.ok(akkiLarge.summary.damage > fireLarge.summary.damage, `akki detonate (${akkiLarge.summary.damage}) > fire detonate (${fireLarge.summary.damage})`);
+
+  // 3. Devastation still strips Ward and explodes across radius 2 even when primary target Ward absorbs the first hit
+  const devState = battle(['armored', 'armored', 'armored']);
+  devState.enemies[0].slot = 0;
+  devState.enemies[1].slot = 2;
+  devState.enemies[2].slot = 4;
+  for (const e of devState.enemies) { e.hp = e.maxHp = 200; e.armor = 0; }
+  devState.enemies[0].ward = 1;
+  devState.enemies[1].ward = 1; // Primary target has Ward that absorbs initial shot!
+  devState.enemies[2].ward = 0;
+  devState.player.maxMana = devState.player.mana = 24;
+  const devRes = cast(devState, 'shot fire devastation', 'enemy-1');
+  assert.equal(devRes.state.enemies[1].ward, 0, 'Primary target Ward absorbed initial hit');
+  assert.equal(devRes.state.enemies[0].ward, 0, 'Secondary target in radius 2 still had Ward stripped by fallback devastation shockwave');
+  assert.ok(devRes.summary.enemyHp['enemy-2'] < 200, 'Unwarded neighbor in radius 2 still took devastation shockwave damage');
+});
+
+test('Phase 6 Pass 2 regression: reactive akki-blast scaling, veil capacity-scaled reflect, Special/Epic Wind collision stagger, and spear+barrage back 0.35', () => {
+  // 1. Reactive akki-blast shield break scales with layerCap (0.50 * hp + akki*2, pierce 3) and exceeds fire-blast (0.25 * hp, pierce 1)
+  const makeReactiveBlast = (shieldWord, extraUpgrade = {}) => {
+    const s = battle(['striker']);
+    s.enemies[0].hp = s.enemies[0].maxHp = 200;
+    s.enemies[0].armor = 3;
+    s.turn = 60; // high climax attack (29) so 26-HP shield breaks in one hit
+    s.player.hp = s.player.maxHp = 200;
+    s.player.maxMana = s.player.mana = 24;
+    s.player.cardUpgrades = { shield: 10, ...extraUpgrade };
+    return cast(s, `shield ${shieldWord} blast`);
+  };
+  const fireBreak = makeReactiveBlast('fire');
+  const akkiBreak = makeReactiveBlast('akki', { akki: 5 });
+  // shield +10 -> layerCap 26:
+  // fire: 5 + 10 + round(26 * 0.25)=7 = 22 raw vs armor 3 (pierce 1 -> 2) = 20 dmg
+  // akki: 5 + 10 + round(26 * 0.50)=13 + akki*2(10) = 38 raw vs armor 3 (pierce 3 -> 0) = 38 dmg
+  assert.equal(fireBreak.summary.damage, 20);
+  assert.equal(akkiBreak.summary.damage, 38);
+  assert.ok(akkiBreak.summary.damage > fireBreak.summary.damage);
+
+  // 2. Epic veil capacity-scaled break reflect: veilBreakReflectDmg (15) + round(veilBrokenCapacity * 0.45)
+  const makeVeilBreak = (veilLv, grand = false) => {
+    const s = battle(['charger']);
+    s.enemies[0].hp = s.enemies[0].maxHp = 200;
+    s.turn = 160; // charger attacks on even turns + high climax bonus (83 > 75) to break veil in one hit
+    s.player.hp = s.player.maxHp = 200;
+    s.player.maxMana = s.player.mana = 24;
+    s.player.cardUpgrades = { veil: veilLv, ...(grand ? { grand: 5 } : {}) };
+    return cast(s, grand ? 'grand veil' : 'veil');
+  };
+  const veil9 = makeVeilBreak(9, false); // layerCap = 22 + 9*3 = 49 -> 15 + round(49 * 0.45) = 15 + 22 = 37
+  const veil10Grand = makeVeilBreak(10, true); // layerCap = 30 + 10*3 + 5*2 = 70 -> 15 + round(70 * 0.45) = 15 + 32 = 47
+  assert.equal(veil9.summary.damage, 37);
+  assert.equal(veil10Grand.summary.damage, 47);
+  assert.ok(veil10Grand.summary.damage > veil9.summary.damage, 'Higher veil capacity produces larger break reflect');
+
+  // 3. Special/Epic Wind collision stagger (+8 chill + 0.65x boss shear on zero-slide collision), NOT Common wind
+  const commonWind = battle(['sentinel', 'striker']);
+  commonWind.enemies[0].slot = 0;
+  commonWind.enemies[1].slot = 1;
+  commonWind.enemies[0].hp = commonWind.enemies[0].maxHp = 200;
+  commonWind.enemies[1].hp = commonWind.enemies[1].maxHp = 200;
+  const cwRes = cast(commonWind, 'shot wind', 'enemy-0');
+  assert.equal(cwRes.summary.enemyStatus['enemy-0'].chill, 0, 'Common wind collision must NOT apply Wind Stagger chill');
+  assert.equal(cwRes.summary.sequence.some(line => line.includes('กรรเชียงลมเฉือนบอส')), false);
+
+  const epicDustBoss = battle(['sentinel', 'striker']);
+  epicDustBoss.enemies[0].slot = 0;
+  epicDustBoss.enemies[1].slot = 1;
+  epicDustBoss.enemies[0].hp = epicDustBoss.enemies[0].maxHp = 200;
+  epicDustBoss.enemies[1].hp = epicDustBoss.enemies[1].maxHp = 200;
+  const edRes = cast(epicDustBoss, 'shot dust', 'enemy-0');
+  assert.equal(edRes.summary.enemyStatus['enemy-0'].chill, 8, 'Epic dust collision applies +8 Wind Stagger chill to boss');
+  assert.equal(edRes.summary.enemyStatus['enemy-1'].chill, 8, 'Epic dust collision applies +8 Wind Stagger chill to blocker');
+  assert.ok(edRes.summary.sequence.some(line => line.includes('กรรเชียงลมเฉือนบอส · 8 ดาเมจ (ทะลุเกราะ)')), 'Zero-slide Special/Epic Wind boss collision deals round(12 * 0.65) = 8 piercing shear');
+
+  // 4. Common spear + barrage back ratio capped at 0.35 (even with spear +10)
+  const spBar = battle(['striker', 'striker']);
+  spBar.enemies[0].slot = 0;
+  spBar.enemies[1].slot = 1;
+  for (const e of spBar.enemies) { e.hp = e.maxHp = 500; e.armor = 0; }
+  spBar.player.maxMana = spBar.player.mana = 24;
+  spBar.player.cardUpgrades = { spear: 10 };
+  const spBarRes = cast(spBar, 'spear fire barrage', 'enemy-0');
+  const frontEvs = spBarRes.events.filter(ev => ev.type === 'damage' && ev.target === 'enemy-0');
+  const backEvs = spBarRes.events.filter(ev => ev.type === 'damage' && ev.target === 'enemy-1');
+  assert.equal(frontEvs.length, 5);
+  assert.equal(backEvs.length, 5);
+  // Base (10 + 10) = 20 -> front 0.8 = 16, back 0.35 = 7
+  assert.equal(frontEvs[0].amount, 16);
+  assert.equal(backEvs[0].amount, 7);
 });
 
 

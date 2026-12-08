@@ -14,6 +14,7 @@ import { icon } from '../icons.js';
 import { getBossRewardStory, getLoadoutTransitionStory } from '../story.js';
 import { $, escape, cardMeta, rarityClass, playingCardFace } from './dom.js';
 import { formatTurnLogCard } from './combat-log.js';
+import { cardFilterControls, applyCardFilters } from './card-filters.js';
 
 export function renderRewards(state, reveal) {
   $('reward-emblem').innerHTML = icon('book');
@@ -22,6 +23,7 @@ export function renderRewards(state, reveal) {
   if (fInfo.floor >= 21) $('reward-subtitle').textContent = `ผ่านชั้น ${fInfo.floor} · เลือกการ์ดคำ 1 ใบ`;
   const storyBox = $('reward-story');
   const rewardStory = getBossRewardStory(state);
+  $('reward-story-details').hidden = !rewardStory;
   if (storyBox) {
     if (rewardStory) {
       storyBox.hidden = false;
@@ -80,9 +82,12 @@ export function renderRewards(state, reveal) {
 export function renderLoadout(state, equipped) {
   const cap = deckCapacity(state);
   const nextFloorInfo = getFloorInfo(Math.min(state.rooms.length - 1, state.room + 1), state.rooms.length);
-  $('loadout-count').textContent = `เลือก ${equipped.length}/${cap} คำ · ฟื้น HP +12 เมื่อขึ้นสู่ชั้นที่ ${nextFloorInfo.floor} (${nextFloorInfo.displayName}) · มี 💰 ${state.player.gold ?? 0} ทอง`;
+  $('loadout-count').textContent = `พก ${equipped.length} / ${cap} คำ`;
+  $('loadout-destination').textContent = `ชั้น ${nextFloorInfo.floor} · ${nextFloorInfo.displayName} · ฟื้น HP +12 · ${state.player.gold ?? 0} ทอง`;
+  $('loadout-selection').innerHTML = equipped.map(id => `<span>${icon(id)}${escape(WORDS[id].label)}</span>`).join('');
   const loadoutStoryBox = $('loadout-story');
   const transStory = getLoadoutTransitionStory(state);
+  $('loadout-story-details').hidden = !transStory;
   if (loadoutStoryBox) {
     if (transStory) {
       loadoutStoryBox.hidden = false;
@@ -95,13 +100,17 @@ export function renderLoadout(state, equipped) {
       loadoutStoryBox.innerHTML = '';
     }
   }
-  $('loadout-words').innerHTML = [...START_WORDS, ...state.collection].map(id => {
+  const filterControls = $('loadout-filters');
+  if (!filterControls.firstElementChild) filterControls.innerHTML = cardFilterControls('loadout');
+  const owned = new Set([...START_WORDS, ...state.collection, ...state.player.words]);
+  $('loadout-words').innerHTML = [...owned].map(id => {
     const checked = equipped.includes(id);
     const word = WORDS[id];
     const meta = cardMeta(id);
     const statusBadge = `<span class="equip-state-badge ${checked ? 'is-equipped' : ''}">${checked ? '✓ พกแล้ว' : 'เลือกพก'}</span>`;
-    return `<button id="equip-${id}" class="secondary-button equip-card playing-card word-${id} ${rarityClass(word)} ${meta.roleClass}" data-equip="${id}" aria-pressed="${checked}" title="${word.description}">${playingCardFace(state, id, { headerRight: statusBadge })}</button>`;
+    return `<button id="equip-${id}" class="secondary-button equip-card playing-card word-${id} ${rarityClass(word)} ${meta.roleClass}" data-equip="${id}" data-filter-card="${id}" aria-pressed="${checked}" title="${word.description}">${playingCardFace(state, id, { headerRight: statusBadge })}</button>`;
   }).join('');
+  applyCardFilters($('loadout-view'), state);
   $('climb-button').disabled = equipped.length !== cap;
   if ($('loadout-sanctuary-button')) {
     const sanctOk = isSanctuaryUnlocked(state);

@@ -12,12 +12,9 @@ import {
   CARD_SECONDARY_UNLOCK_LEVEL,
   SHOP_ITEMS,
   BLESSING_CATALOG,
-  RELIC_DRAFT_CATALOG,
-  getEquippedRelics,
   getCardUpgradeLevel,
   hasCardSecondaryUpgrade,
   getCardUpgradeSuccessRate,
-  getCardUpgradeMaterial,
   getCardSecondaryTier,
   getCardSecondaryEffect,
   describeCardUpgradeEffect,
@@ -41,6 +38,9 @@ import { MASTER_FORMULAS, canFormPhraseInHand, describeFormulaEffect } from '../
 import { $, escape, rarityBadge, rarityClass } from './dom.js';
 import { renderItemBelt, renderRoomTrack } from './battle-render.js';
 import { cardFilterControls, applyCardFilters } from './card-filters.js';
+import { cardPortrait } from './card-art.js';
+import { itemSpriteStyle } from './item-sprites.js';
+import { relicVaultMarkup } from './relic-ui.js';
 
 const GRIMOIRE_PAGE_SIZE = 24;
 
@@ -175,10 +175,13 @@ export function createModalsController(ctx) {
 
     const maxMana = getMaxMana(p);
     heroEl.innerHTML = `
-      <div class="inv-stat-chip"><strong>Lv.${p.level}</strong><span>✨ EXP ${p.exp}/${nextExp}</span></div>
-      <div class="inv-stat-chip"><strong>❤️ HP ${p.hp}/${p.maxHp}</strong><span>💧 MP ${p.mana}/${maxMana}</span></div>
-      <div class="inv-stat-chip gold"><strong>💰 ${p.gold} ทอง</strong><span>🎒 ไอเทม ${p.items.length + p.stash.length}/${MAX_BELT_ITEMS + MAX_STASH_ITEMS} ชิ้น</span></div>
-      <div class="inv-stat-chip ${sanctOk ? 'unlocked' : 'locked'}"><strong>${sanctOk ? `🔓 จุดพักเปิดแล้ว (${sanctListText})` : '🔒 ชั้นที่ 4 (ชั้นพัก) ล็อกอยู่'}</strong><span>${sanctOk ? 'เดินทางไปร้านค้า/ตีบวกได้' : `ต้องผ่านชั้น 1–3 ก่อน (${clearedCount}/${state.rooms.length} ห้อง)`}</span></div>
+      <div class="inv-stat-chip"><strong>Lv.${p.level}</strong><span>EXP ${p.exp}/${nextExp}</span></div>
+      <div class="inv-stat-chip"><strong>${icon('heart')} HP ${p.hp}/${p.maxHp}</strong><span>MP ${p.mana}/${maxMana}</span></div>
+      <div class="inv-stat-chip gold"><strong><span class="item-sprite inv-coin" aria-hidden="true"></span>${p.gold} ทอง</strong><span>${p.items.length + p.stash.length}/${MAX_BELT_ITEMS + MAX_STASH_ITEMS} ไอเทม</span></div>
+      <details class="inv-progress">
+        <summary>ความคืบหน้าชั้นพัก</summary>
+        <p>${sanctOk ? `เปิดแล้ว: ${sanctListText}` : `ยังล็อก · ผ่านแล้ว ${clearedCount}/${state.rooms.length} ห้อง`}</p>
+      </details>
     `;
 
     if (inventoryTab === 'items') {
@@ -188,41 +191,51 @@ export function createModalsController(ctx) {
         return Boolean(!item.battleOnly && (item.hpRestore || item.manaRestore));
       };
 
-      const beltGrid = Array.from({ length: MAX_BELT_ITEMS }, (_, idx) => {
-        const itemId = p.items[idx];
-        const item = itemId ? SHOP_ITEMS[itemId] : null;
-        if (!item) {
-          return `<div class="inv-slot-card empty"><div class="inv-slot-index">เข็มขัด #${idx + 1}</div><div class="inv-slot-empty-copy"><strong>ช่องว่าง</strong><span>เลือกไอเทมจากคลังกระเป๋าด้านล่างเพื่อติดตั้งขึ้นเข็มขัดด่วน</span></div></div>`;
-        }
+      const renderSlot = (item, source, index) => {
+        const isBelt = source === 'belt';
         const usable = canUseItemNow(item);
-        return `<div class="inv-slot-card filled belt"><div class="inv-slot-top"><span class="inv-slot-index">เข็มขัด #${idx + 1}</span><span class="inv-slot-badge">${escape(item.badge)}</span></div><div class="inv-slot-main"><span class="inv-slot-icon">${item.icon}</span><div><strong>${escape(item.name)}</strong><p>${escape(item.description)}</p></div></div><div class="inv-slot-actions"><button type="button" class="secondary-button small-button" data-inv-use="belt:${idx}" ${!usable || busy ? 'disabled' : ''}>⚡ ใช้ทันที</button><button type="button" class="text-button small-button" data-inv-to-stash="${idx}" ${p.stash.length >= MAX_STASH_ITEMS || busy ? 'disabled' : ''}>📥 เก็บเข้าคลัง</button><button type="button" class="text-button small-button inv-danger-btn" data-inv-discard="belt:${idx}" ${busy ? 'disabled' : ''}>🗑 ทิ้ง</button></div></div>`;
+        const location = `${source}:${index}`;
+        const move = isBelt
+          ? `<button type="button" class="secondary-button small-button" data-inv-to-stash="${index}" ${p.stash.length >= MAX_STASH_ITEMS || busy ? 'disabled' : ''}>เก็บเข้าคลัง</button>`
+          : item.vaultOnly ? '' : `<button type="button" class="secondary-button small-button" data-inv-to-belt="${index}" ${p.items.length >= MAX_BELT_ITEMS || busy ? 'disabled' : ''}>ใส่เข็มขัด</button>`;
+        const use = `<button type="button" class="secondary-button small-button inv-use-action" data-inv-use="${location}" ${!usable || busy ? 'disabled' : ''}>ใช้ทันที</button>`;
+        return `<article class="inv-slot-card filled ${source}">
+          <div class="inv-slot-main">
+            <span class="inv-slot-icon item-sprite" aria-hidden="true" style="${itemSpriteStyle(item)}"></span>
+            <div><strong>${escape(item.name)}</strong><span class="inv-slot-badge">${escape(item.badge)}</span><p>${escape(item.description)}</p></div>
+          </div>
+          <div class="inv-slot-actions">
+            ${isBelt ? use + move : move + use}
+            <button type="button" class="text-button small-button inv-danger-btn" data-inv-discard="${location}" aria-label="ทิ้ง ${escape(item.name)}" ${busy ? 'disabled' : ''}>ทิ้ง</button>
+          </div>
+        </article>`;
+      };
+
+      const beltGrid = Array.from({ length: MAX_BELT_ITEMS }, (_, index) => {
+        const item = SHOP_ITEMS[p.items[index]];
+        return item ? renderSlot(item, 'belt', index)
+          : `<div class="inv-slot-card empty"><span class="inv-slot-index">ช่อง ${index + 1}</span><strong>ว่าง</strong></div>`;
       }).join('');
 
-      const stashGrid = Array.from({ length: MAX_STASH_ITEMS }, (_, idx) => {
-        const itemId = p.stash[idx];
-        const item = itemId ? SHOP_ITEMS[itemId] : null;
-        if (!item) {
-          return `<div class="inv-slot-card stash-empty"><span class="inv-slot-index">ช่องเก็บของ #${idx + 1}</span><small>ว่าง</small></div>`;
-        }
-        const usable = canUseItemNow(item);
-        const canEquipBelt = !item.vaultOnly && p.items.length < MAX_BELT_ITEMS;
-        return `<div class="inv-slot-card filled stash"><div class="inv-slot-top"><span class="inv-slot-index">ช่องเก็บของ #${idx + 1}</span><span class="inv-slot-badge">${escape(item.badge)}</span></div><div class="inv-slot-main"><span class="inv-slot-icon">${item.icon}</span><div><strong>${escape(item.name)}</strong><p>${escape(item.description)}</p></div></div><div class="inv-slot-actions">${!item.vaultOnly ? `<button type="button" class="secondary-button small-button" data-inv-to-belt="${idx}" ${!canEquipBelt || busy ? 'disabled' : ''}>📤 ใส่เข็มขัด</button>` : ''}<button type="button" class="secondary-button small-button" data-inv-use="stash:${idx}" ${!usable || busy ? 'disabled' : ''}>⚡ ใช้ทันที</button><button type="button" class="text-button small-button inv-danger-btn" data-inv-discard="stash:${idx}" ${busy ? 'disabled' : ''}>🗑 ทิ้ง</button></div></div>`;
+      const stashGrid = p.stash.map((id, index) => {
+        const item = SHOP_ITEMS[id];
+        return item ? renderSlot(item, 'stash', index) : '';
       }).join('');
 
       bodyEl.innerHTML = `
-        <section class="inv-section">
+        <section class="inv-section inv-belt-section" aria-labelledby="inv-belt-title">
           <div class="inv-section-head">
-            <h3>⚡ เข็มขัดไอเทมด่วน (${p.items.length}/${MAX_BELT_ITEMS} ช่อง)</h3>
-            <span>ปรากฏบนหน้าจอต่อสู้ กดใช้ได้ทันทีโดยไม่เสียเทิร์น</span>
+            <h3 id="inv-belt-title">เข็มขัดด่วน</h3>
+            <span class="inv-capacity">${p.items.length}/${MAX_BELT_ITEMS} ช่อง</span>
           </div>
           <div class="inv-belt-grid">${beltGrid}</div>
         </section>
-        <section class="inv-section">
+        <section class="inv-section inv-stash-section" aria-labelledby="inv-stash-title">
           <div class="inv-section-head">
-            <h3>🎒 คลังกระเป๋าสำรอง (${p.stash.length}/${MAX_STASH_ITEMS} ช่อง)</h3>
-            <span>เก็บไอเทมสำรองและหินตีบวก · สลับขึ้นเข็มขัดด่วนได้ทุกเมื่อ</span>
+            <h3 id="inv-stash-title">คลังสำรอง</h3>
+            <span class="inv-capacity">${p.stash.length}/${MAX_STASH_ITEMS} ช่อง</span>
           </div>
-          <div class="inv-stash-grid">${stashGrid}</div>
+          ${stashGrid ? `<div class="inv-stash-grid">${stashGrid}</div>` : '<p class="inv-slot-empty-copy">คลังสำรองว่าง</p>'}
         </section>
       `;
       return;
@@ -237,9 +250,8 @@ export function createModalsController(ctx) {
         const secTier = getCardSecondaryTier(lv, Boolean(p.cardSecondaryUpgrades?.[id]));
         const secInfo = getCardSecondaryEffect(id, Math.max(CARD_SECONDARY_UNLOCK_LEVEL, lv));
         const inActiveDeck = p.words.includes(id);
-        const material = getCardUpgradeMaterial(state.player);
-        const chancePercent = getCardUpgradeSuccessRate(lv, Boolean(material), material?.bonus, id);
-        return `<article class="inv-card-row ${lv > 0 || secUnlocked ? 'is-upgraded' : ''}" data-filter-card="${id}"><div class="inv-card-head"><span class="forge-card-icon">${icon(id)}</span><div><strong>${escape(word.label)}${lv > 0 ? ` +${lv}` : ''}</strong><small class="forge-deck-tag ${inActiveDeck ? 'active' : ''}">${inActiveDeck ? '✓ พกในสำรับต่อสู้' : 'เก็บในคลังสะสม'}</small></div><div class="forge-badges"><span class="forge-lv-pill ${lv > 0 ? 'has-lv' : ''}">+${lv}/${MAX_CARD_UPGRADE}</span>${lv < MAX_CARD_UPGRADE ? `<span class="forge-chance-pill">${chancePercent}% ที่แท่นตีบวก</span>` : ''}${secUnlocked ? `<span class="forge-sec-pill unlocked">ขั้น ${secTier}: ${escape(secInfo.badge)}</span>` : `<span class="forge-sec-pill locked">ปลดล็อกที่ +7: ${escape(secInfo.badge)}</span>`}</div></div><p class="forge-stat-desc">⚡ ${escape(lv > 0 ? describeCardUpgradeEffect(id, lv) : word.description)}</p></article>`;
+        const chancePercent = getCardUpgradeSuccessRate(lv, false, 0, id);
+        return `<article class="inv-card-row ${lv > 0 || secUnlocked ? 'is-upgraded' : ''}" data-filter-card="${id}"><div class="inv-card-head"><span class="forge-card-icon">${cardPortrait(id, lv) || icon(id)}</span><div><strong>${escape(word.label)}${lv > 0 ? ` +${lv}` : ''}</strong><small class="forge-deck-tag ${inActiveDeck ? 'active' : ''}">${inActiveDeck ? '✓ พกในสำรับต่อสู้' : 'เก็บในคลังสะสม'}</small></div><div class="forge-badges"><span class="forge-lv-pill ${lv > 0 ? 'has-lv' : ''}">+${lv}/${MAX_CARD_UPGRADE}</span>${lv < MAX_CARD_UPGRADE ? `<span class="forge-chance-pill">โอกาสพื้นฐาน ${chancePercent}%</span>` : ''}${secUnlocked ? `<span class="forge-sec-pill unlocked">ขั้น ${secTier}: ${escape(secInfo.badge)}</span>` : `<span class="forge-sec-pill locked">ปลดล็อกที่ +7: ${escape(secInfo.badge)}</span>`}</div></div><p class="forge-stat-desc">⚡ ${escape(lv > 0 ? describeCardUpgradeEffect(id, lv) : word.description)}</p></article>`;
       }).join('');
       bodyEl.innerHTML = `<div data-card-filter-panel="inventory">${cardFilterControls('inventory')}<div class="inv-cards-list">${cardsHtml}</div></div>`;
       applyCardFilters(bodyEl.querySelector('[data-card-filter-panel="inventory"]'), state);
@@ -254,20 +266,6 @@ export function createModalsController(ctx) {
         }).join('')
       : `<p class="muted">ยังไม่มีพรติดตัวในรอบนี้</p>`;
 
-    const ownedRelics = p.relics ?? [];
-    const equippedRelics = getEquippedRelics(p);
-    const relicsHtml = RELIC_DRAFT_CATALOG.map(relic => {
-      const owned = ownedRelics.includes(relic.id);
-      const equippedIdx = equippedRelics.indexOf(relic.id);
-      const isEquipped = equippedIdx >= 0;
-      const statusText = !owned
-        ? `⏳ ${relic.status}`
-        : isEquipped
-          ? `✅ สวมใส่อยู่ (ช่องที่ ${equippedIdx + 1}) · ใช้งานอยู่`
-          : '📦 เก็บในคลัง (ถอดไว้ — ปรับสวมใส่ได้ในหน้าจุดพัก)';
-      return `<article class="relic-draft-card ${owned ? 'is-owned' : ''} ${isEquipped ? 'is-equipped' : ''}"><div class="relic-draft-head"><span class="relic-draft-icon">${relic.icon}</span><div><strong>${escape(relic.name)}</strong><span class="relic-floor-badge">ดรอปจากบอสชั้นที่ ${relic.dropFloor}</span></div></div><p class="relic-draft-desc">${escape(relic.summary)}</p><small class="relic-draft-status">${escape(statusText)}</small></article>`;
-    }).join('');
-
     const equippedGear = getEquippedGearEntries(p);
     const gearSummaryHtml = GEAR_SLOTS.map(slot => {
       const entry = equippedGear[slot];
@@ -280,6 +278,7 @@ export function createModalsController(ctx) {
     }).join('');
 
     bodyEl.innerHTML = `
+      ${relicVaultMarkup(p)}
       <section class="inv-section">
         <div class="inv-section-head">
           <h3>🛡️ อุปกรณ์สวมใส่ (3 ช่อง)</h3>
@@ -290,10 +289,6 @@ export function createModalsController(ctx) {
       <section class="inv-section">
         <div class="inv-section-head"><h3>✨ พรจอมเวทที่ได้รับ</h3></div>
         <div class="sanctuary-relic-list">${blessingsHtml}</div>
-      </section>
-      <section class="inv-section">
-        <div class="inv-section-head"><h3>👑 ช่องเครื่องรางบอสชั้นลึก (ชั้น 10–100)</h3></div>
-        <div class="sanctuary-relic-list">${relicsHtml}</div>
       </section>
     `;
   }
@@ -495,7 +490,7 @@ export function createModalsController(ctx) {
 
     content.innerHTML = `
       <div class="card-detail-head">
-        <div class="card-detail-emblem">${icon(wordId)}</div>
+        <div class="card-detail-emblem">${cardPortrait(wordId, level) || icon(wordId)}</div>
         <div class="card-detail-title-block">
           <div class="card-detail-name">
             <h3>${escape(details.label)}</h3>

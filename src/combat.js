@@ -402,7 +402,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   const auxUpgradeBonus = phraseUpgradeSum(id => ['pair', 'barrage', 'large', 'grand', 'push', 'pull', 'freeze', 'seal', 'dispel', 'brace', 'pierce', 'devastation'].includes(id))
     + phraseUpgradeSum(id => ['grand', 'freeze', 'seal', 'dispel', 'barrage', 'devastation'].includes(id));
   const beamMainPierce = rawIds.includes('beam') ? Math.floor((upgrades.beam ?? 0) / 3) : 0;
-  const spearMainPierce = rawIds.includes('spear') ? Math.floor((upgrades.spear ?? 0) / 3) : 0;
+  const spearMainPierce = rawIds.includes('spear') ? Math.floor((upgrades.spear ?? 0) / 5) : 0;
   const pierceMainPierce = rawIds.includes('pierce') ? Math.floor((upgrades.pierce ?? 0) / 2) : 0;
   const pierceUpgradeBonus = pierceMainPierce + beamMainPierce + spearMainPierce + secondaryPierceBonus;
   const lightPenalty = spell?.lightened ? lightDamagePenalty(upgrades.light) : 0;
@@ -545,9 +545,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     ? { ...(spell.grand ? { grand: true } : {}), ...(spell.large ? { large: true } : {}) }
     : {};
 
-  function damage(enemy, strength, element, pierce = 0, attackForm = null) {
+  function damage(enemy, strength, element, pierce = 0, attackForm = null, options = {}) {
     if (enemy.hp <= 0) return;
-    const spellBonus = element !== 'death' ? getTowerSpellBonus(state.room) : 0;
+    const spellBonus = (element !== 'death' && !options?.skipTowerBonus) ? getTowerSpellBonus(state.room) : 0;
     const empowered = strength + strength * spellBonus / 100;
     const exposedBonus = isRiftBossExposed(enemy.kind, turn)
       ? RIFT_EXPOSED_BONUS
@@ -747,12 +747,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
 
   function applyMoisture(enemy, elements) {
     if (elements.includes('hail')) {
+      let hailFroze = false;
       if (enemy.wetUntil >= turn) {
         delete enemy.wetUntil;
         enemy.freeze++;
+        hailFroze = true;
         events.push({ type: 'status', status: 'freeze', target: enemy.id });
         onEnemyFrozen(enemy);
-        if (secondaryHailFreezeArmorShred > 0) applyEarthArmorShred(enemy, secondaryHailFreezeArmorShred);
         if (secondaryHailFreezeManaRefund > 0 && !hailFreezeManaRefunded) {
           hailFreezeManaRefunded = true;
           const refund = Math.min(getMaxMana(player) - player.mana, secondaryHailFreezeManaRefund);
@@ -767,6 +768,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       } else {
         enemy.chill += 2 + Math.floor((upgrades.hail ?? 0) / 2) + secondaryHailDryChillBonus;
         if (secondaryHailDryApplyWet) enemy.wetUntil = turn + 1;
+      }
+      if (secondaryHailFreezeArmorShred > 0 && (hailFroze || enemy.freeze > 0 || enemy.chill >= 6)) {
+        applyEarthArmorShred(enemy, secondaryHailFreezeArmorShred);
       }
       if (secondaryHailAllChill > 0) {
         for (const candidate of live()) {
@@ -869,13 +873,17 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         summary.sequence.push('สายฟ้าช็อตผิวน้ำบาดาล · +15 ดาเมจทะลุเกราะ');
       }
     }
-    const hasPurgeElement = elements.some(id => {
+    const purgeElement = elements.map(id => {
       const comps = getElementComponents(id);
-      return comps.includes('fire') || comps.includes('lightning');
-    });
+      return comps.find(c => c === 'fire' || c === 'lightning') ?? null;
+    }).find(Boolean) ?? null;
+    const hasPurgeElement = Boolean(purgeElement);
     if ((enemy.kind === 'nether_dread_lord' || enemy.kind === 'nether_forge_overlord') && hasPurgeElement && enemy.hp > 0) {
       const alreadyPurged = enemy.netherPurgeUntil >= turn + 1;
       enemy.netherPurgeUntil = turn + 1;
+      if (!alreadyPurged && enemy.kind === 'nether_dread_lord') {
+        events.push({ type: 'nether-purge', target: enemy.id, targetKind: enemy.kind, element: purgeElement });
+      }
       if (!alreadyPurged && enemy.armor > 0) {
         const reduced = Math.min(enemy.armor, 2);
         enemy.armor = Math.max(0, enemy.armor - reduced);
@@ -930,7 +938,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (elements.includes('akki') && secondaryAkkiExecutePct > 0 && wasBurnOrHealCut) {
       finalStrength = Math.round(finalStrength * (100 + secondaryAkkiExecutePct) / 100);
     }
-    if (elements.includes('hail') && secondaryHailFreezeDmgPct > 0 && (wasWet || enemy.freeze > 0)) {
+    if (elements.includes('hail') && secondaryHailFreezeDmgPct > 0 && (wasWet || enemy.freeze > 0 || enemy.chill >= 6)) {
       finalStrength = Math.round(finalStrength * (100 + secondaryHailFreezeDmgPct) / 100);
     }
     if (effectiveElements.includes('frostvolt') && wasChilledBeforeHit && gear.frostvoltChilledDmgPct > 0) {
@@ -1017,6 +1025,20 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         protection: protection(),
       });
     }
+    const dustTempoBlock = elements.includes('dust')
+      ? Math.round((8 + (upgrades.dust ?? 0) * 2) * (1 + Math.min(180, getTowerSpellBonus(state.room)) / 100))
+      : 0;
+    if (dustTempoBlock > 0) {
+      block += dustTempoBlock;
+      events.push({
+        type: 'shield',
+        amount: dustTempoBlock,
+        secondary: true,
+        element: 'dust',
+        protection: protection(),
+      });
+      summary.sequence.push(`เกราะธุลีคุ้มกาย +${dustTempoBlock}`);
+    }
     if (elements.includes('monsoon') && !summary.monsoonHealed) {
       summary.monsoonHealed = true;
       const monsoonHeal = 4 + (upgrades.monsoon ?? 0) + gear.waterHealBonus + gear.monsoonHealBonus + gear.healBonus;
@@ -1051,7 +1073,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
       if (effectiveElements.includes('plasma') && gear.plasmaOverkillSplash && (dmgRes?.overkill ?? 0) > 0) {
         for (const other of live()) {
-          damage(other, dmgRes.overkill, 'plasma', other.armor);
+          damage(other, dmgRes.overkill, 'plasma', other.armor, null, { skipTowerBonus: true });
         }
         summary.sequence.push(`พลาสมาระเบิดดาเมจส่วนเกิน +${dmgRes.overkill} แท้ใส่ศัตรูที่เหลือ!`);
       }
@@ -1376,7 +1398,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
   }
 
-  function pushEnemy(enemy, direction = 1, { fromPushCard = false, fromPullCard = false, steps = 1, sourceElement = null, allowCollision = direction === 1, zapStrength = 0, zapPierce = 0 } = {}) {
+  function pushEnemy(enemy, direction = 1, { fromPushCard = false, fromPullCard = false, steps = 1, sourceElement = null, allowCollision = direction === 1, zapStrength = 0, zapPierce = 0, lv = null } = {}) {
     if (enemy.hp <= 0) return;
     const boostedSlamElements = ['vayu', 'dust', 'heatwave', 'chillgale', 'monsoon', 'thunderstorm', 'magnet'];
     const windElems = spell?.elements ?? [];
@@ -1404,6 +1426,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const pushUpgrade = fromPushCard ? (upgrades.push ?? 0) + secondaryPushSlamBonus : 0;
     const pullUpgrade = fromPullCard ? (upgrades.pull ?? 0) + secondaryPullSlamBonus : 0;
     const impactElement = fromPullCard ? 'pull' : (fromPushCard && !hasWindFamily ? 'push' : (sourceElement ?? 'wind'));
+    const specialEpicWindElements = ['vayu', 'dust', 'magnet', 'monsoon', 'thunderstorm', 'chillgale', 'heatwave'];
+    const isSpecialEpicWind = specialEpicWindElements.includes(impactElement)
+      || (fromPullCard && windElems.some(id => specialEpicWindElements.includes(id)));
     const totalSteps = steps
       + (usesBasicWind && direction === 1 ? secondaryWindExtraSteps : 0)
       + (usesVayu && direction === 1 ? secondaryVayuExtraSteps : 0)
@@ -1425,11 +1450,14 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
     };
 
+    let slidCleanly = false;
+    let collided = false;
     for (let step = 0; step < totalSteps; step++) {
       if (enemy.hp <= 0) break;
       const slot = enemy.slot + direction;
       const blocker = slot >= 0 && slot <= 4 ? live().find(other => other.slot === slot) : null;
       if (blocker) {
+        collided = true;
         if (fromPullCard) {
           const collisionDmg = Math.round((hasBoostedSlam ? 10 : 8) * mult) + pullUpgrade + gear.windPushDamageBonus;
           events.push({ type: 'wall-slam', target: enemy.id, collider: blocker.id, amount: collisionDmg, collision: true });
@@ -1441,6 +1469,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           if (gear.wallSlamArmorShred > 0) {
             if (enemy.hp > 0) applyEarthArmorShred(enemy, gear.wallSlamArmorShred);
             if (blocker.hp > 0) applyEarthArmorShred(blocker, gear.wallSlamArmorShred);
+          }
+          if (isSpecialEpicWind) {
+            if (enemy.hp > 0) enemy.chill += 8;
+            if (blocker.hp > 0) blocker.chill += 8;
           }
           summary.sequence.push(`กระชากชนกัน! ช่อง ${enemy.slot + 1} ชนช่อง ${blocker.slot + 1} · ดาเมจตัวละ ${collisionDmg} (ทะลุเกราะ)`);
         } else if (fromPushCard || allowCollision || hasWindFamily) {
@@ -1456,6 +1488,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           if (gear.wallSlamArmorShred > 0) {
             if (enemy.hp > 0) applyEarthArmorShred(enemy, gear.wallSlamArmorShred);
             if (blocker.hp > 0) applyEarthArmorShred(blocker, gear.wallSlamArmorShred);
+          }
+          if (isSpecialEpicWind) {
+            if (enemy.hp > 0) enemy.chill += 8;
+            if (blocker.hp > 0) blocker.chill += 8;
           }
           const collideChill = (fromPushCard ? secondaryPushCollideChill : 0)
             + (usesVayu ? secondaryVayuCollideChill : 0)
@@ -1498,11 +1534,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         break;
       }
       if (slot < 0 || slot > 4) {
+        collided = true;
         if (fromPullCard) {
           const slamDmg = Math.max(hasBoostedSlam ? 6 : 4, Math.round(4 * mult) + pullUpgrade) + gear.windPushDamageBonus;
           events.push({ type: 'wall-slam', target: enemy.id, amount: slamDmg });
           damage(enemy, slamDmg, impactElement, enemy.armor);
           if (gear.wallSlamArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, gear.wallSlamArmorShred);
+          if (isSpecialEpicWind && enemy.hp > 0) enemy.chill += 8;
           summary.sequence.push(`กระชากชนขอบหน้า · ดาเมจ ${slamDmg} (ทะลุเกราะ)`);
         } else if (fromPushCard || hasWindFamily) {
           const slamDmg = (fromPushCard
@@ -1511,13 +1549,29 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           events.push({ type: 'wall-slam', target: enemy.id, amount: slamDmg });
           damage(enemy, slamDmg, impactElement, fromPushCard ? enemy.armor : 0, fromPushCard ? null : (spell?.form ?? null));
           if (gear.wallSlamArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, gear.wallSlamArmorShred);
+          if (isSpecialEpicWind && enemy.hp > 0) enemy.chill += 8;
           tryMonsoonSlamMana();
           summary.sequence.push(`กระแทกขอบสนาม · ดาเมจ ${slamDmg}`);
         }
         break;
       }
       enemy.slot = slot;
+      slidCleanly = true;
       events.push({ type: 'push', target: enemy.id, slot, ...(direction < 0 ? { pulled: true } : {}) });
+    }
+    if (ENEMIES[enemy.kind]?.isBoss && enemy.hp > 0 && ((slidCleanly && !collided) || (!slidCleanly && collided && isSpecialEpicWind))) {
+      const pushLv = fromPushCard ? (upgrades.push ?? 0) : fromPullCard ? (upgrades.pull ?? 0) : 0;
+      const sourceLv = sourceElement ? (upgrades[sourceElement] ?? 0) : 0;
+      const windLv = windElems.reduce((max, id) => (
+        (elementFamily(id) === 'wind' || boostedSlamElements.includes(id))
+          ? Math.max(max, upgrades[id] ?? 0)
+          : max
+      ), 0);
+      const airShearLv = lv ?? Math.max(pushLv, sourceLv, windLv);
+      const airShearDmg = 12 + airShearLv * 4;
+      const finalShearDmg = (slidCleanly && !collided) ? airShearDmg : Math.round(airShearDmg * 0.65);
+      damage(enemy, finalShearDmg, impactElement, enemy.armor);
+      summary.sequence.push(`กรรเชียงลมเฉือนบอส · ${finalShearDmg} ดาเมจ (ทะลุเกราะ)`);
     }
     if (usesMonsoon && secondaryMonsoonPushChill > 0 && enemy.hp > 0) {
       enemy.chill += secondaryMonsoonPushChill;
@@ -1621,6 +1675,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const layers = shieldLayers(player.shield);
     let broken = 0;
     let veilBroke = false;
+    let veilBrokenCapacity = 0;
     const effects = new Set();
     const explosions = [];
     const braceLv = upgrades.brace ?? 0;
@@ -1653,6 +1708,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     while (remaining > 0 && layers.length) {
       const layer = layers[0];
       triggerBraceLayer(layer);
+      const layerCap = layer.maxHp ?? layer.hp;
       const absorbedLayer = Math.min(layer.hp, remaining);
       remaining -= absorbedLayer;
       layer.hp -= absorbedLayer;
@@ -1662,8 +1718,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (!layer.hp) {
         layers.shift();
         broken++;
-        if (layer.effect === 'veil') veilBroke = true;
-        if (layer.effect === 'blast' || layer.effect === 'akki-blast') explosions.push(layer.effect === 'akki-blast' ? 'akki' : 'fire');
+        if (layer.effect === 'veil') {
+          veilBroke = true;
+          veilBrokenCapacity += layerCap;
+        }
+        if (layer.effect === 'blast' || layer.effect === 'akki-blast') {
+          explosions.push({ element: layer.effect === 'akki-blast' ? 'akki' : 'fire', hp: layerCap });
+        }
       }
     }
     player.shield = makeShield(layers);
@@ -1705,15 +1766,16 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (triggerShieldEffects && veilBroke) {
       const veilLv = upgrades.veil ?? 0;
       const veilSec = secondaryActive('veil') ? getCardSecondaryEffect('veil', Math.max(7, veilLv)) : null;
-      const overflowCap = 8 + veilLv * 2;
+      const overflowCap = 14 + veilLv * 2;
       if (remaining > 0) {
         const extra = Math.min(remaining, overflowCap);
         remaining -= extra;
         summary.sequence.push(`ม่านแตก · กันส่วนล้น ${extra}`);
       }
       if (veilSec?.veilBreakReflectDmg > 0 && attacker && attacker.hp > 0) {
-        damage(attacker, veilSec.veilBreakReflectDmg, 'veil', attacker.armor);
-        summary.sequence.push(`ม่านมิติแตกสะท้อนดาเมจแท้ ${veilSec.veilBreakReflectDmg}`);
+        const veilReflectDmg = veilSec.veilBreakReflectDmg + Math.round(veilBrokenCapacity * 0.45);
+        damage(attacker, veilReflectDmg, 'veil', attacker.armor);
+        summary.sequence.push(`ม่านมิติแตกสะท้อนดาเมจแท้ ${veilReflectDmg}`);
       }
       if (veilSec?.veilBreakChill > 0 && attacker && attacker.hp > 0) {
         attacker.chill += veilSec.veilBreakChill;
@@ -1768,11 +1830,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   function attackPower(elements, targetScale = 1) {
     const families = elements.map(elementFamily);
     const base = elements.length ? elements.reduce((sum, id) => {
-      const elemMult = id === 'plasma' ? 3 : ([
-        'akki', 'heman', 'asani', 'pathaphi', 'wari', 'vayu',
-        'magma', 'mudmire', 'dust', 'permafrost', 'magnet', 'mist', 'hail', 'monsoon', 'shockstream', 'thunderstorm',
-        'heatwave', 'chillgale', 'scald', 'frostvolt',
-      ].includes(id) ? 2 : 1);
+      const elemMult = Object.hasOwn(FUSED_ELEMENTS, id)
+        ? 3
+        : (['akki', 'heman', 'asani', 'pathaphi', 'wari', 'vayu'].includes(id) ? 2 : 1);
       const elemUpgrade = (upgrades[id] ?? 0) * elemMult;
       const family = elementFamily(id);
       const blessingBonus = (family === 'fire' && blessings.includes('blessing_ember') ? 2 : 0)
@@ -1856,10 +1916,14 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const fusedReaction = elements.length > 1 ? getFusedElementFromComponents(elements[0], elements[1]) : null;
     const effectiveElements = fusedReaction ? [...elements, fusedReaction] : elements;
     if (effectiveElements.includes('magma')) leaveMagma(slot);
-    const gust = effectiveElements.some(id => ['wind', 'vayu', 'thunderstorm', 'dust', 'heatwave', 'chillgale'].includes(id));
-    if (gust) {
+    const gustElement = ['vayu', 'dust', 'thunderstorm', 'heatwave', 'chillgale', 'wind'].find(id => effectiveElements.includes(id));
+    if (gustElement) {
       const zapOpts = effectiveElements.includes('thunderstorm') ? { zapStrength: strength, zapPierce: pierce } : {};
-      pushEnemy(enemy, 1, pushCardEmpowers ? { fromPushCard: true, steps: 2, ...zapOpts } : zapOpts);
+      pushEnemy(enemy, 1, {
+        sourceElement: gustElement,
+        ...(pushCardEmpowers ? { fromPushCard: true, steps: 2 } : {}),
+        ...zapOpts,
+      });
     }
     if (effectiveElements.includes('monsoon')) {
       for (const target of live()) {
@@ -1876,7 +1940,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     else if ((hasThunderConduit || (gear.staticQuartzChainDmg > 0 && (enemy.wetUntil >= turn || turn % 2 === 0))) && hasLightningElem) {
       chainLightning(enemy, 0, pierce, sweep, 'lightning', spell.form, conduitBonus);
     }
-    return gust;
+    return Boolean(gustElement);
   }
 
   function impact(enemy, elements = spell.elements, sweep, targetScale = 1, projectileMeta = null) {
@@ -2189,11 +2253,12 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
 
   function castShield(activationTurn) {
     const baseLayerCap = (spell.layerHp ?? 6) + shieldUpgradeBonus + (spell.delayed ? (upgrades.delay ?? 0) : 0);
-    const defenseScaleBonus = Math.min(100, getTowerSpellBonus(state.room));
-    const riftDefenseBonus = inRift ? Math.ceil(baseLayerCap * defenseScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.025) : 0;
+    const defenseScaleBonus = Math.min(180, getTowerSpellBonus(state.room));
+    const riftDefenseBonus = inRift ? Math.ceil(baseLayerCap * defenseScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.04) : 0;
     const layerCap = baseLayerCap + riftDefenseBonus + (hasWorldloom ? 3 : 0);
     const created = Array.from({ length: spell.layers }, (_, index) => ({
       hp: layerCap,
+      maxHp: layerCap,
       expires: activationTurn + 1,
       effect: spell.effect,
       triggered: false,
@@ -2218,7 +2283,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const healedBefore = summary.healed;
     if (spell.healing || secondaryHealBonus > 0 || delayedHeal > 0) {
       const rawHeal = (spell.healing ?? 0) + healUpgradeBonus + secondaryHealBonus;
-      const riftHealBonus = inRift && rawHeal > 0 ? Math.ceil(rawHeal * defenseScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.03) : 0;
+      const riftHealBonus = inRift && rawHeal > 0 ? Math.ceil(rawHeal * defenseScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.04) : 0;
       heal(rawHeal + riftHealBonus + delayedHeal, Boolean(spell.delayed), 'shield-heal');
     }
     if (hasGaiaEmblem) {
@@ -2236,12 +2301,18 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
   }
 
-  function shieldBlast(count, element = 'fire') {
+  function shieldBlast(count, element = 'fire', detonatedHp = 0, reactive = false) {
     summary.sequence.push(`โล่ระเบิด ${count} ครั้ง`);
+    const detonateMult = reactive ? (element === 'akki' ? 0.50 : 0.25) : (element === 'akki' ? 0.65 : 0.45);
+    const detonateScaleDmg = detonatedHp > 0
+      ? Math.round((detonatedHp / Math.max(1, count)) * detonateMult) + (element === 'akki' ? (upgrades.akki ?? 0) * 2 : 0)
+      : 0;
+    const baseLayerDmg = 5 + blastUpgradeBonus + (upgrades.shield ?? 0) + (hasEmberCore ? 2 : 0) + detonateScaleDmg;
+    const blastPierce = pierceUpgradeBonus + (detonatedHp > 0 ? (element === 'akki' ? 3 : 1) : 0);
     for (let i = 0; i < count; i++) {
       const targets = live();
       blast('player', targets, element, enemy => {
-        damage(enemy, 5 + blastUpgradeBonus + (upgrades.shield ?? 0) + (hasEmberCore ? 2 : 0), element, pierceUpgradeBonus);
+        damage(enemy, baseLayerDmg, element, blastPierce);
         if (element === 'akki' && enemy.hp > 0) enemy.healCutUntil = turn + 1 + secondaryAkkiHealCutExtend;
         if (secondaryBlastArmorShred > 0 && enemy.hp > 0) applyEarthArmorShred(enemy, secondaryBlastArmorShred);
       }, { protection: protection() });
@@ -2301,7 +2372,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       return { amount: 0, blocked: true };
     }
     const before = enemy.hp;
-    damage(enemy, strength, element || 'physical', pierce);
+    damage(enemy, strength, element || 'physical', pierce, null, { skipTowerBonus: true });
     const amount = before - enemy.hp;
     if (getElementComponents(element).length) applyBossElementEffects(enemy, [element]);
     return { amount };
@@ -2482,7 +2553,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       + (isWindOrEarthSummon ? gear.windEarthSummonHp : 0)
       + (creatureGear.hp ?? 0);
     const creatureHpBonus = Math.round(cStats.growthHp * creatureLv);
-    const endurance = 1 + Math.max(0, summonInTower - 5) * 0.025;
+    const creatureRarity = WORDS[spell.creature]?.rarity ?? 'common';
+    const rarityHpRate = { legendary: 0.020, special: 0.012, rare: 0.010, common: 0.005, epic: 0 }[creatureRarity] ?? 0;
+    const rarityDmgRate = { legendary: 0.028, special: 0.016, rare: 0.014, common: 0.010, epic: 0.010 }[creatureRarity] ?? 0.010;
+    const endgameFloors = Math.max(0, summonInTower - 50);
+    const endurance = 1 + Math.max(0, summonInTower - 5) * 0.025 + endgameFloors * rarityHpRate;
     let baseHp = (cStats.baseHp + globalHpBonus + creatureHpBonus + (creatureEffect?.creatureBonusHp ?? 0)) * endurance;
 
     if (elem === 'earth' || elem === 'magma') {
@@ -2493,11 +2568,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const maxHp = Math.round(baseHp * (spell.grand ? 1.5 : 1));
 
     const globalDmgMult = 1 + summonLv * 0.02;
-    const endgameFloors = Math.max(0, summonInTower - 50);
     const creatureDmgBonus = creatureLv * cStats.growthDmg + (creatureEffect?.creatureBonusDmg ?? 0);
-    const counterTraining = 1 + endgameFloors * 0.032;
+    const counterTraining = 1 + Math.max(0, summonInTower - 30) * 0.015 + endgameFloors * (0.075 + rarityDmgRate * 0.8);
     let baseCounter = Math.round((cStats.baseCounter + creatureDmgBonus) * globalDmgMult * counterTraining) + gear.summonAllCounter;
-    const strikeTraining = 1 + Math.max(0, summonInTower - 5) * 0.018 + endgameFloors * (0.03 + cStats.cost / 450);
+    const strikeTraining = 1 + Math.max(0, summonInTower - 5) * 0.024 + endgameFloors * (0.095 + rarityDmgRate + cStats.cost / 320);
     const baseStrike = Math.round((cStats.baseStrike + creatureDmgBonus) * globalDmgMult * strikeTraining)
       + gear.summonAllStrike
       + (isCommonCreature ? gear.summonCommonStrike : 0)
@@ -2655,12 +2729,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           summary.sequence.push(`เคียวพิพากษาสังหารคืน +${fullRefund} MP!`);
         }
       }
-      if (gear.deathKillKeepCard || gear.deathKillResetSpent) {
+      if ((gear.deathKillKeepCard || gear.deathKillResetSpent) && (state.deathResetsUsed ?? 0) < 2) {
+        state.deathResetsUsed = (state.deathResetsUsed ?? 0) + 1;
         delete state.deathSpent;
         if (gear.deathKillKeepCard && player.hand.length < getHandLimit(player)) {
           player.hand.push('death');
         }
-        summary.sequence.push('† พิพากษาต่อเนื่อง · คืนการ์ดคำสั่งตายพร้อมร่ายซ้ำ!');
+        summary.sequence.push(`† พิพากษาต่อเนื่อง (${state.deathResetsUsed}/2) · คืนการ์ดคำสั่งตายพร้อมร่ายซ้ำ!`);
       }
     }
     if (secondaryShieldBonus > 0) {
@@ -2773,9 +2848,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
     }
   } else if (spell.form === 'detonate') {
+    const layers = shieldLayers(player.shield);
     const detonated = fireShieldLayers(player.shield, spell.element);
-    player.shield = makeShield(shieldLayers(player.shield).filter((_, index) => !detonated.includes(index)));
-    shieldBlast(detonated.length, spell.element);
+    const detonatedHp = detonated.reduce((sum, index) => sum + (layers[index]?.hp ?? 0), 0);
+    player.shield = makeShield(layers.filter((_, index) => !detonated.includes(index)));
+    shieldBlast(detonated.length, spell.element, detonatedHp);
   } else if (spell.form === 'shield') {
     if (spell.delayed) {
       events.push({ type: 'shield-delay' });
@@ -2783,7 +2860,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     } else castShield(turn);
   } else if (spell.form === 'heal') {
     const rawHeal = spell.healing + healUpgradeBonus + secondaryHealBonus;
-    const healScaleBonus = Math.min(100, getTowerSpellBonus(state.room));
+    const healScaleBonus = Math.min(180, getTowerSpellBonus(state.room));
     const riftHealBonus = inRift && rawHeal > 0 ? Math.ceil(rawHeal * healScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.04) : 0;
     const totalHealAmt = Math.round((rawHeal + riftHealBonus) * (100 + gear.healSpellPctBonus) / 100);
     heal(totalHealAmt);
@@ -2795,7 +2872,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (spell.resource === 'blood') {
       const fillBloodBonus = (upgrades.fill ?? 0) + (upgrades.blood ?? 0);
       const rawHeal = spell.healing + fillBloodBonus + healUpgradeBonus + secondaryHealBonus;
-      const healScaleBonus = Math.min(100, getTowerSpellBonus(state.room));
+      const healScaleBonus = Math.min(180, getTowerSpellBonus(state.room));
       const riftHealBonus = inRift && rawHeal > 0 ? Math.ceil(rawHeal * healScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.04) : 0;
       const totalHealAmt = Math.round((rawHeal + riftHealBonus) * (100 + gear.healSpellPctBonus) / 100);
       heal(totalHealAmt);
@@ -2847,7 +2924,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
     }
   } else if (spell.form === 'empower' || spell.form === 'bless') {
-    const lvBonus = spell.form === 'bless' ? (upgrades.bless ?? 0) * 4 : (upgrades.empower ?? 0) * 3;
+    const isBlessCast = spell.form === 'bless';
+    const buffCardLv = isBlessCast ? (upgrades.bless ?? 0) : (upgrades.empower ?? 0);
+    const lvBonus = isBlessCast ? buffCardLv * 4 : buffCardLv * 3;
     const finalPct = spell.buffPct + lvBonus;
     const totalTurns = spell.buffTurns + secondaryBuffExtraTurns;
     const finalPierce = (spell.buffPierce ?? 0) + secondaryBuffExtraPierce;
@@ -2858,10 +2937,18 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       player.elementBuffs[family] = {
         pct: Math.max(activeExisting?.pct ?? 0, finalPct),
         expires: Math.max(activeExisting?.expires ?? 0, turn + totalTurns),
-        source: activeExisting?.source === 'bless' || spell.form === 'bless' ? 'bless' : 'empower',
+        source: activeExisting?.source === 'bless' || isBlessCast ? 'bless' : 'empower',
         pierceBonus: Math.max(activeExisting?.pierceBonus ?? 0, finalPierce),
       };
     }
+    const towerBonus = Math.min(180, getTowerSpellBonus(state.room));
+    const baseTempoBlock = isBlessCast ? (14 + 3 * buffCardLv) : (8 + 2 * buffCardLv);
+    const riftMaxHpBlock = isBlessCast && (inRift || Boolean(state.isRift))
+      ? Math.floor((player.maxHp ?? 36) * 0.04)
+      : 0;
+    const tempoBlock = Math.round(baseTempoBlock * (1 + towerBonus / 100)) + riftMaxHpBlock;
+    block += tempoBlock;
+    summary.tempoBlock = (summary.tempoBlock ?? 0) + tempoBlock;
     summary.buffApplied = { families, pct: finalPct, turns: totalTurns, pierce: finalPierce, source: spell.form };
     events.push({
       type: 'buff',
@@ -2874,8 +2961,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       grand: Boolean(spell.grand),
       large: Boolean(spell.large),
     });
+    events.push({ type: 'shield', amount: tempoBlock, secondary: true, shieldKind: 'bonus', protection: protection() });
     const famText = families.map(f => ELEMENT_LABELS[f] ?? WORDS[f]?.label ?? f).join('+');
-    summary.sequence.push(`${WORDS[spell.form].label}${famText} · พลังธาตุ +${finalPct}%${finalPierce ? ` เจาะเกราะ +${finalPierce}` : ''} (${totalTurns} เทิร์น)`);
+    summary.sequence.push(`${WORDS[spell.form].label}${famText} · พลังธาตุ +${finalPct}%${finalPierce ? ` เจาะเกราะ +${finalPierce}` : ''} (${totalTurns} เทิร์น) · เกราะชั่วคราว +${tempoBlock}`);
     if (secondaryShieldBonus > 0) {
       events.push({ type: 'shield', amount: secondaryShieldBonus, secondary: true, shieldKind: 'bonus', protection: protection() });
       summary.sequence.push(`เกราะเสริมจากการ์ด +${secondaryShieldBonus}`);
@@ -2888,11 +2976,18 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const warded = spell.devastation || spell.stormBlast || spell.waveBlast || lateGrand
       ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) : null;
     let ignition;
+    let fallbackIgnition = null;
     let secondGrandTrigger = null;
     function strikeForBlast(enemy, elements = spell.elements, sweep, scale = 1) {
       const slot = enemy.slot;
       const strike = impact(enemy, elements, sweep, scale);
-      if (!strike || !warded) return undefined;
+      if (!strike || !warded) {
+        if (spell.devastation && warded && !fallbackIgnition && enemy && (spell.form !== 'wave' || enemy.id === targetId)) {
+          const power = attackPower(elements, scale);
+          fallbackIgnition = { center: enemy, slot, strength: power.strength, pierce: power.pierce, elements };
+        }
+        return undefined;
+      }
       const trigger = { ...strike, center: enemy, slot, elements };
       if (!ignition || spell.form === 'wave' && enemy.id === targetId) ignition = trigger;
       return trigger;
@@ -3008,7 +3103,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         if (player.hp <= 0 || !live().length) break;
         const secondWarded = round === 1 && lateGrand && spell.wavePair ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) : null;
         const sweep = { chained: false };
-        const roundBaseScale = (spell.barrage && secondaryBarrageFinaleDouble && round === sweeps.length - 1) ? 1.2 : 0.6;
+        const roundBaseScale = (spell.barrage && secondaryBarrageFinaleDouble && round === sweeps.length - 1) ? 0.9 : 0.6;
         const pairWaveMult = round === 1 && spell.wavePair && gear.pairSecondHitPct > 0 ? (100 + gear.pairSecondHitPct) / 100 : 1;
         const rampWaveMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + round * gear.barrageRampPctPerHit) / 100 : 1;
         const roundScale = roundBaseScale * pairWaveMult * rampWaveMult;
@@ -3034,7 +3129,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             : live().sort((a, b) => a.hp - b.hp || Math.abs(a.slot - (initialCenter?.slot ?? 0)) - Math.abs(b.slot - (initialCenter?.slot ?? 0)) || a.slot - b.slot)[0]);
         if (!center) break;
         const rampStormMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + round * gear.barrageRampPctPerHit) / 100 : 1;
-        const finaleMult = ((spell.barrage && secondaryBarrageFinaleDouble && round === stormRounds - 1) ? 2 : 1) * rampStormMult;
+        const finaleMult = ((spell.barrage && secondaryBarrageFinaleDouble && round === stormRounds - 1) ? 1.5 : 1) * rampStormMult;
         const neighbors = live().filter(enemy => Math.abs(enemy.slot - center.slot) === 1);
         const sweep = { chained: false, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
         const roundTrigger = strikeForBlast(center, spell.elements, sweep, finaleMult);
@@ -3078,7 +3173,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         else expandedBlast(first, warded, 'blast');
       }
     } else if (spell.form === 'spear') {
-      const spearBackFactor = Math.max(secondarySpearBackPct || 50, gear.spearBackRatioPct || 0) / 100;
+      const spearBackFactor = spell.barrage ? 0.35 : Math.max(secondarySpearBackPct || 50, gear.spearBackRatioPct || 0) / 100;
       const totalShots = spell.shots ?? 1;
       for (let shotIndex = 0; shotIndex < totalShots; shotIndex++) {
         if (player.hp <= 0) break;
@@ -3092,7 +3187,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           ? (100 + gear.pairSecondHitPct) / 100
           : 1;
         const rampMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + shotIndex * gear.barrageRampPctPerHit) / 100 : 1;
-        const finaleScale = ((spell.barrage && secondaryBarrageFinaleDouble && shotIndex === totalShots - 1) ? 2 : 1) * pairMult * rampMult;
+        const finaleScale = ((spell.barrage && secondaryBarrageFinaleDouble && shotIndex === totalShots - 1) ? 1.5 : 1) * pairMult * rampMult;
         const primarySlot = currentTarget.slot;
         const behind = live().find(enemy => enemy.slot === primarySlot + 1);
         const spearGroup = behind ? `spear-${shotIndex}` : null;
@@ -3146,7 +3241,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           ? (100 + gear.pairSecondHitPct) / 100
           : 1;
         const rampMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + shotIndex * gear.barrageRampPctPerHit) / 100 : 1;
-        const finaleScale = ((spell.barrage && secondaryBarrageFinaleDouble && shotIndex === totalShots - 1) ? 2 : 1) * pairMult * rampMult;
+        const finaleScale = ((spell.barrage && secondaryBarrageFinaleDouble && shotIndex === totalShots - 1) ? 1.5 : 1) * pairMult * rampMult;
         const nextTrigger = strikeForBlast(replacement, shotElements, undefined, finaleScale);
         if (secondWarded && nextTrigger) secondGrandTrigger = { trigger: nextTrigger, warded: secondWarded };
       }
@@ -3154,7 +3249,20 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (spell.waveBlast) expandedBlast(ignition, warded, 'wave');
     if (lateGrand) expandedBlast(ignition, warded, 'grand');
     if (secondGrandTrigger) expandedBlast(secondGrandTrigger.trigger, secondGrandTrigger.warded, 'grand');
-    if (spell.devastation) expandedBlast(ignition, warded, 'devastation');
+    if (spell.devastation) {
+      if (!ignition) {
+        if (fallbackIgnition) {
+          ignition = fallbackIgnition;
+        } else {
+          const fallbackTarget = enemyById(targetId) ?? live()[0];
+          if (fallbackTarget) {
+            const power = attackPower(spell.elements);
+            ignition = { center: fallbackTarget, slot: fallbackTarget.slot, strength: power.strength, pierce: power.pierce, elements: spell.elements };
+          }
+        }
+      }
+      expandedBlast(ignition, warded, 'devastation');
+    }
     if (secondaryShieldBonus > 0) {
       events.push({ type: 'shield', amount: secondaryShieldBonus, secondary: true, shieldKind: 'bonus', protection: protection() });
       summary.sequence.push(`เกราะเสริมจากการ์ด +${secondaryShieldBonus}`);
@@ -3968,7 +4076,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           }
         }
       }
-      for (const element of explosions) shieldBlast(1, element);
+      for (const exp of explosions) {
+        if (typeof exp === 'string') shieldBlast(1, exp);
+        else shieldBlast(1, exp.element, exp.hp, true);
+      }
     } else if (action.type === 'heal') {
       const target = action.target ? enemyById(action.target) : live().reduce((best, candidate) => candidate.hp / candidate.maxHp < best.hp / best.maxHp ? candidate : best);
       const amount = enemyHealing(target, action.amount);
@@ -4142,7 +4253,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       recordClearedFloorProgress(state, state.room);
       state.highestRoom = Math.max(state.highestRoom ?? 0, Math.min(state.rooms.length - 1, state.room + 1));
       if (dropsCardReward) {
-        if (!isBossRoom(state) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
+        if ((!isBossRoom(state) || getFloorInfo(state.room, state.rooms.length).floor <= 4) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
         makeRewards(state);
       } else if (revisit && (state.replayReturn || isSanctuaryUnlocked(state))) {
         summary.roomRecovery = recoverAfterRoom(state);

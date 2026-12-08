@@ -1289,10 +1289,10 @@ const PHASE3_EPIC_GEAR_LIST = [
     unlockFloor: 90,
     price: 720,
     style: 'กระหน่ำจักรกล',
-    summary: 'ลดค่าร่ายคาถา “กระหน่ำ” ลง −20% · แต่ละนัดเร่งความแรงซ้อนทับนัดละ +10% (สูงสุด +40%)',
+    summary: 'ลดค่าร่ายคาถา “กระหน่ำ” ลง −20% · แต่ละนัดเร่งความแรงซ้อนทับนัดละ +6% (สูงสุด +24%)',
     effects: {
       barrageCostDiscountPct: 20,
-      barrageRampPctPerHit: 10,
+      barrageRampPctPerHit: 6,
     },
   },
   {
@@ -1935,7 +1935,7 @@ const PHASE3_LEGENDARY_GEAR_LIST = [
     unlockFloor: 100,
     price: 1800,
     style: 'ปลิดชีพต่อเนื่อง',
-    summary: 'คาถา “ตาย” ใส่บอสแรงขึ้น +250 แท้ (ฐาน 350) · สังหารเป้าสำเร็จร่าย “ตาย” ซ้ำได้ไม่จำกัด',
+    summary: 'คาถา “ตาย” ใส่บอสแรงขึ้น +250 แท้ (ฐาน 350) · สังหารเป้าสำเร็จรีเซ็ตร่าย “ตาย” ซ้ำได้สูงสุด 2 ครั้ง/ศึก',
     effects: {
       deathBossDmgBonus: 250,
       deathKillKeepCard: true,
@@ -1952,7 +1952,7 @@ const PHASE3_LEGENDARY_GEAR_LIST = [
     unlockFloor: 100,
     price: 2000,
     style: 'มหาเทวะอนันต์',
-    summary: 'ร่าย “จุติ” แล้วคงสภาพ +10 และร่ายฟรีตลอดศึก · ขนาดมือ +3 ใบ และจั่วเต็มมือทุกเทิร์น',
+    summary: 'ร่าย “จุติ” แล้วคงสภาพ +10 และตั้งแต่เทิร์น 3+ ลดค่าร่าย MP 50% (ขั้นต่ำ 1 MP) ตลอดศึก · ขนาดมือ +3 ใบ และจั่วเต็มมือทุกเทิร์น',
     effects: {
       ascensionPermanentFreeCast: true,
       ascensionPermanentUpgrades: true,

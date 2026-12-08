@@ -13,6 +13,8 @@
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./battle-ui.css">
+  <link rel="stylesheet" href="./battlefield-hud-v3.css">
+  <link rel="stylesheet" href="./intermission-ui.css">
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
@@ -116,22 +118,49 @@
       </section>
 
       </div>
+      <dialog id="inspect-sheet" class="inspect-sheet hud-v3" aria-label="รายละเอียดสนามต่อสู้">
+        <div class="inspect-sheet-head"><strong>สถานะสนามต่อสู้</strong><button id="inspect-close" type="button" class="secondary-button">ปิด</button></div>
+        <div id="inspect-content" class="inspect-content"></div>
+      </dialog>
     </section>
 
-    <section id="reward-view" class="intermission" hidden><span id="reward-emblem" class="result-seal"></span><h1>เปิดการ์ดคำ</h1><p id="reward-subtitle"></p><div id="reward-story" class="story-card" hidden></div><div id="reward-player" class="reward-player"></div><div id="reward-list" class="reward-list"></div><p class="muted">การ์ดที่เลือกจะเก็บในคลังข้ามรอบ</p></section>
+    <section id="reward-view" class="intermission run-intermission" aria-labelledby="reward-title" hidden>
+      <header class="run-header">
+        <div class="run-header-title">
+          <span id="reward-emblem" class="result-seal" aria-hidden="true"></span>
+          <div><h1 id="reward-title">เลือกรางวัล</h1><p id="reward-subtitle"></p></div>
+        </div>
+        <div id="reward-player" class="reward-player"></div>
+      </header>
+      <div id="reward-list" class="reward-list"></div>
+      <p class="reward-note">การ์ดที่เลือกจะเก็บในคลังข้ามรอบ</p>
+      <details id="reward-story-details" class="run-story" hidden>
+        <summary>เรื่องราวหลังชนะบอส</summary>
+        <div id="reward-story" class="story-card"></div>
+      </details>
+    </section>
 
-    <section id="loadout-view" class="intermission" hidden>
-      <h1>จัดคำก่อนขึ้นชั้น</h1>
-      <p id="loadout-count"></p>
-      <div id="loadout-story" class="story-card" hidden></div>
-      <div id="loadout-words" class="loadout-words"></div>
-      <div class="intermission-actions">
-        <button id="climb-button" class="primary-button">ขึ้นชั้นถัดไป</button>
-        <button id="loadout-sanctuary-button" class="secondary-button" type="button">🏕 แวะชั้นพัก &amp; ร้านค้าเวทมนตร์</button>
+    <section id="loadout-view" class="intermission run-intermission" aria-labelledby="loadout-title" data-card-filter-panel="loadout" hidden>
+      <header class="run-header">
+        <div><h1 id="loadout-title">จัดชุดคำก่อนขึ้นชั้น</h1><p id="loadout-destination"></p></div>
+        <p id="loadout-count" role="status"></p>
+      </header>
+      <div class="loadout-toolbar">
+        <div id="loadout-selection" class="loadout-selection-list" aria-label="คำที่เลือกพก"></div>
+        <div class="intermission-actions">
+          <button id="loadout-sanctuary-button" class="secondary-button" type="button">แวะชั้นพัก</button>
+          <button id="climb-button" class="primary-button">ขึ้นชั้นถัดไป</button>
+        </div>
       </div>
+      <div id="loadout-filters"></div>
+      <div id="loadout-words" class="loadout-words"></div>
+      <details id="loadout-story-details" class="run-story" hidden>
+        <summary>เรื่องราวและคำเตือนของชั้นถัดไป</summary>
+        <div id="loadout-story" class="story-card"></div>
+      </details>
     </section>
 
-    <section id="sanctuary-view" class="intermission sanctuary-view" hidden aria-label="ชั้นพักและร้านค้าเวทมนตร์">
+    <section id="sanctuary-view" class="intermission sanctuary-view run-intermission" hidden aria-label="ชั้นพักและร้านค้าเวทมนตร์">
 
       <div class="sanctuary-room">
         <header class="sanctuary-hud">
@@ -148,11 +177,12 @@
             <button id="sanctuary-next-room-btn" class="sanctuary-plaque sanctuary-climb" type="button"><span id="sanctuary-next-room-label">ไต่ต่อ</span><span aria-hidden="true">→</span></button>
             <button id="sanctuary-rift-btn" class="sanctuary-plaque sanctuary-rift-btn" type="button" data-sanctuary-menu="rift" aria-haspopup="dialog" hidden><span id="sanctuary-rift-label">🌀 รอยแยก</span><span id="sanctuary-rift-quota" class="rift-btn-quota"></span></button>
             <button id="sanctuary-pending-gear-btn" class="sanctuary-plaque sanctuary-pending-gear-btn" type="button" hidden>🎁 เปิดหีบศาสตรา</button>
-            <button id="sanctuary-map-open" class="sanctuary-plaque sanctuary-map-open" type="button" data-sanctuary-menu="map" aria-haspopup="dialog">เลือกชั้นอื่น</button>
+            <button id="sanctuary-map-open" class="sanctuary-plaque sanctuary-map-open" type="button" data-sanctuary-menu="map" aria-haspopup="dialog">แผนที่หอคอย</button>
           </div>
           <div class="sanctuary-tools" aria-label="เครื่องมือ">
             <button id="sanctuary-armory-tab" class="sanctuary-plaque" type="button" data-sanctuary-menu="armory" aria-haspopup="dialog">อุปกรณ์</button>
             <button class="sanctuary-plaque" type="button" data-open-inventory="true" aria-haspopup="dialog">กระเป๋า</button>
+            <button id="sanctuary-relic-tab" class="sanctuary-plaque" type="button" data-sanctuary-menu="relics" aria-haspopup="dialog">เครื่องราง</button>
             <button id="sanctuary-deck-tab" class="sanctuary-plaque" type="button" data-sanctuary-menu="deck" aria-haspopup="dialog">ชุดคำ</button>
             <button class="sanctuary-plaque" type="button" data-sanctuary-menu="tome" aria-haspopup="dialog">ตำรา</button>
           </div>
@@ -164,32 +194,36 @@
           <form method="dialog"><button class="icon-button" autofocus aria-label="ปิดแผง">×</button></form>
         </div>
         <section id="sanctuary-map-panel" class="sanctuary-panel" hidden>
-          <label for="sanctuary-floor-select">ปลายทาง</label>
-          <select id="sanctuary-floor-select"></select>
-          <div id="sanctuary-floor-map" class="sanctuary-floor-map"></div>
-          <p id="sanctuary-revisit-note" class="muted" hidden>ห้องที่ผ่านแล้วให้ทองและ EXP 20% · บอสไม่ดรอปการ์ดคำซ้ำ · ชนะแล้วกลับจุดพักทันที</p>
+          <div id="sanctuary-floor-map" class="tower-map" aria-label="เลือกชั้นและจุดพัก"></div>
         </section>
         <section id="sanctuary-rift-panel" class="sanctuary-panel sanctuary-rift-panel" hidden>
-          <div id="rift-mode-tabs" class="rift-mode-tabs" role="tablist" aria-label="ประเภทดันเจี้ยนรอยแยก">
-            <button type="button" class="rift-mode-tab" data-rift-mode="card" aria-pressed="true">🌀 รอยแยกการ์ดคำ</button>
-            <button type="button" class="rift-mode-tab" data-rift-mode="gear" aria-pressed="false">⚔ รอยแยกศาสตรา</button>
+          <div id="rift-mode-tabs" class="rift-mode-tabs" role="group" aria-label="ประเภทดันเจี้ยนรอยแยก">
+            <button type="button" id="rift-mode-card" class="rift-mode-tab" data-rift-mode="card" aria-pressed="true">รอยแยกการ์ดคำ</button>
+            <button type="button" id="rift-mode-gear" class="rift-mode-tab" data-rift-mode="gear" aria-pressed="false">รอยแยกศาสตรา</button>
           </div>
           <div class="rift-quota-banner">
             <div>
-              <strong id="rift-quota-title">โควต้ารอยแยกวันนี้</strong>
-              <p id="rift-quota-sub" class="muted">โควต้าต่อวันเท่ากับจำนวนชั้นที่ผ่านได้ · รีเซ็ตทุกวันใหม่ หรือผ่านชั้นเพิ่มเพื่อรับรอบเพิ่มทันที</p>
+              <strong id="rift-quota-title">รอบวันนี้</strong>
+              <p id="rift-quota-sub" class="muted"></p>
             </div>
-            <span id="rift-quota-pill" class="rift-quota-pill">0 / 0 รอบ</span>
+            <span id="rift-quota-pill" class="rift-quota-pill"></span>
           </div>
-          <p id="rift-rules-note" class="rift-rules-note">สู้ต่อเนื่อง <strong>3 ด่าน</strong> (มินิบอส X8-3 → มินิบอส X9-3 → บอสใหญ่ชั้นหลักสิบ) · ผ่านครบ 3 ด่าน <strong>สุ่มรับการ์ดคำ 1 ใบทันที</strong> ตามเพดานรางวัลของชั้นนั้น (เลือกไม่ได้)</p>
-          <div id="gear-rift-modifiers" class="gear-rift-modifiers" hidden>
-            <div id="gear-rift-pending-banner" class="gear-rift-pending-banner" hidden>
-              <span>🎁 คุณมีหีบศาสตราที่รอเปิดเลือก 1 จาก 3 ชิ้น</span>
-              <button id="gear-rift-open-pending-btn" type="button" class="primary-button">เปิดหีบรับอุปกรณ์</button>
+          <p id="rift-rules-note" class="rift-rules-note"></p>
+          <div id="gear-rift-pending-banner" class="gear-rift-pending-banner" hidden>
+            <span>มีหีบศาสตรารอรับ เลือกได้ 1 จาก 3 ชิ้น</span>
+            <button id="gear-rift-open-pending-btn" type="button" class="primary-button">เปิดหีบรับอุปกรณ์</button>
+          </div>
+          <div class="rift-tier-picker">
+            <h3>เลือกชั้น</h3>
+            <div id="rift-tier-buttons" role="group" aria-label="ชั้นรอยแยก"></div>
+          </div>
+          <div class="rift-workspace">
+            <div id="gear-rift-modifiers" class="gear-rift-modifiers" hidden>
+              <h3>ตัวปรับศาสตรา</h3>
+              <div id="gear-rift-modifier-controls" class="gear-rift-modifier-controls"></div>
             </div>
-            <div id="gear-rift-modifier-controls" class="gear-rift-modifier-controls"></div>
+            <div id="rift-tier-list" class="rift-tier-list" aria-label="รายละเอียดรอยแยก"></div>
           </div>
-          <div id="rift-tier-list" class="rift-tier-list" aria-label="ระดับรอยแยกมิติ"></div>
         </section>
         <div id="sanctuary-tome-panel" hidden>
           <article class="sanctuary-panel" id="sanctuary-insight-panel">
@@ -210,9 +244,13 @@
           </details>
         </div>
         <section class="sanctuary-shop-panel" id="sanctuary-shop-panel" hidden>
+          <div class="shop-banner">
+            <div class="shopkeeper" aria-hidden="true"></div>
+            <div class="shop-wallet"><div class="shop-money"><span class="shop-coin item-sprite" aria-hidden="true"></span><span id="sanctuary-shop-gold" class="rpg-gold-badge">0 ทอง</span></div><p id="shop-capacity"></p></div>
+          </div>
           <div class="shop-detail">
             <div id="shop-detail-content">
-              <div class="shop-display" aria-hidden="true"><span id="shop-item-icon"></span></div>
+              <div class="shop-display" aria-hidden="true"><span id="shop-item-icon" class="item-sprite"></span></div>
               <div class="shop-detail-body">
                 <h3 id="shop-item-name" tabindex="-1"></h3>
                 <p id="shop-item-description"></p>
@@ -225,8 +263,7 @@
           </div>
           <div class="shop-catalog">
             <div class="forge-library-heading">
-              <h3>เลือกสินค้า</h3>
-              <span id="sanctuary-shop-gold" class="rpg-gold-badge">0 ทอง</span>
+              <h3>ชั้นวางสินค้า</h3>
             </div>
             <label class="shop-search">ค้นหาสินค้า<input id="shop-search" type="search" placeholder="ชื่อสินค้า" autocomplete="off"></label>
             <div id="shop-categories" class="shop-categories" aria-label="หมวดสินค้า">
@@ -245,73 +282,98 @@
         <section class="sanctuary-armory-panel" id="sanctuary-armory-panel" hidden>
           <div class="armory-header-bar">
             <div>
-              <h3>ช่องสวมใส่อุปกรณ์ (3 ช่อง)</h3>
-              <p id="armory-stat-summary" class="armory-stat-summary">ยังไม่ได้สวมใส่อุปกรณ์ · เลือกซื้อได้ในร้านค้าหมวด “อุปกรณ์”</p>
+              <h3>ชุดที่สวมใส่</h3>
+              <p id="armory-stat-summary" class="armory-stat-summary"></p>
             </div>
             <span id="armory-gold" class="rpg-gold-badge">0 ทอง</span>
           </div>
           <div id="armory-slots" class="armory-slots" aria-label="ช่องสวมใส่อุปกรณ์"></div>
+
           <div class="armory-workspace">
-            <div id="armory-workbench" class="armory-workbench">
-              <p id="armory-detail-empty" class="muted">เลือกอุปกรณ์จากช่องสวมใส่หรือคลังอุปกรณ์ เพื่อสวมใส่ ตีบวก ขายคืน หรือย่อยเป็นหินตีบวก</p>
-              <div id="armory-detail-body" hidden>
-                <div class="armory-detail-head">
-                  <span id="armory-item-icon" class="armory-item-icon" aria-hidden="true"></span>
-                  <div>
-                    <h4 id="armory-item-name" tabindex="-1"></h4>
-                    <div id="armory-item-meta" class="armory-item-meta"></div>
-                  </div>
-                </div>
-                <p id="armory-item-summary" class="armory-item-summary"></p>
-                <p id="armory-item-refine-bonus" class="armory-refine-bonus"></p>
-                <dl id="armory-refine-terms" class="forge-terms">
-                  <div><dt>โอกาสตีบวก</dt><dd id="armory-refine-chance"></dd></div>
-                  <div><dt>ใช้ต่อครั้ง</dt><dd id="armory-refine-cost"></dd></div>
-                </dl>
-                <div class="armory-actions">
-                  <button id="armory-equip-btn" type="button" class="primary-button">สวมใส่</button>
-                  <button id="armory-refine-btn" type="button" class="secondary-button">ตีบวก</button>
-                  <button id="armory-sell-btn" type="button" class="secondary-button">ขายคืน</button>
-                  <button id="armory-salvage-btn" type="button" class="secondary-button">ย่อยเป็นหิน</button>
-                </div>
-                <p id="armory-result" class="forge-result" role="status" aria-atomic="true"></p>
-              </div>
-            </div>
             <div class="armory-vault">
               <div class="forge-library-heading">
-                <h3>คลังอุปกรณ์</h3>
+                <h3 id="armory-vault-title" tabindex="-1">อุปกรณ์ที่มี</h3>
                 <span id="armory-vault-count" class="muted">0 ชิ้น</span>
               </div>
-              <div id="armory-slot-filters" class="shop-categories" aria-label="กรองตามประเภทอุปกรณ์">
+              <div id="armory-slot-filters" class="shop-categories" role="group" aria-label="กรองตามประเภทอุปกรณ์">
                 <button type="button" data-armory-filter="all" aria-pressed="true">ทั้งหมด</button>
                 <button type="button" data-armory-filter="weapon" aria-pressed="false">อาวุธ</button>
                 <button type="button" data-armory-filter="armor" aria-pressed="false">ชุดคลุม</button>
                 <button type="button" data-armory-filter="accessory" aria-pressed="false">เครื่องประดับ</button>
               </div>
               <div id="armory-vault-list" class="armory-vault-list" aria-label="รายการอุปกรณ์ที่มี"></div>
-              <p id="armory-vault-empty" class="muted" hidden>ยังไม่มีอุปกรณ์ในคลัง · แวะร้านค้าหมวด “อุปกรณ์” เพื่อซื้อชิ้นแรก</p>
+              <p id="armory-vault-empty" class="muted" hidden></p>
+            </div>
+
+            <div id="armory-workbench" class="armory-workbench">
+              <p id="armory-result" class="forge-result" role="status" aria-atomic="true"></p>
+              <p id="armory-detail-empty" class="muted">เลือกอุปกรณ์เพื่อดูผลและค่าตีบวก</p>
+              <div id="armory-detail-body" hidden>
+                <button id="armory-back-to-vault" class="secondary-button small-button" type="button">กลับไปรายการอุปกรณ์</button>
+                <div class="armory-detail-head">
+                  <span id="armory-item-icon" class="armory-item-icon item-sprite" aria-hidden="true"></span>
+                  <div>
+                    <h4 id="armory-item-name" tabindex="-1"></h4>
+                    <p id="armory-item-meta" class="armory-item-meta"></p>
+                  </div>
+                </div>
+                <div class="armory-comparison">
+                  <div>
+                    <h5>ชิ้นที่เลือก</h5>
+                    <p id="armory-item-summary" class="armory-item-summary"></p>
+                    <p id="armory-item-refine-bonus" class="armory-refine-bonus"></p>
+                  </div>
+                  <div id="armory-current-gear">
+                    <h5>ชิ้นที่สวมอยู่</h5>
+                    <strong id="armory-current-name"></strong>
+                    <p id="armory-current-summary" class="armory-item-summary"></p>
+                    <p id="armory-current-bonus" class="armory-refine-bonus"></p>
+                  </div>
+                </div>
+                <button id="armory-equip-btn" type="button" class="primary-button">สวมใส่</button>
+                <div class="armory-refinement">
+                  <h5>ตีบวกอุปกรณ์</h5>
+                  <dl id="armory-refine-terms" class="forge-terms">
+                    <div><dt>โอกาสสำเร็จ</dt><dd id="armory-refine-chance"></dd></div>
+                    <div><dt>ใช้ต่อครั้ง</dt><dd id="armory-refine-cost"></dd></div>
+                    <div><dt>โบนัสระดับถัดไป</dt><dd id="armory-next-bonus"></dd></div>
+                  </dl>
+                  <button id="armory-refine-btn" type="button" class="secondary-button">ตีบวก</button>
+                </div>
+                <div class="armory-actions">
+                  <button id="armory-sell-btn" type="button" class="secondary-button">ขายคืน</button>
+                  <button id="armory-salvage-btn" type="button" class="secondary-button">ย่อยเป็นหิน</button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
         <section class="sanctuary-upgrade-panel" id="sanctuary-upgrade-panel" data-card-filter-panel="forge" hidden>
           <div class="forge-workbench" aria-labelledby="forge-word-name">
+            <header class="forge-bench-heading">
+              <div class="forge-word-heading">
+                <h3 id="forge-word-name" tabindex="-1"></h3>
+                <span id="forge-level-change"></span>
+              </div>
+              <button id="forge-find-card" type="button" class="secondary-button">เลือกการ์ด</button>
+            </header>
             <div id="forge-stage" class="forge-stage" data-outcome="idle">
-              <div class="forge-anvil" aria-hidden="true"></div>
               <div id="forge-stage-card" class="forge-stage-card" aria-hidden="true"></div>
               <div class="forge-hammer" aria-hidden="true"></div>
               <div class="forge-sparks" aria-hidden="true"></div>
             </div>
             <div class="forge-workbench-body">
-              <div class="forge-word-heading">
-                <h3 id="forge-word-name" tabindex="-1"></h3>
-                <span id="forge-level-change"></span>
-              </div>
               <p id="forge-next-effect" class="forge-effect"></p>
-              <dl id="forge-terms" class="forge-terms">
-                <div><dt>โอกาสสำเร็จ</dt><dd id="forge-chance"></dd></div>
-                <div><dt>ใช้ต่อครั้ง</dt><dd id="forge-cost"></dd></div>
+              <dl id="forge-terms" class="forge-terms" aria-live="polite">
+                <div><dt>โอกาสสำเร็จ</dt><dd id="forge-chance"></dd><span id="forge-chance-change" hidden></span></div>
+                <div><dt>ต้นทุนต่อครั้ง</dt><dd id="forge-cost"></dd><span class="forge-wallet">มี <span id="sanctuary-forge-gold">0 ทอง</span></span></div>
               </dl>
+              <div id="forge-material-picker" class="forge-material">
+                <label for="forge-material-select">ไอเทมช่วยตีบวก</label>
+                <select id="forge-material-select" aria-describedby="forge-material-note"></select>
+                <p id="forge-material-note" class="muted"></p>
+              </div>
               <button id="forge-upgrade-btn" type="button" class="primary-button">ตีบวก</button>
               <p id="forge-result" class="forge-result" role="status" aria-atomic="true"></p>
               <details class="forge-secondary">
@@ -322,8 +384,7 @@
           </div>
           <div class="forge-library">
             <div class="forge-library-heading">
-              <h3>เลือกการ์ด</h3>
-              <span id="sanctuary-forge-gold" class="rpg-gold-badge">0 ทอง</span>
+              <h3 id="forge-library-title" tabindex="-1">คลังการ์ด</h3>
             </div>
             <div id="sanctuary-card-filters"></div>
             <div id="sanctuary-upgrade-list" class="sanctuary-upgrade-list" aria-label="การ์ดที่ตีบวกได้"></div>
@@ -334,29 +395,20 @@
           <section id="sanctuary-deck-section" class="sanctuary-panel" data-card-filter-panel="deck">
             <div class="sanctuary-panel-head">
               <h2>📖 แท่นปรับชุดคำประจำตัว</h2>
-              <span id="sanctuary-deck-count" class="sanctuary-rule-pill">7 / 7 คำ</span>
+              <div class="sanctuary-deck-actions">
+                <span id="sanctuary-deck-count" class="sanctuary-rule-pill">7 / 7 คำ</span>
+                <button id="sanctuary-save-deck" class="secondary-button" type="button">บันทึกชุดคำ</button>
+              </div>
             </div>
-            <div id="sanctuary-deck-presets" class="sanctuary-deck-presets" aria-label="ชุดคำด่วน (Preset)"></div>
+            <details class="sanctuary-extra sanctuary-deck-presets-details">
+              <summary>ชุดคำด่วน</summary>
+              <div id="sanctuary-deck-presets" class="sanctuary-deck-presets"></div>
+            </details>
             <div id="sanctuary-deck-filters"></div>
             <div id="sanctuary-words" class="loadout-words"></div>
-            <button id="sanctuary-save-deck" class="secondary-button" type="button">บันทึกชุดคำที่เลือก</button>
           </section>
-          <details class="sanctuary-extra"><summary>เครื่องราง</summary>
-            <section class="sanctuary-panel sanctuary-panel-wide sanctuary-charm-panel" id="sanctuary-charm-panel">
-              <div class="sanctuary-panel-head">
-                <h2>🔮 ช่องใส่เครื่องราง &amp; อาติแฟค (บอสชั้น 10 / 20 / 30)</h2>
-                <span id="sanctuary-charm-count" class="sanctuary-rule-pill">สวมใส่ 0 / 3 ช่อง</span>
-              </div>
-              <p class="muted">ช่องสวมใส่เครื่องรางแยกต่างหากจากเข็มขัดไอเทมและชุดคำ · กด <strong>ถอด</strong> หรือ <strong>สวมใส่</strong> อาติแฟคที่ได้รับจากบอสชั้นที่ 10 ได้อย่างอิสระ</p>
-              <div id="sanctuary-charm-slots" class="sanctuary-charm-slots" aria-label="ช่องสวมใส่เครื่องรางแยกต่างหาก"></div>
-              <div class="sanctuary-charm-vault-head">
-                <strong>คลังอาติแฟคบอสชั้นลึก</strong>
-                <span class="muted">ครอบครองแล้วสามารถกดสวมใส่หรือถอดเก็บได้ตลอดเวลาในจุดพัก</span>
-              </div>
-              <div id="sanctuary-relic-list" class="sanctuary-relic-list"></div>
-            </section>
-          </details>
         </div>
+        <section id="sanctuary-charm-panel" hidden></section>
       </dialog>
     </section>
 
@@ -423,7 +475,7 @@
       <div id="inventory-body" class="inventory-body"></div>
       </section>
       <section id="tools-map" class="sheet-panel" role="tabpanel" aria-labelledby="tools-map-tab" hidden>
-        <div id="room-track" class="room-track" aria-label="ความคืบหน้าหอคอยและการเลือกชั้น"></div>
+        <div id="room-track" class="tower-map" aria-label="ความคืบหน้าหอคอยและการเลือกชั้น"></div>
         <p id="room-subtitle" class="muted"></p>
         <p id="stage-bounty-note" class="muted"></p>
       </section>
@@ -442,7 +494,7 @@
   </dialog>
   <dialog id="rift-reward-dialog" class="game-sheet rift-reward-dialog" aria-labelledby="rift-reward-title">
     <div class="dialog-heading">
-      <h2 id="rift-reward-title">🌀 พิชิตรอยแยกสำเร็จ!</h2>
+      <h2 id="rift-reward-title">รางวัลรอยแยกการ์ดคำ</h2>
       <button id="rift-reward-close" type="button" class="icon-button" aria-label="ปิดหน้ารางวัลรอยแยก">×</button>
     </div>
     <div class="rift-reward-body">
@@ -458,12 +510,12 @@
   </dialog>
   <dialog id="gear-rift-reward-dialog" class="game-sheet gear-rift-reward-dialog" aria-labelledby="gear-rift-reward-title">
     <div class="dialog-heading">
-      <h2 id="gear-rift-reward-title">🎁 หีบศาสตราแห่งรอยแยก</h2>
+      <h2 id="gear-rift-reward-title">หีบศาสตราแห่งรอยแยก</h2>
       <button id="gear-rift-reward-close" type="button" class="icon-button" aria-label="ปิดหน้าต่างหีบศาสตรา">×</button>
     </div>
     <div class="gear-rift-reward-body">
       <p id="gear-rift-reward-subtitle" class="muted"></p>
-      <div id="gear-rift-reward-choices" class="gear-rift-reward-choices"></div>
+      <div id="gear-rift-reward-choices" class="gear-rift-reward-choices" aria-label="อุปกรณ์ให้เลือกรับ"></div>
       <p id="gear-rift-reward-hint" class="muted"></p>
     </div>
   </dialog>

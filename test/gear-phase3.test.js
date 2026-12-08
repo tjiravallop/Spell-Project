@@ -20,6 +20,8 @@ import {
   createRun,
   enterRoom,
   battleSpellCost,
+  isAscensionActive,
+  clearPhase3BattleFlags,
   getHandLimit,
   startGearRiftRun,
   intent,
@@ -486,8 +488,8 @@ test('Phase 3 Primordial Gear Rift Bosses (Tiers 70-100): sprites, traits, mecha
   // 3. Tier 100 Eternity Armory God: 3 phases (HP 5000 & 2500) + Phase 2 reflects 10 dmg per hit + mid-battle save/load
   const godState = makeBattleState('p3-t100', {
     words: ['beam', 'wind', 'pierce', 'shot', 'fire', 'shield'],
-    hp: 300,
-    maxHp: 300,
+    hp: 500,
+    maxHp: 500,
     upgrades: { beam: 10, wind: 10, pierce: 10 },
     enemies: [
       { id: 'boss', kind: 'eternity_armory_god', hp: ARMORY_GOD_PHASE_THRESHOLDS[0] + 5, maxHp: 7500, armor: 0, ward: 0, burn: 0, chill: 0, freeze: 0, wetUntil: 0, slot: 2 },
@@ -556,4 +558,77 @@ test('Phase 3 Tier 70-100 Drop Rates, Instability Orb, Choice-of-3 Epic/Legendar
   const legSample = GEAR_LIST.find(g => g.rarity === 'legendary');
   assert.deepEqual(getGearDuplicateReward(epicSample.id), { gold: 400, materialId: 'superior_smithing_stone', materialCount: 1 });
   assert.deepEqual(getGearDuplicateReward(legSample.id), { gold: 800, materialId: 'godly_smithing_essence', materialCount: 1 });
+});
+
+test('Phase 5 regression: crown_omni_genesis grants Turn 2 free via isAscensionActive and Turn 3+ 50% MP discount (min 1)', () => {
+  const ascState = makeBattleState('p5-crown-omni', {
+    words: ['ascension', 'shot', 'fire', 'storm', 'plasma', 'heal', 'self'],
+    hand: ['ascension', 'shot', 'fire'],
+    mana: 20,
+    maxMana: 20,
+    enemies: [
+      { id: 'e1', kind: 'striker', hp: 500, maxHp: 500, armor: 0, ward: 0, burn: 0, chill: 0, freeze: 0, wetUntil: 0, slot: 1 },
+    ],
+  });
+  equipDirect(ascState, ['crown_omni_genesis']);
+  const turn1Res = assertForecastParity(ascState, ['ascension'], 'e1');
+  const turn2State = turn1Res.state;
+  assert.equal(turn2State.turn, 2);
+  assert.equal(turn2State.permanentAscensionFree, true);
+  assert.equal(isAscensionActive(turn2State), true, 'Turn 2 after ascension cast activates isAscensionActive');
+  assert.equal(battleSpellCost(turn2State, parseSpell(['shot', 'fire'], turn2State.player.words)), 0, 'Turn 2 spells cost 0 MP via isAscensionActive');
+  assert.equal(battleSpellCost(turn2State, parseSpell(['storm', 'plasma'], turn2State.player.words)), 0, 'Turn 2 expensive spells cost 0 MP');
+
+  const turn2Res = assertForecastParity(turn2State, ['shot', 'fire'], 'e1');
+  assert.equal(turn2Res.summary.cost, 0);
+  const turn3State = turn2Res.state;
+  assert.equal(turn3State.turn, 3);
+  assert.equal(isAscensionActive(turn3State), false, 'Turn 3+ is no longer covered by 1-turn isAscensionActive');
+
+  const oneMpCost = battleSpellCost(turn3State, { ok: true, spell: { form: 'shot', elements: [], cost: 1 }, cost: 1 });
+  const twoMpCost = battleSpellCost(turn3State, { ok: true, spell: { form: 'shot', elements: [], cost: 2 }, cost: 2 });
+  const shotFireCost = battleSpellCost(turn3State, parseSpell(['shot', 'fire'], turn3State.player.words));
+  const stormPlasmaCost = battleSpellCost(turn3State, parseSpell(['storm', 'plasma'], turn3State.player.words));
+  assert.equal(oneMpCost, Math.max(1, Math.ceil(1 * 0.5)), 'Turn 3+ enforces min 1 MP on 1-MP spell');
+  assert.equal(twoMpCost, Math.max(1, Math.ceil(2 * 0.5)), 'Turn 3+ charges ceil(2 * 0.5) = 1 MP for 2-MP spell');
+  assert.equal(shotFireCost, Math.max(1, Math.ceil(3 * 0.5)), 'Turn 3+ charges ceil(3 * 0.5) = 2 MP for 3-MP spell');
+  assert.equal(stormPlasmaCost, Math.max(1, Math.ceil(12 * 0.5)), 'Turn 3+ charges ceil(12 * 0.5) = 6 MP for 12-MP spell');
+
+  turn3State.player.hand = ['shot', 'fire'];
+  const turn3Res = assertForecastParity(turn3State, ['shot', 'fire'], 'e1');
+  assert.equal(turn3Res.summary.cost, 2, 'Combat cast on Turn 3 spends 50% rounded-up MP');
+});
+
+test('Phase 5 regression: seal_thanatos_reaper caps death resets at 2 per battle and clearPhase3BattleFlags clears it', () => {
+  const deathState = makeBattleState('p5-death-cap', {
+    words: ['death', 'shot', 'fire', 'ice', 'shield', 'pair'],
+    hand: ['death', 'shot', 'fire'],
+    mana: 35,
+    maxMana: 35,
+    enemies: [
+      { id: 'e0', kind: 'striker', hp: 50, maxHp: 50, armor: 0, ward: 0, burn: 0, chill: 0, freeze: 0, wetUntil: 0, slot: 0 },
+      { id: 'e1', kind: 'striker', hp: 50, maxHp: 50, armor: 0, ward: 0, burn: 0, chill: 0, freeze: 0, wetUntil: 0, slot: 1 },
+      { id: 'e2', kind: 'striker', hp: 50, maxHp: 50, armor: 0, ward: 0, burn: 0, chill: 0, freeze: 0, wetUntil: 0, slot: 2 },
+      { id: 'e3', kind: 'striker', hp: 50, maxHp: 50, armor: 0, ward: 0, burn: 0, chill: 0, freeze: 0, wetUntil: 0, slot: 3 },
+    ],
+  });
+  equipDirect(deathState, ['seal_thanatos_reaper']);
+
+  const kill1 = assertForecastParity(deathState, ['death'], 'e0');
+  assert.equal(kill1.state.deathResetsUsed, 1);
+  assert.equal(Boolean(kill1.state.deathSpent), false);
+  assert.ok(kill1.state.player.hand.includes('death'), '1st kill keeps death in hand');
+
+  const kill2 = assertForecastParity(kill1.state, ['death'], 'e1');
+  assert.equal(kill2.state.deathResetsUsed, 2);
+  assert.equal(Boolean(kill2.state.deathSpent), false);
+  assert.ok(kill2.state.player.hand.includes('death'), '2nd kill keeps death in hand');
+
+  const kill3 = assertForecastParity(kill2.state, ['death'], 'e2');
+  assert.equal(kill3.state.deathResetsUsed, 2, 'deathResetsUsed stays capped at 2');
+  assert.equal(kill3.state.deathSpent, true, '3rd kill does not reset deathSpent beyond max 2 resets');
+  assert.equal(kill3.state.player.hand.includes('death'), false, '3rd kill removes death from hand');
+
+  clearPhase3BattleFlags(kill3.state);
+  assert.equal(kill3.state.deathResetsUsed, undefined, 'clearPhase3BattleFlags clears deathResetsUsed for next battle');
 });

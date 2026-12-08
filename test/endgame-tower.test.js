@@ -20,7 +20,9 @@ import {
   restAtSanctuary,
   getFloorInfo,
   TOTAL_TOWER_ROOMS,
+  FLOOR10_BOSS_ROOM,
   FLOOR50_BOSS_ROOM,
+  FLOOR51_START_ROOM,
   FLOOR60_BOSS_ROOM,
   FLOOR70_BOSS_ROOM,
   FLOOR80_BOSS_ROOM,
@@ -32,7 +34,9 @@ import {
   nextExpForLevel,
   applyExpAndGold,
   eternityHealth,
+  fillRewardChoices,
 } from '../src/run.js';
+import { CREATURE_WORDS } from '../src/words.js';
 import { simulateTurn } from '../src/combat.js';
 import { getTowerSpellBonus, getTurnManaRegen } from '../src/upper-tower.js';
 import {
@@ -73,7 +77,7 @@ test('Endgame Tower Structure: 250 rooms, correct boss rooms and 10 elemental zo
   assert.deepEqual(state.rooms[FLOOR70_BOSS_ROOM], ['thunder_drake_emperor', 'sand_stalker', 'spark_wraith', 'sand_stalker']);
   assert.deepEqual(state.rooms[FLOOR80_BOSS_ROOM], ['cthulhu_ward_tentacle', 'cthulhu_heal_tentacle', 'cthulhu_ink_tentacle', 'cthulhu_crush_tentacle']);
   assert.deepEqual(state.rooms[FLOOR90_BOSS_ROOM], ['nether_dread_lord', 'nether_leech_pillar', 'nether_curse_pillar', 'nether_doom_pillar']);
-  assert.deepEqual(state.rooms[FLOOR100_BOSS_ROOM], ['eternity_overlord', 'zenith_templar', 'chronos_keeper', 'chaos_weaver']);
+  assert.deepEqual(state.rooms[FLOOR100_BOSS_ROOM], ['eternity_overlord', 'council_zenith_templar', 'aeon_oracle', 'chaos_weaver']);
 
   // Floor info verification for key milestones
   const info54 = getFloorInfo(136, 250);
@@ -90,9 +94,9 @@ test('Endgame Tower Structure: 250 rooms, correct boss rooms and 10 elemental zo
   assert.equal(info100.isFinalBoss, true);
 });
 
-test('Endgame Monsters: All 39 monsters have authentic stats, traits, and Canvas 2D silhouettes', () => {
+test('Endgame Monsters: All 41 monsters have authentic stats, traits, and Canvas 2D silhouettes', () => {
   const enemyKeys = Object.keys(ENDGAME_ENEMIES);
-  assert.equal(enemyKeys.length, 39);
+  assert.equal(enemyKeys.length, 41);
   const palette = Array(35).fill('#333333');
 
   // Verify all 30 monsters are in ENEMIES
@@ -354,7 +358,7 @@ test('Void Singularity Flask destroys non-bosses and deals 45 true damage to bos
   const state = createRun('void-flask-test');
   state.player.items = ['void_singularity_flask'];
   state.enemies = [
-    createEnemy('zenith_templar', 0), // non-boss, 1380 HP, 5 armor
+    createEnemy('astral_vanguard', 0), // non-boss, 1380 HP, 5 armor
     createEnemy('volcano_colossus', 1), // boss, 1500 HP, 3 armor
   ];
 
@@ -380,7 +384,7 @@ test('Floor 60 Boss (volcano_colossus): crisp 4-turn cycle, exposed +35% on turn
   base.turn = 1; prepareEnemies(base);
   assert.equal(base.enemies[0].ward, 1);
   assert.equal(base.enemies[0].armor, 3);
-  assert.equal(intent(base.enemies[0], 1, base.enemies, FLOOR60_BOSS_ROOM).amount, 46);
+  assert.equal(intent(base.enemies[0], 1, base.enemies, FLOOR60_BOSS_ROOM).amount, 40);
 
   base.turn = 2; prepareEnemies(base);
   assert.equal(base.enemies[0].ward, 0);
@@ -600,13 +604,13 @@ test('Crown of Eternity 100 grants +3 starting/max mana, +2 hand size/limit, and
 });
 
 test('Endgame Rebalance (Option 1): progressive EXP >Lv80, 10,000 HP Floor 100 boss, tower resonance/mana regen, and legacy save migration', () => {
-  // 1. EXP curve stays identical for Lv 1-80 and scales +10/lv above Lv 80
+  // 1. EXP curve stays 25 (<10), 45 (<25), 85 (25..80), and +12/lv above Lv 80
   assert.equal(nextExpForLevel(1), 25);
-  assert.equal(nextExpForLevel(24), 25);
-  assert.equal(nextExpForLevel(25), 55);
-  assert.equal(nextExpForLevel(80), 55);
-  assert.equal(nextExpForLevel(81), 65);
-  assert.equal(nextExpForLevel(100), 255);
+  assert.equal(nextExpForLevel(24), 45);
+  assert.equal(nextExpForLevel(25), 85);
+  assert.equal(nextExpForLevel(80), 85);
+  assert.equal(nextExpForLevel(81), 97);
+  assert.equal(nextExpForLevel(100), 325);
 
   // Simulate 1x full clear of all 250 rooms (Floor 1 -> 100)
   const sim = createRun('exp-curve-audit');
@@ -615,8 +619,8 @@ test('Endgame Rebalance (Option 1): progressive EXP >Lv80, 10,000 HP Floor 100 b
     for (const kind of roomEnemies) totalExp += ENEMIES[kind].exp;
   }
   applyExpAndGold(sim.player, totalExp, 0);
-  assert.ok(sim.player.level >= 165 && sim.player.level <= 185, `1x clear Floor 1-100 level (${sim.player.level}) should land around ~175 (down from 600+)`);
-  assert.ok(sim.player.maxHp >= 540 && sim.player.maxHp <= 600, `1x clear Floor 1-100 maxHp (${sim.player.maxHp}) should land around ~573 (down from 1,400+)`);
+  assert.ok(sim.player.level >= 150 && sim.player.level <= 175, `1x clear Floor 1-100 level (${sim.player.level}) should land around ~162 (down from 600+)`);
+  assert.ok(sim.player.maxHp >= 680 && sim.player.maxHp <= 740, `1x clear Floor 1-100 maxHp (${sim.player.maxHp}) should land around ~711`);
 
   // 2. Boss HP milestones & Floor 100 = 10,000 HP
   assert.equal(ENEMIES.volcano_colossus.hp, 1500);
@@ -1135,7 +1139,7 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
   assert.deepEqual(ETERNITY_PHASE_HP, [3500, 3500, 4500]);
   assert.deepEqual(
     base.enemies.map(e => e.kind),
-    ['eternity_overlord', 'zenith_templar', 'chronos_keeper', 'chaos_weaver'],
+    ['eternity_overlord', 'council_zenith_templar', 'aeon_oracle', 'chaos_weaver'],
   );
   assert.equal(base.enemies[0].hp, 7000);
   assert.equal(base.enemies[0].armor, 6);
@@ -1159,9 +1163,9 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
   prepareEnemies(t2Council);
   assert.equal(t2Council.enemies[0].armor, 8);
   assert.equal(t2Council.enemies[0].ward, 0);
-  assert.equal(intent(t2Council.enemies[0], 2, t2Council.enemies, FLOOR100_BOSS_ROOM).amount, 82 + 30);
+  assert.equal(intent(t2Council.enemies[0], 2, t2Council.enemies, FLOOR100_BOSS_ROOM).amount, 96 + 30);
 
-  // chronos_keeper odd-turn ward-grant in Room 249 (blockable by seal)
+  // aeon_oracle odd-turn ward-grant in Room 249 (blockable by seal)
   const chronosT1 = intent(base.enemies[2], 1, base.enemies, FLOOR100_BOSS_ROOM);
   assert.equal(chronosT1.type, 'ward-grant', 'Chronos Keeper must grant ward on odd turns in Floor 100');
   const sealedChronos = structuredClone(base);
@@ -1183,7 +1187,7 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
   assert.equal(absorbPhaseEv.absorbed, 3);
   assert.equal(absorbPhaseEv.healed, 1800);
   assert.deepEqual(absorbPhaseEv.eternity, { phase: 2, remaining: 3500, total: 7000, revealed: false });
-  assert.equal(intent(p2AbsorbRes.state.enemies[0], 1, p2AbsorbRes.state.enemies, FLOOR100_BOSS_ROOM).amount, 98 + 36, 'Absorbing 3 retainers grants permanent +36 attack');
+  assert.equal(intent(p2AbsorbRes.state.enemies[0], 1, p2AbsorbRes.state.enemies, FLOOR100_BOSS_ROOM).amount, 112 + 36, 'Absorbing 3 retainers grants permanent +36 attack');
 
   // Council Absorption heal is halved by Akki (healCutUntil)
   const p2AkkiTrigger = structuredClone(base);
@@ -1322,26 +1326,26 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
   rebornState.player.hand = ['shot', 'beam', 'water', 'fire', 'earth', 'wind', 'shield'];
   rebornState.player.mana = 24;
 
-  // Turn 1: fire affinity, Armor 6, Ward 2, 124 + manaDrain 2
+  // Turn 1: fire affinity, Armor 6, Ward 2, 144 + manaDrain 2
   rebornState.turn = 1;
   prepareEnemies(rebornState);
   assert.equal(rebornState.enemies[0].affinity, 'fire');
   assert.equal(rebornState.enemies[0].armor, 6);
   assert.equal(rebornState.enemies[0].ward, 2);
   const rT1Intent = intent(rebornState.enemies[0], 1, rebornState.enemies, FLOOR100_BOSS_ROOM);
-  assert.equal(rT1Intent.amount, 124);
+  assert.equal(rT1Intent.amount, 144);
   assert.equal(rT1Intent.manaDrain, 2);
   const rT1Res = simulateTurn(structuredClone(rebornState), ['shield'], 'enemy-0');
   assert.equal(rT1Res.summary.manaDrained, 2, 'Eternity Reborn Turn 1 must drain 2 MP');
 
-  // Turn 2: ice affinity, Armor 7, Ward 1, 112 + Chronos Rewind +400 HP (halved by akki, cancelled to 0 by Prism Shatter!)
+  // Turn 2: ice affinity, Armor 7, Ward 1, 130 + Chronos Rewind +400 HP (halved by akki, cancelled to 0 by Prism Shatter!)
   rebornState.turn = 2;
   prepareEnemies(rebornState);
   assert.equal(rebornState.enemies[0].affinity, 'ice');
   assert.equal(rebornState.enemies[0].armor, 7);
   assert.equal(rebornState.enemies[0].ward, 1);
   const rT2Intent = intent(rebornState.enemies[0], 2, rebornState.enemies, FLOOR100_BOSS_ROOM);
-  assert.equal(rT2Intent.amount, 112);
+  assert.equal(rT2Intent.amount, 130);
   assert.equal(rT2Intent.chronoRewind, 400);
 
   const rewindUnshattered = structuredClone(rebornState);
@@ -1365,7 +1369,7 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
     'Prism Shatter on Turn 2 must completely cancel Chronos Rewind +400 HP heal',
   );
 
-  // Turn 3: lightning affinity, Armor 5, Ward 2, Charge Supernova 188
+  // Turn 3: lightning affinity, Armor 5, Ward 2, Charge Supernova 216
   rebornState.turn = 3;
   prepareEnemies(rebornState);
   assert.equal(rebornState.enemies[0].affinity, 'lightning');
@@ -1373,13 +1377,13 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
   assert.equal(rebornState.enemies[0].ward, 2);
   assert.equal(intent(rebornState.enemies[0], 3, rebornState.enemies, FLOOR100_BOSS_ROOM).type, 'charge');
 
-  // Turn 4: earth affinity, Armor 0, Ward 0, Supernova 188 + Exposed +35%
+  // Turn 4: earth affinity, Armor 0, Ward 0, Supernova 216 + Exposed +35%
   rebornState.turn = 4;
   prepareEnemies(rebornState);
   assert.equal(rebornState.enemies[0].affinity, 'earth');
   assert.equal(rebornState.enemies[0].armor, 0);
   assert.equal(rebornState.enemies[0].ward, 0);
-  assert.equal(intent(rebornState.enemies[0], 4, rebornState.enemies, FLOOR100_BOSS_ROOM).amount, 188);
+  assert.equal(intent(rebornState.enemies[0], 4, rebornState.enemies, FLOOR100_BOSS_ROOM).amount, 216);
 
   const rBaseT2 = structuredClone(rebornState);
   rBaseT2.turn = 2; rBaseT2.enemies[0].affinity = 'earth'; rBaseT2.enemies[0].armor = 0; rBaseT2.enemies[0].ward = 0;
@@ -1404,6 +1408,69 @@ test('Floor 100★★★ Eternity Overlord: 3-Phase Tri-Cycle (Council, Prism Sh
   assert.ok(win100.state.player.relics.includes('crown_of_eternity_100'));
   assert.equal(saveRun(win100.state, storage).ok, true);
   assert.equal(loadRun(storage).state.phase, 'won');
+});
+
+test('fillRewardChoices caps creature cards to <= 1 per 3-card reward screen across 40 seeds when summon is owned', () => {
+  for (const room of [14, 62, FLOOR51_START_ROOM + 3]) {
+    for (let i = 0; i < 40; i++) {
+      const state = createRun(`creature-cap-${room}-${i}`, false, ['summon', 'dog']);
+      state.room = room;
+      state.collection = ['shot', 'fire', 'summon', 'dog'];
+      state.player.words = ['shot', 'fire', 'summon', 'dog'];
+      state.rewards = [];
+      fillRewardChoices(state);
+      assert.equal(state.rewards.length, 3, `Expected 3 reward choices at room ${room} seed ${i}`);
+      const creatureCount = state.rewards.filter(id => CREATURE_WORDS.includes(id)).length;
+      assert.ok(
+        creatureCount <= 1,
+        `Room ${room} seed ${i} offered ${creatureCount} creature cards (${state.rewards.join(', ')})`,
+      );
+    }
+  }
+});
+
+test('Summon followup strike at F100 does not double-apply getTowerSpellBonus', () => {
+  const state = createRun('f100-summon-no-double-bonus', false, ['summon', 'bear']);
+  state.room = FLOOR100_BOSS_ROOM;
+  state.player.words = ['shot', 'fire', 'ice', 'summon', 'bear'];
+  state.player.hand = [];
+  state.enemies = [{ ...createEnemy('striker'), hp: 5000, maxHp: 5000, armor: 0, ward: 0, affinity: null }];
+  state.turn = 2;
+  state.player.summon = { creatureId: 'bear', name: 'หมี', hp: 500, maxHp: 500, strike: 250, turnCreated: 1 };
+  const next = simulateTurn(state, 'guard', state.enemies[0].id);
+  assert.equal(next.ok, true);
+  const strikeEvent = next.events.find(event => event.type === 'summon_strike');
+  assert.ok(strikeEvent, 'Expected summon_strike event');
+  assert.equal(strikeEvent.amount, 250, 'F100 summon followup strike must match raw strike without 3.3x double tower bonus');
+  assert.equal(next.state.enemies[0].hp, 4750);
+});
+
+test('Legacy save migration for old ember_overlord (135 HP) and abyss_crawler (260 HP)', () => {
+  const storage = new MemoryStorage();
+
+  const legacyF10 = createRun('legacy-ember-overlord');
+  legacyF10.room = FLOOR10_BOSS_ROOM;
+  legacyF10.enemies = [{ ...createEnemy('ember_overlord', 0, FLOOR10_BOSS_ROOM), maxHp: 135, hp: 68 }];
+  storage.setItem(SAVE_KEY, JSON.stringify(legacyF10));
+  const loadedF10 = loadRun(storage);
+  assert.equal(loadedF10.ok, true, `Legacy ember_overlord save should load cleanly: ${loadedF10.error}`);
+  assert.equal(loadedF10.state.enemies[0].maxHp, 110);
+  assert.equal(loadedF10.state.enemies[0].hp, Math.ceil(68 * 110 / 135));
+
+  const legacyF51 = createRun('legacy-abyss-crawler');
+  legacyF51.room = FLOOR51_START_ROOM;
+  legacyF51.enemies = legacyF51.rooms[FLOOR51_START_ROOM].map(createEnemy);
+  legacyF51.enemies[0].maxHp = 260;
+  legacyF51.enemies[0].hp = 130;
+  legacyF51.enemies[1].maxHp = 220;
+  legacyF51.enemies[1].hp = 110;
+  storage.setItem(SAVE_KEY, JSON.stringify(legacyF51));
+  const loadedF51 = loadRun(storage);
+  assert.equal(loadedF51.ok, true, `Legacy abyss_crawler save should load cleanly: ${loadedF51.error}`);
+  assert.equal(loadedF51.state.enemies[0].maxHp, 175);
+  assert.equal(loadedF51.state.enemies[0].hp, 88);
+  assert.equal(loadedF51.state.enemies[1].maxHp, 150);
+  assert.equal(loadedF51.state.enemies[1].hp, 75);
 });
 
 

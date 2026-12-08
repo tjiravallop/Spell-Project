@@ -15,12 +15,21 @@ import { getSanctuaryStory } from '../src/story.js';
 
 test('room track renders the current tower and its sanctuary checkpoints', () => {
   const oldDocument = globalThis.document;
-  const track = { innerHTML: '' };
+  const track = { id: 'room-track', innerHTML: '', dataset: {} };
   globalThis.document = { getElementById: id => id === 'room-track' ? track : null };
   try {
-    renderRoomTrack(createRun('room-track-test', false), false);
-    assert.match(track.innerHTML, /data-enter-sanctuary/);
-    assert.match(track.innerHTML, /data-revisit-room/);
+    const state = createRun('room-track-test', false);
+    renderRoomTrack(state, false);
+    assert.match(track.innerHTML, /data-map-destination="rest-5"/);
+    assert.match(track.innerHTML, /data-revisit-room="0"[\s\S]*?aria-current="step"/);
+    assert.match(track.innerHTML, /data-revisit-room="1"[\s\S]*?disabled/);
+
+    track.dataset.mapTarget = 'rest-5';
+    renderRoomTrack(state, false);
+    assert.match(track.innerHTML, /data-enter-sanctuary="5" disabled/);
+    state.sanctuaryUnlocked = true;
+    renderRoomTrack(state, false);
+    assert.match(track.innerHTML, /data-enter-sanctuary="5" >/);
   } finally {
     globalThis.document = oldDocument;
   }

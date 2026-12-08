@@ -1469,153 +1469,6 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
   font-weight: 700;
 }
 .rift-btn-quota:empty { display: none; }
-.sanctuary-rift-panel {
-  display: grid;
-  gap: 12px;
-}
-.rift-quota-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 2px solid #8a63be;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #2a1d44 0%, #1e1633 100%);
-}
-.rift-quota-banner strong { font-size: 16px; color: #fff2d6; }
-.rift-quota-banner p { margin: 2px 0 0; font-size: 13px; }
-.rift-quota-pill {
-  padding: 6px 12px;
-  border: 2px solid #e7bc6c;
-  border-radius: 3px;
-  background: #18102b;
-  color: #ffe094;
-  font-size: 16px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.rift-quota-pill.is-empty {
-  border-color: #8f5864;
-  color: #f3a6b2;
-}
-.rift-rules-note {
-  margin: 0;
-  padding: 8px 10px;
-  border-left: 3px solid #c38dff;
-  background: #1a142a;
-  color: #e6dbf5;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.rift-tier-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-}
-.rift-tier-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 11px;
-  border: 2px solid #6b5294;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #261d3c 0%, #1b152c 100%);
-}
-.rift-tier-card.is-locked {
-  border-color: #453d59;
-  background: #191625;
-  opacity: 0.78;
-}
-.rift-tier-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.rift-tier-head strong {
-  font-size: 16px;
-  color: #fff0d1;
-}
-.rift-tier-badge {
-  padding: 2px 7px;
-  border-radius: 2px;
-  border: 1px solid #9672c9;
-  background: #161028;
-  color: #d9bdff;
-  font-size: 12px;
-  font-weight: 700;
-}
-.rift-tier-card.is-locked .rift-tier-badge {
-  border-color: #5b5270;
-  color: #aba0c2;
-}
-.rift-stage-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-  font-size: 12.5px;
-  color: #ded3ee;
-}
-.rift-stage-list li {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  padding: 3px 6px;
-  border-radius: 2px;
-  background: rgba(14, 11, 26, 0.55);
-}
-.rift-stage-list li b {
-  color: #ffd88a;
-  flex-shrink: 0;
-}
-.rift-tier-ceiling {
-  font-size: 12px;
-  color: #c5b6de;
-  line-height: 1.45;
-}
-.rift-enter-btn {
-  margin-top: auto;
-  width: 100%;
-}
-.rift-reward-dialog {
-  max-width: min(440px, calc(100% - 24px));
-}
-.rift-reward-body {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 8px 4px 12px;
-  text-align: center;
-}
-.rift-reward-body p { margin: 0; }
-.rift-reward-card-wrap {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-}
-.rift-reward-card-wrap .playing-card {
-  width: min(240px, 100%);
-  cursor: default;
-}
-.rift-reward-outcome {
-  padding: 6px 12px;
-  border: 1px solid #d5a964;
-  border-radius: 3px;
-  background: #231936;
-  color: #ffe39b;
-  font-weight: 700;
-  font-size: 14px;
-}
-@media (max-width: 700px) {
-  .sanctuary-rift-btn { width: 100%; }
-  .rift-tier-list { grid-template-columns: minmax(0, 1fr); }
-  .rift-quota-banner { padding: 8px 10px; }
-}
-
 /* ======================== PHASE 1 RPG GEAR & ARMORY ======================== */
 .shop-choice-text {
   display: grid;
@@ -1638,6 +1491,8 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
   line-height: 1.45;
 }
 .sanctuary-armory-panel {
+  --armory-line: #51443d;
+  --armory-mute: #c5b8a5;
   display: grid;
   gap: 12px;
 }
@@ -1645,215 +1500,185 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #6b5542;
+  box-shadow: inset 0 -2px #171520;
+  background: linear-gradient(90deg, #221c26 20%, #241b24eb 54%, #241b246b),
+    url("assets/sanctuary-room.png") right 59% / 760px auto no-repeat;
 }
-.armory-header-bar h3 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  color: var(--text);
+.armory-header-bar h3, .armory-vault h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #f1d3a5;
 }
 .armory-stat-summary {
-  margin: 0;
-  font-size: 12px;
-  color: var(--accent);
+  margin: 4px 0 0;
+  color: #dbc9b3;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  line-height: 1.45;
 }
-.armory-slots {
+.armory-slots, .armory-workspace {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.armory-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .armory-slot-card {
   display: grid;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--raised);
   align-content: start;
+  min-width: 0;
+  border: 1px solid var(--armory-line);
+  background: #211d27;
 }
-.armory-slot-card.is-empty {
-  border-style: dashed;
-  background: rgba(23, 35, 38, 0.65);
-}
-.armory-slot-card.is-selected {
-  border-color: var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(211, 170, 107, 0.35);
-}
+.armory-slot-card.is-filled { grid-template-rows: auto 1fr auto; }
+.armory-slot-card.is-empty { background: #191821; }
+.armory-slot-card.is-selected { border-color: #d8ad74; }
 .armory-slot-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  padding: 6px 9px;
+  border-bottom: 1px solid #ffffff16;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--armory-mute);
 }
-.armory-slot-label {
-  font-weight: 700;
-  color: var(--text);
-}
-.armory-slot-state {
-  font-variant-numeric: tabular-nums;
-}
-.armory-slot-empty-copy {
-  margin: 4px 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.armory-slot-select {
+.armory-slot-label { font-weight: 700; color: #f0d7b3; }
+.armory-slot-select, .armory-vault-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px;
-  border: 1px solid rgba(59, 75, 70, 0.7);
-  border-radius: 3px;
-  background: var(--panel);
+  padding: 6px 8px;
+  min-height: 50px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text);
   text-align: left;
-  cursor: pointer;
-  min-height: 44px;
 }
-.armory-slot-select:hover {
-  border-color: var(--accent);
+.armory-slot-select:hover, .armory-vault-item:hover { background: #322938; }
+.armory-slot-icon.item-sprite, .armory-vault-icon.item-sprite {
+  width: 32px;
+  box-shadow: 0 0 0 1px #ffffff24;
+  background-color: #171620;
 }
-.armory-slot-icon {
-  font-size: 20px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.armory-slot-info {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.armory-slot-info strong {
-  font-size: 13px;
-  color: var(--text);
-}
-.armory-slot-info small {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.35;
-}
-.armory-slot-foot {
-  display: flex;
-  justify-content: flex-end;
-}
+.armory-slot-info, .armory-vault-body { min-width: 0; }
+.armory-slot-info strong, .armory-vault-body strong { display: block; font-size: 13px; }
+.armory-slot-empty-copy, .armory-vault-body small { font-size: 12px; color: var(--armory-mute); }
+.armory-slot-foot { padding: 0 7px 6px; text-align: right; }
+.armory-slot-foot button { min-height: 36px; }
 .armory-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
   align-items: start;
 }
-.armory-workbench,
-.armory-vault {
-  display: grid;
-  gap: 10px;
+.armory-workbench, .armory-vault {
+  min-width: 0;
   padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--panel);
+  border: 1px solid var(--armory-line);
+  background: #1e1b25;
 }
-.armory-detail-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.armory-item-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--raised);
-  font-size: 24px;
-  flex-shrink: 0;
-}
-.armory-detail-head h4 {
-  margin: 0 0 2px;
-  font-size: 16px;
-  color: var(--text);
-}
-.armory-item-meta {
-  font-size: 12px;
-  color: var(--muted);
-}
-.armory-item-summary {
-  margin: 8px 0 4px;
-  font-size: 13px;
-  color: var(--text);
-  line-height: 1.45;
-}
-.armory-refine-bonus {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.45;
-}
-.armory-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-.armory-actions button {
-  min-height: 44px;
-}
+.armory-vault { display: grid; gap: 8px; }
+#armory-slot-filters { margin: 0; }
+#armory-slot-filters button { min-height: 40px; }
 .armory-vault-list {
   display: grid;
-  gap: 6px;
-  max-height: 290px;
-  overflow-y: auto;
+  align-content: start;
+  gap: 4px;
+  max-height: min(46vh, 430px);
+  overflow: auto;
+  scrollbar-color: #8f6f56 #16151e;
 }
-.armory-vault-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--raised);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
+.armory-vault-item { background: #25212d; border-color: #4b414b; }
 .armory-vault-item[aria-pressed="true"] {
-  border-color: var(--gold);
-  background: #27373a;
+  border-color: #d8ad74;
+  background: #41313b;
 }
-.armory-vault-icon {
-  font-size: 18px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.armory-vault-body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.armory-vault-body strong {
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.armory-vault-body small {
-  font-size: 11px;
-  color: var(--muted);
-}
+.armory-vault-body { flex: 1; }
 .armory-vault-meta {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
+  color: #f2c589;
+  font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#armory-detail-body { display: grid; gap: 9px; }
+#armory-back-to-vault { display: none; }
+.armory-detail-head { display: flex; align-items: center; gap: 12px; }
+.armory-item-icon.item-sprite {
+  width: 64px;
+  border: 1px solid var(--armory-line);
+  background-color: #302633;
+}
+.armory-detail-head h4 {
+  margin: 0;
+  color: #ffdfb0;
+  font-size: clamp(17px, 2vw, 23px);
+}
+.armory-item-meta { margin: 2px 0 0; color: var(--armory-mute); font-size: 12px; }
+.armory-comparison, .armory-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.armory-comparison > div {
+  padding: 8px;
+  border: 1px solid #55434e;
+  background: #2d232e;
+}
+.armory-comparison > div:first-child:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+.armory-comparison > #armory-current-gear { background: #221e29; }
+.armory-comparison h5, .armory-refinement h5 { margin: 0 0 3px; color: #e9c79d; font-size: 13px; }
+.armory-comparison strong, .armory-item-summary, .armory-refine-bonus {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.armory-refine-bonus { color: #b9ded2; }
+.armory-refinement {
+  padding-top: 8px;
+  border-top: 1px solid var(--armory-line);
+}
+#armory-refine-terms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  margin: 4px 0 8px;
+}
+#armory-refine-terms > div:last-child { grid-column: 1 / -1; }
+#armory-refine-terms dt { color: var(--armory-mute); }
+#armory-refine-terms dd { margin: 0; color: #f3d7ae; font-variant-numeric: tabular-nums; }
+.armory-actions button, #armory-refine-btn, #armory-equip-btn { min-height: 44px; }
+#armory-refine-btn { width: 100%; }
+#armory-result:not(:empty) {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid #74604c;
+  background: #332834;
+  color: #f3d7ae;
+}
+#armory-result:empty { margin: 0; padding: 0; min-height: 0; }
+#sanctuary-armory-panel :focus-visible { outline: 2px solid #ffd19a; outline-offset: -2px; }
+#sanctuary-armory-panel [hidden] { display: none; }
+
+@media (max-width: 680px) {
+  .armory-workspace { grid-template-columns: minmax(0, 1fr); }
+  .armory-slots { grid-template-columns: minmax(0, 1fr); }
+  .armory-slot-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .armory-slot-card.is-filled { grid-template-rows: auto 1fr; }
+  .armory-slot-head { grid-column: 1 / -1; }
+  .armory-slot-head:has(+ [data-armory-browse]) { grid-column: auto; border-bottom: 0; }
+  .armory-slot-select[data-armory-browse] { min-height: 44px; }
+  .armory-slot-foot { padding: 0 6px; }
+  .armory-vault-list { max-height: 280px; }
+  .armory-workbench { scroll-margin-top: 70px; }
+  #armory-back-to-vault { display: block; justify-self: start; min-height: 44px; }
+}
+@media (max-width: 370px) {
+  .armory-comparison, .armory-actions { grid-template-columns: minmax(0, 1fr); }
 }
 .gear-rarity-rare {
   border-color: #4f7b8a;
@@ -1887,181 +1712,9 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
   border-color: #fff0b8;
   background: linear-gradient(180deg, #5f4020 0%, #3a2713 100%);
 }
-.rift-mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.rift-mode-tab {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 2px solid var(--line);
-  border-radius: 3px;
-  background: var(--raised);
-  color: var(--muted);
-  font-weight: 700;
-  cursor: pointer;
-}
-.rift-mode-tab[aria-pressed="true"] {
-  border-color: #c38dff;
-  background: linear-gradient(180deg, #3c2164 0%, #24143f 100%);
-  color: #fff2d6;
-}
-.gear-rift-modifiers {
-  display: grid;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid #6b5294;
-  border-radius: 3px;
-  background: #171225;
-}
-.gear-rift-pending-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid #e7bc6c;
-  border-radius: 3px;
-  background: rgba(75, 50, 24, 0.55);
-  color: #ffe8ad;
-  font-size: 13px;
-  font-weight: 700;
-}
-.gear-rift-modifier-controls {
-  display: grid;
-  gap: 10px;
-}
-.gear-mod-group {
-  display: grid;
-  gap: 6px;
-}
-.gear-mod-label {
-  font-size: 12px;
-  color: var(--muted);
-}
-.gear-mod-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.gear-mod-btn {
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--raised);
-  color: var(--text);
-  font-size: 12.5px;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-.gear-mod-btn[aria-pressed="true"] {
-  border-color: #e7bc6c;
-  background: #2f2344;
-  color: #ffe8ad;
-  font-weight: 700;
-}
-.gear-mod-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.gear-orb-btn[aria-pressed="true"] {
-  border-color: #ff9a76;
-  background: #421f2c;
-  color: #ffd8c7;
-}
-.gear-rift-card.is-cleared {
-  border-color: #6a8e72;
-}
-.gear-rift-reward-dialog {
-  max-width: min(760px, calc(100% - 24px));
-}
-.gear-rift-reward-body {
-  display: grid;
-  gap: 12px;
-  padding: 8px 4px 12px;
-}
-.gear-rift-reward-body p {
-  margin: 0;
-  text-align: center;
-}
-.gear-rift-reward-choices {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.gear-rift-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 140px;
-  padding: 12px;
-  border: 2px solid var(--line);
-  border-radius: 3px;
-  background: var(--raised);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease;
-}
-.gear-rift-choice:hover {
-  transform: translateY(-2px);
-  border-color: var(--gold);
-}
-.gear-rift-choice-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.gear-rift-choice-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--panel);
-  font-size: 22px;
-  flex-shrink: 0;
-}
-.gear-rift-choice-head strong {
-  display: block;
-  font-size: 14px;
-  color: var(--text);
-}
-.gear-rift-choice-head small {
-  display: block;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.gear-rift-choice-desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--text);
-  flex: 1;
-}
-.gear-rift-choice-outcome {
-  display: block;
-  padding: 5px 8px;
-  border: 1px solid rgba(211, 170, 107, 0.45);
-  border-radius: 3px;
-  background: rgba(16, 25, 27, 0.7);
-  color: #ffe39b;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
 @media (max-width: 720px) {
-  .armory-slots,
-  .armory-workspace,
   .inv-gear-grid,
   .gear-rift-reward-choices {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .armory-actions {
     grid-template-columns: minmax(0, 1fr);
   }
   .sanctuary-pending-gear-btn {

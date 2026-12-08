@@ -2,10 +2,11 @@ import { withCastGlyph } from './player-cast-vfx.js';
 import { withBlastImpactMaterials } from './blast-impact-vfx.js';
 import { withApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
-import { WORDS, STANDALONE_WORDS, FUSED_ELEMENTS, fireShieldLayers, parseSpell } from './words.js';
+import { WORDS, CREATURE_WORDS, STANDALONE_WORDS, FUSED_ELEMENTS, fireShieldLayers, parseSpell } from './words.js';
 import {
   getHandLimit,
   MAX_CARD_UPGRADE,
+  MAX_STASH_ITEMS,
   SHOP_ITEMS,
   RELIC_DRAFT_CATALOG,
   getEquippedRelics,
@@ -62,12 +63,14 @@ import { loadRun, saveRun, loadSettings, storeSettings, tutorialSeen, completeTu
 import { Battlefield, fizzleLabel } from './render.js';
 import { GameAudio } from './audio.js';
 import { icon } from './icons.js';
+import { itemSpriteStyle } from './ui/item-sprites.js';
 import { getTowerSpellBonus, getTurnManaRegen } from './upper-tower.js';
 import { canFormPhraseInHand, computePlayableCombos } from './combos.js';
 import {
   $,
   restLocationLabel,
   cardMeta,
+  escape,
   rarityClass,
   playingCardFace,
   queueFxClassRestart,
@@ -131,40 +134,51 @@ const localDev = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 const devOptions = new URLSearchParams(location.search);
 const battlefield = new Battlefield($('battle-canvas'), settings, {
   v2: localDev && devOptions.get('fusionVisuals') === 'v2',
-  dragonV2: localDev && devOptions.get('dragonArt') === 'v2',
-  phoenixV2: localDev && devOptions.get('phoenixArt') === 'v2',
-  hydraV2: localDev && devOptions.get('hydraArt') === 'v2',
-  behemothV2: localDev && devOptions.get('behemothArt') === 'v2',
-  krakenV2: localDev && devOptions.get('krakenArt') === 'v2',
-  gargoyleV2: localDev && devOptions.get('gargoyleArt') === 'v2',
-  skeletonV2: localDev && devOptions.get('skeletonArt') === 'v2',
-  eagleV2: localDev && devOptions.get('eagleArt') === 'v2',
-  birdV2: localDev && devOptions.get('birdArt') === 'v2',
-  batV2: localDev && devOptions.get('batArt') === 'v2',
-  hornetV2: localDev && devOptions.get('hornetArt') === 'v2',
-  wolfV2: localDev && devOptions.get('wolfArt') === 'v2',
-  spriteV2: localDev && devOptions.get('spriteArt') === 'v2',
-  slimeV2: localDev && devOptions.get('slimeArt') === 'v2',
-  ratV2: localDev && devOptions.get('ratArt') === 'v2',
-  frogV2: localDev && devOptions.get('frogArt') === 'v2',
-  spiderV2: localDev && devOptions.get('spiderArt') === 'v2',
-  turtleV2: localDev && devOptions.get('turtleArt') === 'v2',
-  snakeV2: localDev && devOptions.get('snakeArt') === 'v2',
-  crocV2: localDev && devOptions.get('crocArt') === 'v2',
-  boarV2: localDev && devOptions.get('boarArt') === 'v2',
-  bearV2: localDev && devOptions.get('bearArt') === 'v2',
-  lionV2: localDev && devOptions.get('lionArt') === 'v2',
-  catV2: localDev && devOptions.get('catArt') === 'v2',
-  dogV2: localDev && devOptions.get('dogArt') === 'v2',
-  sirenV2: localDev && devOptions.get('sirenArt') === 'v2',
-  golemV2: localDev && devOptions.get('golemArt') === 'v2',
-  sizeV2: localDev && devOptions.get('summonSize') === 'v2',
+  creaturePaletteV2: true,
+  auraV2: true,
+  invokeV2: true,
+  summonAttackV2: true,
+  summonIdleV2: true,
+  summonReactionV2: true,
+  summonCombatV2: true,
+  playerArtV2: true, // E8 approved; independent rollback switch.
+  enemyArtV2: !(localDev && devOptions.get('enemyArt') === 'v1'), // E9 approved; independent rollback switch.
+  bodyPaletteV2: true, // E1 approved; independent from Aura V2 preview.
+  sizeV2: true,
+  ...Object.fromEntries(CREATURE_WORDS.map(id => [`${id}V2`, true])),
 }, {
-  v2: localDev && devOptions.get('bossArt') === 'v2',
+  v2: devOptions.get('bossArt') !== 'v1', // Major Boss V2 enabled by default; ?bossArt=v1 emergency rollback works on any origin.
   sizeTier: localDev ? (devOptions.get('bossSize') || null) : null,
   rearFormation: localDev ? (devOptions.get('rearFormation') || null) : null,
 });
-const homeArt = new Battlefield($('home-canvas'), settings);
+const HUD_V3_ENABLED = true;
+const hudPlaceholders = new Map();
+function configureBattleHudV3(enabled) {
+  const view = $('battle-view');
+  view?.classList.toggle('hud-v3', enabled);
+  if (enabled && view && !$('hud-arena')) {
+    const arena = document.createElement('div'); arena.id = 'hud-arena'; arena.className = 'hud-arena';
+    const left = document.createElement('aside'); left.className = 'hud-rail hud-left'; left.innerHTML = '<h2 class="hud-rail-heading">ผู้พิทักษ์ <small>แนวหน้า</small></h2><div id="summon-panel" aria-label="สถานะผู้พิทักษ์"></div>';
+    const stage = document.createElement('main'); stage.className = 'hud-stage'; stage.innerHTML = '<div class="hud-stage-caption"><span>สนามต่อสู้</span><button id="mobile-inspect-open" type="button" class="hud-inspect-open">สถานะเป้าหมาย</button></div>';
+    const right = document.createElement('aside'); right.className = 'hud-rail hud-right'; right.innerHTML = '<h2 class="hud-rail-heading">สถานะและเป้าหมาย</h2>';
+    const [wrap, bossHud, enemyList] = [$('battlefield-wrap'), $('major-boss-hud'), $('enemy-list')];
+    const elements = [wrap, bossHud, enemyList].filter(Boolean);
+    for (const el of elements) {
+      const marker = document.createComment(`hud-v3:${el.id}`);
+      el.parentNode.insertBefore(marker, el); hudPlaceholders.set(el, marker);
+    }
+    wrap?.after(arena);
+    if (wrap) stage.append(wrap);
+    right.append(...[bossHud, enemyList].filter(Boolean));
+    arena.append(left, stage, right);
+  } else if (!enabled && $('hud-arena')) {
+    for (const [el, marker] of hudPlaceholders) marker.parentNode?.insertBefore(el, marker);
+    hudPlaceholders.forEach(marker => marker.remove()); hudPlaceholders.clear();
+    $('hud-arena').remove(); $('summon-panel')?.remove();
+  }
+}
+configureBattleHudV3(HUD_V3_ENABLED);
+const homeArt = new Battlefield($('home-canvas'), settings, { enemyArtV2: !(localDev && devOptions.get('enemyArt') === 'v1') });
 const sanctuaryMenu = $('sanctuary-menu');
 const homeState = createRun('home-art', true);
 homeState.rooms[0] = ['warden', 'swarm'];
@@ -700,7 +714,7 @@ function renderBattle() {
   renderCastFxBanner(busy, castFxState);
   renderSlots({ state, words, selectedSlot, busy, castFxState }, parsed, knownSpell);
   renderQuickCombos({ state, words, busy, accountDiscovered, getPlayableCombos, lastJustUnlockedKey }, parsed, knownSpell);
-  renderWordBank({ state, words, busy });
+  renderWordBank({ state, words, busy, settings });
   const handLimit = getHandLimit(p);
   if (p.hand.length <= handLimit) {
     selectedDiscardIndices.clear();
@@ -944,14 +958,15 @@ function showRiftRewardDialog(info) {
   const word = WORDS[info.wordId];
   const meta = cardMeta(info.wordId);
   const status = getRiftDailyStatus(state);
-  $('rift-reward-title').textContent = `🌀 พิชิตรอยแยกชั้น ${info.tier} สำเร็จ!`;
-  $('rift-reward-subtitle').textContent = `ผ่านบอสครบ 3 ด่าน · สุ่มได้รับการ์ดคำ 1 ใบ (เพดานชั้น ${info.tier})`;
+  $('rift-reward-title').textContent = `รางวัลรอยแยกการ์ดคำ · ชั้น ${info.tier}`;
+  $('rift-reward-subtitle').textContent = 'พิชิตครบ 3 ด่านและรับการ์ดคำแล้ว';
   $('rift-reward-card-wrap').innerHTML = `<div class="playing-card word-${info.wordId} ${rarityClass(word)} ${meta.roleClass}">${playingCardFace(state, info.wordId, { bodyExtra: `<p class="reward-desc">${word.description}</p>` })}</div>`;
+  $('rift-reward-outcome').dataset.outcome = info.outcome;
   $('rift-reward-outcome').textContent = info.outcome === 'new'
-    ? `✨ การ์ดคำใหม่! เพิ่ม “${word.label}” เข้าคลังแล้ว`
+    ? `เพิ่ม “${word.label}” เข้าคลังแล้ว`
     : info.outcome === 'upgrade'
-      ? `⬆ การ์ดซ้ำ! “${word.label}” อัปเกรด +${info.prevLevel} → +${info.newLevel}`
-      : `💰 การ์ด “${word.label}” เต็ม +10 แล้ว · รับ +${info.goldBonus} ทองแทน`;
+      ? `การ์ดซ้ำ “${word.label}” ตีบวกจาก +${info.prevLevel} เป็น +${info.newLevel}`
+      : `“${word.label}” เต็ม +${MAX_CARD_UPGRADE} แล้ว ได้รับ +${info.goldBonus} ทอง`;
   $('rift-reward-quota-left').textContent = `โควต้ารอยแยกคงเหลือวันนี้: ${status.remaining} / ${status.cap} รอบ`;
   const againBtn = $('rift-reward-again');
   againBtn.disabled = status.remaining <= 0;
@@ -973,8 +988,8 @@ function showGearRiftRewardDialog(info = state?.pendingGearReward) {
     info.compassSlot ? `เข็มทิศล็อก${GEAR_SLOT_LABELS[info.compassSlot]}` : 'สุ่มครบ 3 ประเภท',
     info.instability ? 'ลูกแก้วแปรปรวน +20%' : '',
   ].filter(Boolean).join(' · ');
-  $('gear-rift-reward-title').textContent = `🎁 พิชิตรอยแยกศาสตราชั้น ${info.tier} สำเร็จ!`;
-  $('gear-rift-reward-subtitle').textContent = `เลือกอุปกรณ์ 1 ชิ้นจาก 3 ช่อง (${mods})`;
+  $('gear-rift-reward-title').textContent = `หีบศาสตรา · ชั้น ${info.tier}`;
+  $('gear-rift-reward-subtitle').textContent = `เลือกอุปกรณ์ 1 จาก 3 ชิ้น · ${mods}`;
 
   const p = state.player;
   const equippedMap = p.equippedGear ?? {};
@@ -985,28 +1000,32 @@ function showGearRiftRewardDialog(info = state?.pendingGearReward) {
     const slotEmpty = !equippedMap[gear.slot];
     let outcomeLabel = '';
     if (!owned) {
-      outcomeLabel = slotEmpty ? '✨ ชิ้นใหม่ · สวมใส่ทันที' : '✨ ชิ้นใหม่ · เก็บเข้าคลังอุปกรณ์';
+      outcomeLabel = slotEmpty ? 'ชิ้นใหม่ · สวมใส่ทันที' : 'ชิ้นใหม่ · เก็บเข้าคลัง';
     } else if (owned.refine < MAX_GEAR_REFINE) {
-      outcomeLabel = `⬆ มีแล้ว (+${owned.refine}) · ตีบวกฟรี +${owned.refine} → +${owned.refine + 1}`;
+      outcomeLabel = `ตีบวกฟรีจาก +${owned.refine} เป็น +${owned.refine + 1}`;
     } else {
       const dup = getGearDuplicateReward(gear);
       const matName = SHOP_ITEMS[dup.materialId]?.name ?? dup.materialId;
-      outcomeLabel = `💰 เต็ม +5 แล้ว · รับ +${dup.gold} ทอง + ${matName}`;
+      const convertsMaterial = (p.stash ?? []).length >= MAX_STASH_ITEMS;
+      outcomeLabel = convertsMaterial
+        ? `เต็ม +${MAX_GEAR_REFINE} · รับ ${dup.gold} ทองและทองชดเชยหิน`
+        : `เต็ม +${MAX_GEAR_REFINE} · รับ ${dup.gold} ทองและ${matName}`;
     }
     return `<button type="button" class="gear-rift-choice gear-rarity-${gear.rarity}" data-claim-gear-reward="${gear.id}">
-      <div class="gear-rift-choice-head">
-        <span class="gear-rift-choice-icon" aria-hidden="true">${gear.icon}</span>
-        <div>
-          <strong>${gear.name}</strong>
-          <small>${GEAR_SLOT_LABELS[gear.slot]} · ${GEAR_RARITY_LABELS[gear.rarity]} · ${gear.style}</small>
-        </div>
-      </div>
-      <p class="gear-rift-choice-desc">${gear.summary}</p>
-      <span class="gear-rift-choice-outcome">${outcomeLabel}</span>
+      <span class="gear-rift-choice-head">
+        <span class="gear-rift-choice-icon item-sprite" aria-hidden="true" style="${itemSpriteStyle(gear)}"></span>
+        <span>
+          <strong>${escape(gear.name)}</strong>
+          <small>${GEAR_SLOT_LABELS[gear.slot]} · ${GEAR_RARITY_LABELS[gear.rarity]} · ${escape(gear.style)}</small>
+        </span>
+      </span>
+      <span class="gear-rift-choice-desc">${escape(gear.summary)}</span>
+      <span class="gear-rift-choice-outcome">${escape(outcomeLabel)}</span>
+      <span class="rift-claim-label">รับชิ้นนี้ ${icon('arrow')}</span>
     </button>`;
   }).join('');
 
-  $('gear-rift-reward-hint').textContent = 'คลิกการ์ดอุปกรณ์ที่ต้องการเพื่อรับรางวัลเข้าคลังทันที (ยังเปิดซ้ำจากจุดพักได้จนกว่าจะเลือก)';
+  $('gear-rift-reward-hint').textContent = 'หากยังไม่เลือก หีบนี้จะรออยู่ที่จุดพัก';
   try {
     if (!dialog.open) dialog.showModal();
   } catch {
@@ -1360,6 +1379,20 @@ $('climb-button').addEventListener('click', () => {
   } catch (error) { toast(error.message); }
 });
 $('cast-button').addEventListener('click', () => commit());
+$('mobile-inspect-open')?.addEventListener('click', () => {
+  const content = $('inspect-content');
+  content.replaceChildren();
+  for (const id of ['summon-panel', 'major-boss-hud', 'enemy-list']) {
+    const source = $(id);
+    if (!source || source.hidden || !source.children.length) continue;
+    const copy = source.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    content.append(copy);
+  }
+  $('inspect-sheet').showModal();
+});
+$('inspect-close')?.addEventListener('click', () => $('inspect-sheet').close());
 $('close-discard-btn')?.addEventListener('click', () => {
   try { $('discard-panel').close(); } catch {}
   $('discard-panel').removeAttribute('open');
@@ -1411,7 +1444,7 @@ $('rift-reward-done')?.addEventListener('click', () => {
 $('rift-reward-again')?.addEventListener('click', () => {
   try { $('rift-reward-dialog').close(); } catch {}
   $('rift-reward-dialog').removeAttribute('open');
-  openSanctuaryRiftPanel(sanctuaryCtx);
+  openSanctuaryRiftPanel(sanctuaryCtx, 'card');
   audio.play('place');
 });
 $('gear-rift-reward-close')?.addEventListener('click', () => {
@@ -1657,7 +1690,6 @@ document.addEventListener('click', event => {
       state = enterSanctuary(state, { floor: targetFloor });
       $('battle-tools').close();
       sanctuaryMenu.close();
-      $('sanctuary-floor-select').value = '';
       equipped = [...state.player.words];
       words = []; selectedSlot = null;
       persist(); audio.play('place'); render();
@@ -1730,7 +1762,6 @@ document.addEventListener('click', event => {
       recentRelicDropId = null;
       $('battle-tools').close();
       sanctuaryMenu.close();
-      $('sanctuary-floor-select').value = '';
       words = []; selectedSlot = null; secondTargetId = null; targetId = state.enemies[0]?.id ?? null; lastEvents = [];
       persist(); audio.play('place'); renderLog(); render();
       toast(wasCleared
@@ -1745,7 +1776,8 @@ document.addEventListener('click', event => {
       state = equipRelic(state, relicId);
       const relic = RELIC_DRAFT_CATALOG.find(r => r.id === relicId);
       persist(); audio.play('place');
-      preserveFocus(renderSanctuary);
+      renderSanctuary();
+      $('sanctuary-charm-panel').querySelector(`[data-unequip-relic="${relicId}"]`)?.focus();
       toast(`🔮 สวมใส่ “${relic?.name ?? relicId}” ลงในช่องเครื่องรางแล้ว (${relic?.summary ?? ''})`);
     } catch (error) { toast(error.message); }
     return;
@@ -1756,7 +1788,8 @@ document.addEventListener('click', event => {
       state = unequipRelic(state, relicId);
       const relic = RELIC_DRAFT_CATALOG.find(r => r.id === relicId);
       persist(); audio.play('remove');
-      preserveFocus(renderSanctuary);
+      renderSanctuary();
+      $('sanctuary-charm-panel').querySelector(`[data-equip-relic="${relicId}"]`)?.focus();
       toast(`📦 ถอด “${relic?.name ?? relicId}” ออกจากช่องเครื่องรางเก็บเข้าคลังแล้ว`);
     } catch (error) { toast(error.message); }
     return;
@@ -1870,6 +1903,7 @@ document.addEventListener('click', event => {
     else if (equipped.length < deckCapacity(state)) equipped.push(id);
     else { toast('ถอดการ์ดหนึ่งใบก่อนเลือกใบใหม่'); return; }
     preserveFocus(() => renderLoadout(state, equipped));
+    if ($(`equip-${id}`)?.hidden) $('loadout-filters').querySelector('input[type=search]').focus();
   }
 });
 

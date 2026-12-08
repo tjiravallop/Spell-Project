@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createRun,
+  ENEMIES,
+  enterRoom,
   enterSanctuary,
   revisitRoom,
   useBattleItem,
@@ -15,14 +17,19 @@ import {
   RIFT_TIERS,
   getRiftTierBossRoom,
   getRiftStageRooms,
+  getGearRiftStageKinds,
+  getGearRiftStage3Kinds,
+  resolveRoomEncounterKinds,
   isRiftUnlocked,
   isRiftTierUnlocked,
   getRiftDailyCap,
   getRiftDailyStatus,
   getRiftRewardPool,
   startRiftRun,
+  startGearRiftRun,
   hasCardReward,
   UPPER_REWARD_WORDS,
+  intent,
 } from '../src/run.js';
 import { SECOND_TIER_ELEMENTS, WORDS, START_WORDS } from '../src/words.js';
 import { simulateTurn } from '../src/combat.js';
@@ -342,5 +349,81 @@ test('Replaying a cleared floor/room bounces straight back to Sanctuary on victo
   assert.equal(advanceWin.state.phase, 'battle');
   assert.equal(advanceWin.state.room, FLOOR21_START_ROOM + 1);
   assert.equal(advanceWin.summary.revisitReturnedToSanctuary, undefined);
+});
+
+test('Gear Rift T60-T100 Stage 1 & 2 encounters avoid eternity_overlord, scale below Stage 3 Boss HP, and round-trip mid-rift saves', () => {
+  const storage = createMemoryStorage();
+  const day = new Date('2026-11-23T12:00:00Z');
+  const sanct = makePostFloorSanctuary(100, 'gear-rift-stages-test');
+
+  for (const tier of [60, 70, 80, 90, 100]) {
+    const stage3Kinds = getGearRiftStage3Kinds(tier);
+    const stage3TotalHp = stage3Kinds.reduce((sum, kind) => sum + ENEMIES[kind].hp, 0);
+
+    const state = startGearRiftRun(sanct, tier, {}, day);
+    // Stage 1 (index 0)
+    assert.deepEqual(resolveRoomEncounterKinds(state), getGearRiftStageKinds(tier, 0));
+    assert.ok(!state.enemies.some(e => e.kind === 'eternity_overlord'), `T${tier} Stage 1 must not spawn eternity_overlord`);
+    const stage1Hp = state.enemies.reduce((sum, e) => sum + e.maxHp, 0);
+    assert.ok(stage1Hp < stage3TotalHp, `T${tier} Stage 1 total HP (${stage1Hp}) must be < Stage 3 Boss HP (${stage3TotalHp})`);
+
+    // Stage 2 (index 1)
+    state.rift.stage = 1;
+    state.room = state.rift.stageRooms[1];
+    enterRoom(state);
+    assert.deepEqual(resolveRoomEncounterKinds(state), getGearRiftStageKinds(tier, 1));
+    assert.ok(!state.enemies.some(e => e.kind === 'eternity_overlord'), `T${tier} Stage 2 must not spawn eternity_overlord`);
+    const stage2Hp = state.enemies.reduce((sum, e) => sum + e.maxHp, 0);
+    assert.ok(stage2Hp < stage3TotalHp, `T${tier} Stage 2 total HP (${stage2Hp}) must be < Stage 3 Boss HP (${stage3TotalHp})`);
+
+    // Mid-rift save/load round-trip on Stage 2
+    state.enemies[0].hp = Math.max(1, state.enemies[0].hp - 10);
+    assert.ok(validateRun(state));
+    assert.equal(saveRun(state, storage).ok, true);
+    const loaded = loadRun(storage);
+    assert.equal(loaded.ok, true, `T${tier} Stage 2 mid-rift save should load cleanly: ${loaded.error}`);
+    assert.equal(loaded.state.rift.type, 'gear');
+    assert.equal(loaded.state.rift.tier, tier);
+    assert.equal(loaded.state.rift.stage, 1);
+    assert.deepEqual(loaded.state.enemies.map(e => e.kind), getGearRiftStageKinds(tier, 1));
+    assert.equal(loaded.state.enemies[0].hp, state.enemies[0].hp);
+  }
+});
+
+test('Phase 6 regression: Gear Rift T60, T70, and T100 Stage 3 has strictly higher HP and threat than Stage 1 and Stage 2', () => {
+  const day = new Date('2026-11-23T12:00:00Z');
+  const sanct = makePostFloorSanctuary(100, 'gear-rift-p6-stage3');
+
+  const expectedStage3Stats = {
+    60: { kind: 'chitin_bastion_behemoth', t1: 58, t2: 52, t4: 88 },
+    70: { kind: 'storm_sovereign_drake', t1: 78, t2: 86, t4: 114 },
+    100: { kind: 'eternity_armory_god', t1: 132, t2: 142, t4: 176 },
+  };
+
+  for (const tier of [60, 70, 100]) {
+    const stageMetrics = [];
+    for (const stage of [0, 1, 2]) {
+      const state = startGearRiftRun(sanct, tier, {}, day);
+      state.rift.stage = stage;
+      state.room = state.rift.stageRooms[stage];
+      enterRoom(state);
+      const totalHp = state.enemies.reduce((sum, e) => sum + e.maxHp, 0);
+      const turnTotals = [1, 2, 3, 4].map(t =>
+        state.enemies.reduce((sum, e) => sum + (intent(e, t, state.enemies, state.room, false).amount || 0), 0),
+      );
+      const peakThreat = Math.max(...turnTotals);
+      stageMetrics.push({ totalHp, turnTotals, peakThreat, enemies: state.enemies });
+    }
+
+    const [s1, s2, s3] = stageMetrics;
+    assert.ok(s3.totalHp > s2.totalHp && s3.totalHp > s1.totalHp, `T${tier} Stage 3 HP (${s3.totalHp}) must exceed Stage 2 (${s2.totalHp}) and Stage 1 (${s1.totalHp})`);
+    assert.ok(s3.peakThreat > s2.peakThreat && s3.peakThreat > s1.peakThreat, `T${tier} Stage 3 peak threat (${s3.peakThreat}) must exceed Stage 2 (${s2.peakThreat}) and Stage 1 (${s1.peakThreat})`);
+
+    const exp = expectedStage3Stats[tier];
+    assert.deepEqual(s3.enemies.map(e => e.kind), [exp.kind]);
+    assert.equal(s3.turnTotals[0], exp.t1);
+    assert.equal(s3.turnTotals[1], exp.t2);
+    assert.equal(s3.turnTotals[3], exp.t4);
+  }
 });
 

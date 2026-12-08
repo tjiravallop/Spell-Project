@@ -81,24 +81,24 @@ export function getEternityShiftAffinity(turn) {
 
 export const ENEMIES = Object.freeze({
   striker: { name: 'อิมพ์หมึก', hp: 16, armor: 0, ward: 0, attack: 3, color: '#ba7862', exp: 10, gold: 8, isBoss: false },
-  warden: { name: 'ผู้ถือม่าน', hp: 16, armor: 0, ward: 1, attack: 3, color: '#9d8ad1', exp: 12, gold: 10, isBoss: false },
-  armored: { name: 'อัศวินหม้อเหล็ก', hp: 17, armor: 3, ward: 0, attack: 3, color: '#9aaca5', exp: 14, gold: 11, isBoss: false },
+  warden: { name: 'ผู้ผนึกอาคม', hp: 16, armor: 0, ward: 1, attack: 3, color: '#9d8ad1', exp: 12, gold: 10, isBoss: false },
+  armored: { name: 'อัศวินเกราะเหล็ก', hp: 17, armor: 3, ward: 0, attack: 3, color: '#9aaca5', exp: 14, gold: 11, isBoss: false },
   swarm: { name: 'หยดหมึก', hp: 5, armor: 0, ward: 0, attack: 2, color: '#a8c784', exp: 6, gold: 5, isBoss: false },
-  charger: { name: 'โกเลมไส้ตะเกียง', hp: 17, armor: 0, ward: 0, attack: 7, color: '#d1a45e', exp: 15, gold: 12, isBoss: false },
-  support: { name: 'บรรณารักษ์เชื้อรา', hp: 11, armor: 0, ward: 0, attack: 3, color: '#83b5ad', exp: 11, gold: 9, isBoss: false },
+  charger: { name: 'อสูรเตาหลอม', hp: 17, armor: 0, ward: 0, attack: 7, color: '#d1a45e', exp: 15, gold: 12, isBoss: false },
+  support: { name: 'ภูตสปอร์เยียวยา', hp: 11, armor: 0, ward: 0, attack: 3, color: '#83b5ad', exp: 11, gold: 9, isBoss: false },
   elite: { name: 'ผู้เฝ้าชั้นหนึ่ง', hp: 29, armor: 0, ward: 1, attack: 4, color: '#b6a0cf', exp: 30, gold: 25, isBoss: true },
   sentinel: { name: 'ผู้พิทักษ์หอเหล็ก', hp: 34, armor: 2, ward: 0, attack: 7, color: '#c39570', exp: 40, gold: 35, isBoss: true },
   boss: { name: 'ตำราต้องห้าม', hp: 43, armor: 0, ward: 0, attack: 4, color: '#dab87a', exp: 55, gold: 45, isBoss: true },
   ember_imp: { name: 'อิมพ์เพลิง', hp: 22, armor: 0, ward: 0, attack: 5, color: '#e29d83', exp: 18, gold: 15, isBoss: false, affinity: 'fire' },
-  iron_warden: { name: 'ผู้พิทักษ์ม่านเหล็ก', hp: 24, armor: 2, ward: 1, attack: 4, color: '#907ba6', exp: 22, gold: 18, isBoss: false, affinity: 'earth' },
-  rune_golem: { name: 'โกเลมรูน', hp: 30, armor: 2, ward: 0, attack: 9, color: '#e4b659', exp: 26, gold: 21, isBoss: false, affinity: 'earth' },
+  iron_warden: { name: 'ผู้พิทักษ์ม่านศิลา', hp: 24, armor: 2, ward: 1, wardTurn: 1, attack: 4, color: '#907ba6', exp: 22, gold: 18, isBoss: false, affinity: 'earth' },
+  rune_golem: { name: 'โกเลมผลึกรูน', hp: 30, armor: 2, ward: 0, attack: 9, color: '#e4b659', exp: 26, gold: 21, isBoss: false, affinity: 'earth' },
   mirror_mage: { name: 'จอมเวทกระจกเงา', hp: 58, armor: 1, ward: 1, attack: 6, color: '#bca5d2', exp: 68, gold: 58, isBoss: true, affinity: 'ice' },
   frost_lich: { name: 'ลิชเหมันต์', hp: 64, armor: 2, ward: 1, attack: 5, color: '#8bb7a0', exp: 78, gold: 66, isBoss: true, affinity: 'ice' },
   storm_titan: { name: 'ไททันอัสนี', hp: 76, armor: 3, ward: 0, attack: 11, color: '#f5db87', exp: 92, gold: 78, isBoss: true, affinity: 'lightning' },
   arch_codex: { name: 'อาร์คโคเด็กซ์ต้องห้าม', hp: 92, armor: 2, ward: 1, attack: 6, color: '#f5db87', exp: 115, gold: 95, isBoss: true },
-  ember_overlord: { name: 'จ้าวอัคคีบรรพกาล', hp: 135, armor: 3, ward: 1, attack: 8, color: '#ffad42', exp: 180, gold: 150, isBoss: true, affinity: 'fire' },
+  ember_overlord: { name: 'จ้าวอัคคีบรรพกาล', hp: 110, armor: 2, ward: 1, attack: 8, color: '#ffad42', exp: 180, gold: 150, isBoss: true, affinity: 'fire' },
   void_imp: { name: 'กบอัคนี', hp: 34, armor: 1, ward: 0, attack: 7, color: '#e27b46', exp: 32, gold: 26, isBoss: false, affinity: 'fire' },
-  aether_warden: { name: 'ผู้คุมม่านอาคม', hp: 38, armor: 2, ward: 1, attack: 6, color: '#907ba6', exp: 36, gold: 30, isBoss: false, affinity: 'wind', swapTurn: 2 },
+  aether_warden: { name: 'ผู้คุมม่านวายุ', hp: 38, armor: 2, ward: 1, attack: 6, color: '#907ba6', exp: 36, gold: 30, isBoss: false, affinity: 'wind', swapTurn: 2 },
   obsidian_golem: { name: 'หมูป่าหินผา', hp: 46, armor: 3, ward: 0, attack: 12, color: '#718063', exp: 42, gold: 35, isBoss: false, affinity: 'earth' },
   chrono_sage: { name: 'นักปราชญ์กาลเวลา', hp: 30, armor: 1, ward: 1, attack: 6, color: '#83b5ad', exp: 38, gold: 32, isBoss: false },
   prism_watcher: { name: 'ผู้เฝ้าปริซึมชั้นสูง', hp: 105, armor: 2, ward: 1, attack: 8, color: '#b6a0cf', exp: 125, gold: 105, isBoss: true, affinity: 'water' },
@@ -121,13 +121,13 @@ export const ENEMIES = Object.freeze({
   tempest_blade_seraph: { name: 'เซราฟดาบพายุอสุนี', hp: 420, armor: 2, ward: 1, attack: 20, color: '#a0cec6', exp: 380, gold: 310, isBoss: true, isGearRiftBoss: true, affinity: 'wind' },
   abyssal_tide_colossus: { name: 'ไททันกระแสน้ำวนกลืนสมุทร', hp: 620, armor: 3, ward: 2, attack: 28, color: '#71b6b3', exp: 520, gold: 420, isBoss: true, isGearRiftBoss: true, affinity: 'water' },
   magma_core_juggernaut: { name: 'จักเกอร์นอทแก่นเพลิงปะทุ', hp: 960, armor: 4, ward: 1, attack: 38, color: '#e17743', exp: 740, gold: 580, isBoss: true, isGearRiftBoss: true, affinity: 'fire' },
-  chitin_bastion_behemoth: { name: 'เบฮีมอธปราการกระดองเหล็ก', hp: 1450, armor: 6, ward: 0, attack: 48, color: '#9da57e', exp: 1050, gold: 820, isBoss: true, isGearRiftBoss: true, affinity: 'earth' },
-  storm_sovereign_drake: { name: 'มังกรฟ้าอสุนีบาตมหาพายุ', hp: 2600, armor: 5, ward: 2, attack: 58, color: '#a0cec6', exp: 1400, gold: 1050, isBoss: true, isGearRiftBoss: true, affinity: 'lightning' },
+  chitin_bastion_behemoth: { name: 'เบฮีมอธปราการกระดองเหล็ก', hp: 1450, armor: 6, ward: 0, attack: 58, color: '#9da57e', exp: 1050, gold: 820, isBoss: true, isGearRiftBoss: true, affinity: 'earth' },
+  storm_sovereign_drake: { name: 'มังกรฟ้าอสุนีบาตมหาพายุ', hp: 2600, armor: 5, ward: 2, attack: 78, color: '#a0cec6', exp: 1400, gold: 1050, isBoss: true, isGearRiftBoss: true, affinity: 'lightning' },
   void_rift_tentacle: { name: 'หนวดมิตินรกานต์', hp: 450, armor: 3, ward: 1, attack: 34, color: '#7d5885', exp: 180, gold: 140, isBoss: true, isGearRiftBoss: true, affinity: 'water' },
   void_kraken_leviathan: { name: 'เลเวียธานหมึกมืดกลืนมิติ', hp: 3600, armor: 5, ward: 2, attack: 68, color: '#b381a5', exp: 1850, gold: 1400, isBoss: true, isGearRiftBoss: true, affinity: 'water' },
   nether_forge_pillar: { name: 'เสาเตาหลอมเนเธอร์', hp: 750, armor: 4, ward: 1, attack: 42, color: '#aa473a', exp: 240, gold: 180, isBoss: true, isGearRiftBoss: true, affinity: 'fire' },
   nether_forge_overlord: { name: 'จอมราชันเตาหลอมเนเธอร์', hp: 5400, armor: 6, ward: 1, attack: 80, color: '#e17743', exp: 2400, gold: 1850, isBoss: true, isGearRiftBoss: true, repeatReduction: 50, affinity: 'fire' },
-  eternity_armory_god: { name: 'มหาเทพอารักษ์คลังศาสตรานิรันดร์', hp: 7500, armor: 7, ward: 2, attack: 94, color: '#c3ddfc', exp: 3600, gold: 2800, isBoss: true, isGearRiftBoss: true, repeatReduction: 50, affinity: 'lightning' },
+  eternity_armory_god: { name: 'มหาเทพอารักษ์คลังศาสตรานิรันดร์', hp: 7500, armor: 7, ward: 2, attack: 132, color: '#c3ddfc', exp: 3600, gold: 2800, isBoss: true, isGearRiftBoss: true, repeatReduction: 50, affinity: 'lightning' },
 });
 
 export const ARMORY_GOD_PHASE_THRESHOLDS = Object.freeze([5000, 2500]);
@@ -151,6 +151,47 @@ export function getGearRiftStage3Kinds(tier) {
   return boss ? [boss] : null;
 }
 
+export function getGearRiftStageKinds(tier, stage) {
+  if (stage === 2) return getGearRiftStage3Kinds(tier);
+  if (tier === 60) {
+    if (stage === 0) return ['abyss_crawler', 'cinder_drake'];
+    if (stage === 1) return ['magma_tortoise', 'cinder_drake'];
+  }
+  if (tier === 70) {
+    if (stage === 0) return ['magma_tortoise', 'sand_stalker'];
+    if (stage === 1) return ['sand_stalker', 'spark_wraith'];
+  }
+  if (tier === 80) {
+    if (stage === 0) return ['venom_spore_beast', 'crag_titan_sentinel'];
+    if (stage === 1) return ['venom_spore_beast', 'crag_titan_sentinel', 'venom_spore_beast'];
+  }
+  if (tier === 90) {
+    if (stage === 0) return ['dread_reaper', 'void_devourer'];
+    if (stage === 1) return ['void_devourer', 'dread_reaper', 'void_devourer'];
+  }
+  if (tier === 100) {
+    if (stage === 0) return ['cosmic_silk_oracle', 'aeon_oracle'];
+    if (stage === 1) return ['astral_vanguard', 'cosmic_silk_oracle'];
+  }
+  return null;
+}
+
+export function resolveRoomEncounterKinds(state) {
+  if (state?.rift?.type === 'gear') {
+    const custom = getGearRiftStageKinds(state.rift.tier, state.rift.stage);
+    if (custom) return custom;
+  }
+  const base = state?.rooms?.[state.room];
+  if (state?.rift && state.room === FLOOR100_BOSS_ROOM && Array.isArray(base)) {
+    return base.map(kind => (
+      kind === 'council_zenith_templar' ? 'astral_vanguard'
+        : kind === 'chaos_weaver' ? 'cosmic_silk_oracle'
+          : kind
+    ));
+  }
+  return base;
+}
+
 export function clearPhase3BattleFlags(state) {
   if (!state) return;
   delete state.armoryGodPhase;
@@ -158,6 +199,7 @@ export function clearPhase3BattleFlags(state) {
   delete state.freeManaUntilTurn;
   delete state.permanentAscension;
   delete state.permanentAscensionFree;
+  delete state.deathResetsUsed;
   delete state.phoenixRevivesUsed;
   delete state.armorReviveUsed;
   delete state.hydraEmergencyUsed;
@@ -355,15 +397,15 @@ export const BLESSING_CATALOG = Object.freeze({
     id: 'blessing_vitality',
     name: 'พรตาน้ำแห่งชีวิต',
     icon: '💚',
-    badge: 'ฟื้น +10 HP ทันที · Max HP +4',
-    description: 'เพิ่ม Max HP +4 และฟื้นฟู HP +10 ทันที พร้อมทำให้คาถาฟื้นฟู/โล่แรงขึ้น +2',
+    badge: 'รับครั้งแรก ฟื้น +10 HP · Max HP +4',
+    description: 'เมื่อรับครั้งแรก เพิ่ม Max HP +4 และฟื้นฟู HP +10 ทันที พร้อมทำให้คาถาฟื้นฟู/โล่แรงขึ้น +2',
   },
   blessing_fortune: {
     id: 'blessing_fortune',
     name: 'พรนักล่าสมบัติ',
     icon: '💰',
-    badge: 'รับ +12 ทอง · ดรอปทอง/EXP +35%',
-    description: 'รับทองทันที +12 ทอง และมอนสเตอร์ดรอปทองกับ EXP เพิ่มขึ้น +35%',
+    badge: 'รับครั้งแรก +12 ทอง · ดรอปทอง/EXP +35%',
+    description: 'เมื่อรับครั้งแรก รับทองทันที +12 ทอง และมอนสเตอร์ดรอปทองกับ EXP เพิ่มขึ้น +35%',
   },
 });
 
@@ -394,7 +436,7 @@ export function hasCardSecondaryUpgrade(state, wordId) {
 }
 
 export const isAscensionActive = state => state?.phase === 'battle'
-  && (state.legendaryTurns?.ascension === state.turn - 1 || Boolean(state.permanentAscensionFree));
+  && state.legendaryTurns?.ascension === state.turn - 1;
 export const isAscensionUpgradesActive = state => isAscensionActive(state)
   || (state?.phase === 'battle' && Boolean(state.permanentAscension));
 export const isBattleWordSpent = (state, id) => {
@@ -423,7 +465,7 @@ export function battleSpellCost(state, parsed) {
   if (gearMods.pairCostReduction > 0 && parsed.ids?.includes('pair')) {
     cost = Math.max(2, cost - gearMods.pairCostReduction);
   }
-  if (gearMods.dualFusionCostDiscount > 0 && parsed.ids?.some(id => FUSED_ELEMENTS.includes(id))) {
+  if (gearMods.dualFusionCostDiscount > 0 && parsed.ids?.some(id => Object.hasOwn(FUSED_ELEMENTS, id))) {
     cost = Math.max(5, cost - gearMods.dualFusionCostDiscount);
   }
   if (gearMods.blackholeCostDiscount > 0 && form === 'blackhole') {
@@ -434,6 +476,9 @@ export function battleSpellCost(state, parsed) {
   }
   if (gearMods.iceCostDiscount > 0 && parsed.ids?.some(id => ['ice', 'heman', 'frostvolt', 'permafrost', 'chillgale'].includes(id))) {
     cost = Math.max(2, cost - gearMods.iceCostDiscount);
+  }
+  if (state?.phase === 'battle' && state.permanentAscensionFree && cost > 0) {
+    cost = Math.max(1, Math.ceil(cost * 0.5));
   }
   return cost;
 }
@@ -457,14 +502,29 @@ const SMITHING_MATERIALS = [
   { id: 'smithing_stone', bonus: SMITHING_STONE_BONUS_RATE },
 ];
 
-export function getCardUpgradeMaterial(player) {
+export function getCardUpgradeMaterials(player) {
+  const available = [];
   for (const material of SMITHING_MATERIALS) {
+    let location = null;
+    let count = 0;
     for (const source of ['stash', 'items']) {
-      const index = player[source]?.indexOf(material.id) ?? -1;
-      if (index >= 0) return { ...material, source, index };
+      const items = player[source] ?? [];
+      const index = items.indexOf(material.id);
+      if (index < 0) continue;
+      location ??= { source, index };
+      count += items.filter(id => id === material.id).length;
     }
+    if (location) available.push({ ...material, ...location, count });
   }
-  return null;
+  return available;
+}
+
+export function getCardUpgradeMaterial(player, id) {
+  const available = getCardUpgradeMaterials(player);
+  const material = id === undefined ? available[0] : available.find(item => item.id === id);
+  if (!material) return null;
+  const { bonus, source, index } = material;
+  return { id: material.id, bonus, source, index };
 }
 
 export function getCardUpgradeSuccessRate(currentLevel = 0, useStone = false, bonus = SMITHING_STONE_BONUS_RATE, wordOrRarity = 'common') {
@@ -1369,16 +1429,16 @@ export function getCardSecondaryEffect(wordId, level = CARD_SECONDARY_UNLOCK_LEV
     };
   }
   if (wordId === 'barrage') {
-    const pierce = [2, 4, 6][idx];
-    const mana = [2, 4, 6][idx];
+    const pierce = [1, 2, 3][idx];
+    const mana = [1, 2, 3][idx];
     const shred = tier >= 2 ? 1 : 0;
     const finale = tier === 3;
     return {
       ...base,
       id: 'barrage_relentless',
-      badge: `Ⅴ เจาะ +${pierce} · +${mana} MP${shred ? ' · เกราะ −3' : ''}${finale ? ' · นัดสุดท้าย ×2' : ''}`,
-      label: `ระดมยิงไร้ปราณี เจาะ +${pierce} & คืน +${mana} มานา${shred ? ' · ลดเกราะสะสม -3' : ''}${finale ? ' · นัดที่ 5 แรง ×2!' : ''}`,
-      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): กระหน่ำเจาะเกราะเพิ่ม +${pierce} และคืนมานา +${mana} หลังร่าย${shred ? ' · ลดเกราะถาวร -1 ต่อครั้งที่โดน (สูงสุด -3)' : ''}${finale ? ' · นัดสุดท้าย (ครั้งที่ 5) โจมตีแรงเป็น 2 เท่า!' : ''}`,
+      badge: `Ⅴ เจาะ +${pierce} · +${mana} MP${shred ? ' · เกราะ −3' : ''}${finale ? ' · นัดสุดท้าย ×1.5' : ''}`,
+      label: `ระดมยิงไร้ปราณี เจาะ +${pierce} & คืน +${mana} มานา${shred ? ' · ลดเกราะสะสม -3' : ''}${finale ? ' · นัดที่ 5 แรง ×1.5!' : ''}`,
+      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): กระหน่ำเจาะเกราะเพิ่ม +${pierce} และคืนมานา +${mana} หลังร่าย${shred ? ' · ลดเกราะถาวร -1 ต่อครั้งที่โดน (สูงสุด -3)' : ''}${finale ? ' · นัดสุดท้าย (ครั้งที่ 5) โจมตีแรงเป็น 1.5 เท่า!' : ''}`,
       pierceBonus: pierce,
       manaRefund: mana,
       barrageArmorShred: shred,
@@ -1445,19 +1505,18 @@ export function getCardSecondaryEffect(wordId, level = CARD_SECONDARY_UNLOCK_LEV
     };
   }
   if (wordId === 'spear') {
-    const backPct = [65, 75, 85][idx];
-    const pierce = [1, 2, 3][idx];
-    const shred = tier >= 2 ? 1 : 0;
+    const backPct = [55, 62, 70][idx];
+    const pierce = [1, 1, 2][idx];
     const doubleMana = tier === 3 ? 1 : 0;
     return {
       ...base,
       id: 'spear_skewer',
-      badge: `➶ ตัวหลัง ${backPct}% · เจาะ +${pierce}${shred ? ' · เกราะ −1' : ''}${doubleMana ? ' · แทง 2 ตัว +1 MP' : ''}`,
-      label: `หอกทะลวงแถว ตัวหลัง ${backPct}% & เจาะเกราะ +${pierce}${shred ? ' · ทุบเกราะ -1' : ''}${doubleMana ? ' · โดน 2 ตัวคืน +1 มานา' : ''}`,
-      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): ตัวข้างหลังรับแรงเพิ่มเป็น ${backPct}% และเจาะเกราะ +${pierce}${shred ? ' · ทุบเกราะเป้าหมายที่โดน -1 ถาวร' : ''}${doubleMana ? ' · หากแทงทะลุโดนครบทั้ง 2 ตัว คืน +1 มานา' : ''}`,
+      badge: `➶ ตัวหลัง ${backPct}% · เจาะ +${pierce}${doubleMana ? ' · แทง 2 ตัว +1 MP' : ''}`,
+      label: `หอกทะลวงแถว ตัวหลัง ${backPct}% & เจาะเกราะ +${pierce}${doubleMana ? ' · โดน 2 ตัวคืน +1 มานา' : ''}`,
+      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): ตัวข้างหลังรับแรงเพิ่มเป็น ${backPct}% และเจาะเกราะ +${pierce}${doubleMana ? ' · หากแทงทะลุโดนครบทั้ง 2 ตัว คืน +1 มานา' : ''}`,
       spearBackPct: backPct,
       pierceBonus: pierce,
-      spearArmorShred: shred,
+      spearArmorShred: 0,
       spearDoubleManaRefund: doubleMana,
     };
   }
@@ -1677,7 +1736,7 @@ export function describeCardUpgradeEffect(wordId, level = 0) {
   }
   if (wordId === 'light') return `ค่าร่าย −1 มานา · โทษพลังเหลือ −${lightDamagePenalty(nextLv)}%`;
   if (wordId === 'delay') return `โล่เทิร์นหน้า ${WORDS.delay.shieldHp + nextLv} หน่วย (+${nextLv})`;
-  if (wordId === 'axe') return `พลังขวานพื้นฐาน +${nextLv} ก่อนคิดตัวคูณ 80%`;
+  if (wordId === 'axe') return `พลังขวานพื้นฐาน +${nextLv} ก่อนคิดตัวคูณ 90%`;
   if (wordId === 'timestop') return `ต้นเทิร์นหลังหยุดเวลา ฟื้นมานาเพิ่ม ${nextLv} หน่วย (สูงสุด Max MP)`;
   if (wordId === 'ascension') return `เปิดจุติใช้ ${ascensionCost(nextLv)} มานา · เทิร์นจุติร่ายฟรี`;
   if (wordId === 'veil') return `ความจุม่าน +${nextLv * 3} · กันส่วนล้น +${nextLv * 2}`;
@@ -1769,58 +1828,58 @@ export function describeCardUpgradeEffect(wordId, level = 0) {
     return `ความจุโล่ +${nextLv * 2} · โบนัสยืนหยัด +${nextLv * 2}`;
   }
   if (wordId === 'magma') {
-    return `ดาเมจพื้นฐานแมกม่า +${nextLv * 2} · แอ่งปะทุ +${nextLv * 2}`;
+    return `ดาเมจพื้นฐานแมกม่า +${nextLv * 3} · แอ่งปะทุ +${nextLv * 2}`;
   }
   if (wordId === 'mudmire') {
     const extraChill = Math.floor(nextLv / 2);
-    return `ดาเมจพื้นฐานบึงโคลน +${nextLv * 2} · เกราะโคลน +${nextLv}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
+    return `ดาเมจพื้นฐานบึงโคลน +${nextLv * 3} · เกราะโคลน +${nextLv}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
   }
   if (wordId === 'dust') {
-    return `ดาเมจพื้นฐานธุลี +${nextLv * 2} · กระแทกชน/ขอบ +${nextLv}`;
+    return `ดาเมจพื้นฐานธุลี +${nextLv * 3} · กระแทกชน/ขอบ +${nextLv} · เกราะธุลี +${nextLv * 2}`;
   }
   if (wordId === 'permafrost') {
-    return `ดาเมจพื้นฐานเยือกศิลา +${nextLv * 2} · เกราะน้ำแข็ง +${nextLv * 2}`;
+    return `ดาเมจพื้นฐานเยือกศิลา +${nextLv * 3} · เกราะน้ำแข็ง +${nextLv * 2}`;
   }
   if (wordId === 'magnet') {
-    return `ดาเมจพื้นฐานแม่เหล็ก +${nextLv * 2} · กระแทกดูดชน +${nextLv * 2}`;
+    return `ดาเมจพื้นฐานแม่เหล็ก +${nextLv * 3} · กระแทกดูดชน +${nextLv * 2}`;
   }
   if (wordId === 'mist') {
     const extraChill = Math.floor(nextLv / 2);
-    return `ดาเมจพื้นฐานหมอก +${nextLv * 2} · เผา +${nextLv}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
+    return `ดาเมจพื้นฐานหมอก +${nextLv * 3} · เผา +${nextLv}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
   }
   if (wordId === 'hail') {
     const extraChill = Math.floor(nextLv / 2);
-    return `ดาเมจพื้นฐานหิมะ +${nextLv * 2}${extraChill > 0 ? ` · เป้าแห้งหนาว +${extraChill}` : ' (เป้าแห้งหนาว +1 ทุก 2 ขั้น)'}`;
+    return `ดาเมจพื้นฐานหิมะ +${nextLv * 3}${extraChill > 0 ? ` · เป้าแห้งหนาว +${extraChill}` : ' (เป้าแห้งหนาว +1 ทุก 2 ขั้น)'}`;
   }
   if (wordId === 'monsoon') {
-    return `ดาเมจพื้นฐานมรสุม +${nextLv * 2} · กระแทกชน +${nextLv} · ฟื้นฟู +${nextLv} HP`;
+    return `ดาเมจพื้นฐานมรสุม +${nextLv * 3} · กระแทกชน +${nextLv} · ฟื้นฟู +${nextLv} HP`;
   }
   if (wordId === 'shockstream') {
-    return `ดาเมจพื้นฐานกระแสช็อต +${nextLv * 2} · ช็อตเป้าเปียก +${nextLv * 2}`;
+    return `ดาเมจพื้นฐานกระแสช็อต +${nextLv * 3} · ช็อตเป้าเปียก +${nextLv * 2}`;
   }
   if (wordId === 'thunderstorm') {
-    return `ดาเมจพื้นฐานฟ้าคะนอง +${nextLv * 2} · กระแทกชน +${nextLv}`;
+    return `ดาเมจพื้นฐานฟ้าคะนอง +${nextLv * 3} · กระแทกชน +${nextLv}`;
   }
   if (wordId === 'heatwave') {
-    return `ดาเมจพื้นฐานระอุ +${nextLv * 2} · เผาข้างเคียง +${nextLv} · กระแทกชน +${nextLv}`;
+    return `ดาเมจพื้นฐานระอุ +${nextLv * 3} · เผาข้างเคียง +${nextLv} · กระแทกชน +${nextLv}`;
   }
   if (wordId === 'chillgale') {
     const extraChill = Math.floor(nextLv / 2);
-    return `ดาเมจพื้นฐานไอหนาว +${nextLv * 2} · กระแทกชน +${nextLv}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
+    return `ดาเมจพื้นฐานไอหนาว +${nextLv * 3} · กระแทกชน +${nextLv}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
   }
   if (wordId === 'plasma') {
     return `ดาเมจพื้นฐานพลาสมา +${nextLv * 3}`;
   }
   if (wordId === 'scald') {
     const extra = Math.floor(nextLv / 2);
-    return `ดาเมจพื้นฐานไอเดือด +${nextLv * 2}${extra > 0 ? ` · เผา/หนาว +${extra}` : ' (เผา/หนาว +1 ทุก 2 ขั้น)'}`;
+    return `ดาเมจพื้นฐานไอเดือด +${nextLv * 3}${extra > 0 ? ` · เผา/หนาว +${extra}` : ' (เผา/หนาว +1 ทุก 2 ขั้น)'}`;
   }
   if (wordId === 'frostvolt') {
     const extraChill = Math.floor(nextLv / 2);
-    return `ดาเมจพื้นฐานผลึกช็อต +${nextLv * 2}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
+    return `ดาเมจพื้นฐานผลึกช็อต +${nextLv * 3}${extraChill > 0 ? ` · หนาว +${extraChill}` : ' (หนาว +1 ทุก 2 ขั้น)'}`;
   }
   if (wordId === 'chakram') {
-    return `ดาเมจกรงจักร +${nextLv * 2} (ก่อนคูณ 180%)`;
+    return `ดาเมจกรงจักร +${nextLv * 2} (ก่อนคูณ 155%)`;
   }
   if (wordId === 'storm') {
     return `ดาเมจพายุ +${nextLv * 2} (ก่อนคูณ 150%/75%)`;
@@ -1832,14 +1891,14 @@ export function describeCardUpgradeEffect(wordId, level = 0) {
     return `พลังหลัก +${nextLv * 2} · แรงระเบิดกระจาย +${nextLv * 3}`;
   }
   if (wordId === 'spear') {
-    const extraPierce = Math.floor(nextLv / 3);
-    return `ดาเมจหอก +${nextLv}${extraPierce > 0 ? ` · เจาะเกราะ +${extraPierce}` : ' (เจาะเกราะ +1 ทุก 3 ขั้น)'}`;
+    const extraPierce = Math.floor(nextLv / 5);
+    return `ดาเมจหอก +${nextLv}${extraPierce > 0 ? ` · เจาะเกราะ +${extraPierce}` : ' (เจาะเกราะ +1 ทุก 5 ขั้น)'}`;
   }
   if (wordId === 'empower') {
-    return `บัฟพลังธาตุแรงขึ้น +${nextLv * 3}%`;
+    return `บัฟพลังธาตุแรงขึ้น +${nextLv * 3}% · เกราะชั่วคราว +${nextLv * 2}`;
   }
   if (wordId === 'bless') {
-    return `บัฟพลังธาตุอวยพรแรงขึ้น +${nextLv * 4}%`;
+    return `บัฟพลังธาตุอวยพรแรงขึ้น +${nextLv * 4}% · เกราะชั่วคราว +${nextLv * 3}`;
   }
   if (wordId === 'fill') {
     const extraMp = Math.floor(nextLv / 2);
@@ -1979,14 +2038,15 @@ const EARLY_LEVEL_CAP = 25;
 const LATE_LEVEL_START = 80;
 
 export function nextExpForLevel(level = 1) {
-  if (level < EARLY_LEVEL_CAP) return 25;
-  if (level <= LATE_LEVEL_START) return 55;
-  return 55 + (level - LATE_LEVEL_START) * 10;
+  if (level < 10) return 25;
+  if (level < EARLY_LEVEL_CAP) return 45;
+  if (level <= LATE_LEVEL_START) return 85;
+  return 85 + (level - LATE_LEVEL_START) * 12;
 }
 
 export function levelUpRewards(level) {
   const middleLevel = level > EARLY_LEVEL_CAP && level <= LATE_LEVEL_START;
-  return { hpGain: middleLevel ? 5 : level <= EARLY_LEVEL_CAP ? 3 : 2, mpGain: level % 5 === 0 ? (middleLevel ? 4 : 2) : 0 };
+  return { hpGain: middleLevel ? 5 : level <= EARLY_LEVEL_CAP ? 3 : 4, mpGain: level % 5 === 0 ? (middleLevel ? 4 : 2) : 0 };
 }
 
 export function applyExpAndGold(player, expGain = 0, goldGain = 0) {
@@ -2429,6 +2489,7 @@ export function prepareEnemies(state) {
     }
     if (enemy.kind === 'ward_keeper' && enemy.hp > 0 && state.turn % 3 === 1) enemy.ward = 1;
     if (enemy.kind === 'elite' && state.turn % 2 === 0) enemy.ward = 0;
+    if (enemy.kind === 'warden' && state.turn % 2 === 0) enemy.ward = 0;
     if (enemy.kind === 'boss') {
       enemy.ward = enemy.hp > 0 && state.turn % 3 === 1 ? 1 : 0;
       enemy.armor = state.turn % 3 === 0 ? 3 : 0;
@@ -2641,6 +2702,7 @@ export function checkNetherPhase2(state, summary = null, events = null) {
   if (boss.hp <= Math.floor(boss.maxHp / 2)) {
     state.netherPhase = 2;
     const sacrificed = livePillars.length;
+    const sacrificedIds = livePillars.map(p => p.id);
     for (const pillar of livePillars) pillar.hp = 0;
     const rawHeal = sacrificed * 350;
     const effectiveHeal = boss.healCutUntil >= state.turn ? Math.floor(rawHeal / 2) : rawHeal;
@@ -2655,6 +2717,7 @@ export function checkNetherPhase2(state, summary = null, events = null) {
         phase: 2,
         mode: 'sacrifice',
         sacrificed,
+        sacrificedIds,
         healed,
         label: `💀 จอมอสูรนรกานต์สังเวยเสาที่เหลือ ${sacrificed} ต้น ฟื้น +${healed} HP และเข้าสู่โหมดปลดผนึก!`,
       });
@@ -2705,10 +2768,14 @@ export function checkEternityPhase2(state, summary = null, events = null, { abso
 
   state.eternityPhase = 2;
   let absorbed = 0;
+  const absorbedIds = [];
   for (const ally of state.enemies) {
     if (ally.id !== boss.id && ally.hp > 0) {
       ally.hp = 0;
-      if (absorbCouncil) absorbed++;
+      if (absorbCouncil) {
+        absorbed++;
+        absorbedIds.push(ally.id);
+      }
     }
   }
   const preHealHp = boss.hp;
@@ -2734,6 +2801,7 @@ export function checkEternityPhase2(state, summary = null, events = null, { abso
       phase: 2,
       mode: 'prism',
       absorbed,
+      absorbedIds,
       healed,
       eternity: eternityHealth(state, 2, preHealHp),
       label,
@@ -2756,6 +2824,11 @@ export function checkEternityPhase2(state, summary = null, events = null, { abso
 }
 
 export function triggerEternityPhase3(state, summary = null, events = null) {
+  const prevPhase = state.eternityPhase ?? 1;
+  const prevBoss = state.enemies?.find(e => e.kind === 'eternity_overlord') ?? null;
+  const outgoingBoss = prevBoss
+    ? { id: prevBoss.id, kind: prevBoss.kind, slot: prevBoss.slot, affinity: prevBoss.affinity, eternityPhase: prevPhase }
+    : null;
   state.eternityPhase = 3;
   delete state.magmaPuddles;
   delete state.blackhole;
@@ -2780,6 +2853,7 @@ export function triggerEternityPhase3(state, summary = null, events = null) {
       mode: 'reborn',
       eternity: eternityHealth(state),
       mercyHeal,
+      ...(outgoingBoss ? { outgoingBoss } : {}),
       label,
     });
     if (mercyHeal > 0) {
@@ -2811,7 +2885,11 @@ export function isRoomRevisit(state, roomIndex = state.room) {
 
 export function recoverAfterRoom(state) {
   const { floor, isBoss } = getFloorInfo(state.room, state.rooms.length);
-  const recovery = Math.min(!isBoss && floor >= 21 ? 20 : !isBoss && floor >= 6 && floor <= 8 ? 12 : 8, state.player.maxHp - state.player.hp);
+  let rawRecovery = 8;
+  if (floor <= 4) rawRecovery = 12;
+  else if (floor <= 20) rawRecovery = !isBoss ? Math.max(12, Math.round(state.player.maxHp * 0.08)) : 12;
+  else rawRecovery = !isBoss ? Math.max(20, Math.round(state.player.maxHp * 0.10)) : Math.max(12, Math.round(state.player.maxHp * 0.08));
+  const recovery = Math.min(rawRecovery, Math.max(0, state.player.maxHp - state.player.hp));
   state.player.hp += recovery;
   return recovery;
 }
@@ -2850,10 +2928,7 @@ export function enterRoom(state) {
   }
   state.player.shield = startLayers.length ? makeShield(startLayers) : null;
   state.player.elementBuffs = {};
-  const gearRiftStage3Kinds = state.rift?.type === 'gear' && state.rift.stage === 2
-    ? getGearRiftStage3Kinds(state.rift.tier)
-    : null;
-  const enemyKinds = gearRiftStage3Kinds ?? state.rooms[state.room];
+  const enemyKinds = resolveRoomEncounterKinds(state);
   state.enemies = enemyKinds.map((kind, index) => createEnemy(kind, index, state.room));
   const roomFloor = getFloorInfo(state.room, state.rooms.length).floor;
   if (SPACED_FLOORS.has(roomFloor) || ENDGAME_SPACED_FLOORS.has(roomFloor)) {
@@ -2898,9 +2973,9 @@ export function buildTowerRooms(seed, tutorial = false) {
     p([['support', 'armored', 'swarm'], ['warden', 'charger']]),
     ['armored', 'swarm'],
     ['boss'], // 3-3 boss
-    p([['armored', 'charger', 'swarm'], ['warden', 'support', 'swarm']]),
-    p([['charger', 'armored', 'warden'], ['charger', 'charger', 'support']]),
-    p([['warden', 'iron_warden'], ['sentinel', 'support']]), // 4-3 boss
+    p([['armored', 'charger'], ['warden', 'support', 'swarm']]),
+    p([['charger', 'armored'], ['warden', 'armored']]),
+    p([['iron_warden', 'swarm'], ['sentinel', 'swarm']]), // 4-3 boss
 
     // ZONE 1: Floors 6-9 (rooms 12-23)
     ['ember_imp', 'swarm'],
@@ -3555,9 +3630,14 @@ export function fillRewardChoices(state) {
   }
   while (state.rewards.length < 3 && pool.length) {
     const hasEarlyHighRarity = floor <= 20 && state.rewards.some(id => ['epic', 'legendary'].includes(WORDS[id]?.rarity));
-    const drawPool = hasEarlyHighRarity
+    const hasCreatureChoice = state.rewards.some(id => CREATURE_WORDS.includes(id));
+    let drawPool = hasEarlyHighRarity
       ? pool.filter(id => !['epic', 'legendary'].includes(WORDS[id]?.rarity))
       : pool;
+    if (hasCreatureChoice) {
+      const filtered = drawPool.filter(id => !CREATURE_WORDS.includes(id));
+      drawPool = filtered.length ? filtered : drawPool;
+    }
     const word = drawReward(state, drawPool.length ? drawPool : pool);
     state.rewards.push(word);
     pool.splice(pool.indexOf(word), 1);
@@ -4486,9 +4566,12 @@ export function upgradeWordCard(original, wordId, mode = 'stat', options = {}) {
   if (p.gold < goldCost) {
     throw new Error(`ทองไม่พอสำหรับการตีบวก · ต้องใช้ ${goldCost} ทอง (มีอยู่ ${p.gold} ทอง)`);
   }
+  const material = options.materialId === null ? null : getCardUpgradeMaterial(p, options.materialId);
+  if (options.materialId !== undefined && options.materialId !== null && !material) {
+    throw new Error('ไม่มีไอเทมช่วยตีบวกที่เลือกแล้ว');
+  }
   p.gold -= goldCost;
 
-  const material = getCardUpgradeMaterial(p);
   const usedStone = Boolean(material);
   if (material) {
     p[material.source].splice(material.index, 1);
@@ -4566,12 +4649,12 @@ export function chooseBlessingAndProceed(original, blessingId, targetRoomIndex =
   p.blessings ??= [];
   if (!p.blessings.includes(blessingId)) {
     p.blessings.push(blessingId);
-  }
-  if (blessingId === 'blessing_vitality') {
-    p.maxHp += 4;
-    p.hp = Math.min(p.maxHp, p.hp + 10);
-  } else if (blessingId === 'blessing_fortune') {
-    p.gold = (p.gold ?? 0) + 12;
+    if (blessingId === 'blessing_vitality') {
+      p.maxHp += 4;
+      p.hp = Math.min(p.maxHp, p.hp + 10);
+    } else if (blessingId === 'blessing_fortune') {
+      p.gold = (p.gold ?? 0) + 12;
+    }
   }
   const destRoom = targetRoomIndex ?? state.pendingTargetRoom ?? Math.min(state.rooms.length - 1, Math.max(state.highestRoom ?? 0, state.room));
   state.room = destRoom;
@@ -4805,7 +4888,7 @@ export function useBattleItem(original, beltIndex) {
       recordClearedFloorProgress(state, state.room);
       state.highestRoom = Math.max(state.highestRoom ?? 0, Math.min(state.rooms.length - 1, state.room + 1));
       if (dropsCard) {
-        if (!isBossRoom(state) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
+        if ((!isBossRoom(state) || getFloorInfo(state.room, state.rooms.length).floor <= 4) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
         makeRewards(state);
       } else if (revisit && (state.replayReturn || isSanctuaryUnlocked(state))) {
         summary.roomRecovery = recoverAfterRoom(state);
@@ -4894,29 +4977,29 @@ export function useBattleItem(original, beltIndex) {
     p.shield = makeShield([...shieldLayers(p.shield), { hp: 6, expires: state.turn + 1, effect: null, triggered: false }]);
     effectText = 'บดผลึกโล่ฉุกเฉิน · กางโล่เวทป้องกัน +6 หน่วยทันที!';
   } else if (itemId === 'coral_barrier_tome') {
-    p.shield = { layers: [20], expires: state.turn + 1, effect: null, triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 20, expires: state.turn + 1, effect: null, triggered: false }]);
     effectText = 'เปิดคัมภีร์ปะการังศิลา · กางกำแพงปะการังป้องกัน +20 หน่วยทันที!';
   } else if (itemId === 'oceanic_bubble') {
-    p.shield = { layers: [15], expires: state.turn + 1, effect: 'water', triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 15, expires: state.turn + 1, effect: 'water', triggered: false }]);
     effectText = 'กางฟองอากาศมหาป้อง · มอบโล่ดูดซับ +15 ดาเมจ!';
   } else if (itemId === 'obsidian_armor_flask') {
-    p.shield = { layers: [25], expires: state.turn + 1, effect: 'earth', triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 25, expires: state.turn + 1, effect: 'earth', triggered: false }]);
     effectText = 'ดื่มน้ำยาผลึกออบซิเดียน · เคลือบเกราะหินดำมอบโล่ +25 หน่วย!';
   } else if (itemId === 'galvanic_shield_generator') {
-    p.shield = { layers: [30], expires: state.turn + 1, effect: 'lightning', triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 30, expires: state.turn + 1, effect: 'lightning', triggered: false }]);
     effectText = 'เปิดเครื่องสร้างสนามแม่เหล็ก · กางบาเรียสายฟ้าป้องกัน +30 หน่วย!';
   } else if (itemId === 'titan_wall_scroll') {
-    p.shield = { layers: [40], expires: state.turn + 1, effect: 'earth', triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 40, expires: state.turn + 1, effect: 'earth', triggered: false }]);
     effectText = 'ร่ายม้วนคาถากำแพงไททัน · อัญเชิญกำแพงหินศิลาโบราณมอบโล่ +40 หน่วย!';
   } else if (itemId === 'omega_ward_prism') {
-    p.shield = { layers: [50], expires: state.turn + 1, effect: null, triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 50, expires: state.turn + 1, effect: null, triggered: false }]);
     effectText = 'ปลดปล่อยปริซึมเกราะโอเมก้า · มหาโล่ครอบคลุมร่างกาย +50 หน่วย!';
   } else if (itemId === 'frost_shield_rune') {
-    p.shield = { layers: [35], expires: state.turn + 1, effect: 'ice', triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 35, expires: state.turn + 1, effect: 'ice', triggered: false }]);
     for (const enemy of state.enemies.filter(e => e.hp > 0)) enemy.chill += 3;
     effectText = 'สลักรูนโล่น้ำแข็งศักดิ์สิทธิ์ · มอบโล่ +35 หน่วยและศัตรูหนาวจัด!';
   } else if (itemId === 'cyclone_feather') {
-    p.shield = { layers: [20], expires: state.turn + 1, effect: 'wind', triggered: false };
+    p.shield = makeShield([...shieldLayers(p.shield), { hp: 20, expires: state.turn + 1, effect: 'wind', triggered: false }]);
     openHand(state);
     effectText = 'สะบัดขนนกพายุหมุนคลั่ง · มอบโล่ +20 หน่วยและสลับการ์ดเต็มมือ!';
   } else if (itemId === 'absolute_zero_vial') {
@@ -4989,11 +5072,15 @@ export function useBattleItem(original, beltIndex) {
   return { ok: true, state, item, effectText, events, summary };
 }
 
-export const firstClimaxTurn = room => room >= FLOOR31_START_ROOM ? 8 : 7;
+export const firstClimaxTurn = room => room < 12 ? 10 : room >= FLOOR31_START_ROOM ? 8 : 7;
 export function enemyClimaxBonus(turn, room) {
   const sinceStart = turn - firstClimaxTurn(room);
   if (sinceStart < 0) return 0;
-  return 1 + Math.floor(sinceStart / (room >= FLOOR31_START_ROOM ? 2 : 1));
+  const step = (room < 12 || room >= FLOOR31_START_ROOM) ? 2 : 1;
+  let bonus = 1 + Math.floor(sinceStart / step);
+  if (room >= 200 && room < 245 && turn > 20) bonus += Math.floor((turn - 20) / 2);
+  else if (room >= 245 && turn > 22) bonus += (turn - 22) * 3;
+  return bonus;
 }
 
 export function intent(enemy, turn, enemies = [], room = 0, instability = false) {
@@ -5092,7 +5179,7 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
     const next = Math.max(0, 88 + enemyClimaxBonus(turn + 1, room) - enemy.chill - (enemy.obscured ? 4 : 0));
     return { type: 'charge', amount: 0, shortLabel: `ชาร์จ ${next}`, label: `รวบรวมทัณฑ์นรกานต์ · เทิร์นหน้ายิงลำแสง ${next}!` };
   }
-  if (enemy.kind === 'chronos_keeper' && room === FLOOR100_BOSS_ROOM && turn % 2 === 1) {
+  if (enemy.kind === 'aeon_oracle' && room === FLOOR100_BOSS_ROOM && turn % 2 === 1) {
     const allies = enemies.filter(other => other.hp > 0 && other.id !== enemy.id);
     const target = allies.reduce((best, other) => !best || other.hp * best.maxHp < best.hp * other.maxHp
       || (other.hp * best.maxHp === best.hp * other.maxHp && other.slot < best.slot) ? other : best, null);
@@ -5170,10 +5257,10 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
     return { type: 'charge', amount: 0, label: `รวบรวมเปลวเพลิงนรกานต์ · เทิร์นหน้าเฉือน ${128 + doomBonus}!` };
   }
   if (enemy.kind === 'eternity_overlord' && turn % 4 === 3) {
-    return { type: 'charge', amount: 0, label: 'รวบรวมพลังงานกาลอวกาศนิรันดร์ · เทิร์นหน้าปลดปล่อยคลื่นทำลาย 152!' };
+    return { type: 'charge', amount: 0, label: 'รวบรวมพลังงานกาลอวกาศนิรันดร์ · เทิร์นหน้าปลดปล่อยคลื่นทำลาย 172!' };
   }
   if (enemy.kind === 'eternity_reborn' && turn % 4 === 3) {
-    return { type: 'charge', amount: 0, label: 'รวบรวมดาราจักรดับสูญ · เทิร์นหน้าซัดซูเปอร์โนวา 188!' };
+    return { type: 'charge', amount: 0, label: 'รวบรวมดาราจักรดับสูญ · เทิร์นหน้าซัดซูเปอร์โนวา 216!' };
   }
   // Phase 2 Gear Rift Tier Bosses (Tiers 20–60) charge turns
   if (enemy.kind === 'ironforge_automaton' && cycle === 2) {
@@ -5193,12 +5280,12 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
     return { type: 'charge', amount: 0, shortLabel: `ปะทุ ${next}`, label: `สะสมแรงดันปล่องภูเขาไฟ · เทิร์นหน้าปะทุ AoE ${next} + แอ่งแมกมา!` };
   }
   if (enemy.kind === 'chitin_bastion_behemoth' && turn % 4 === 3) {
-    const next = Math.max(0, scaleInstab(76) + enemyClimaxBonus(turn + 1, room) - (enemy.chill || 0) - (enemy.obscured ? 4 : 0));
+    const next = Math.max(0, scaleInstab(88) + enemyClimaxBonus(turn + 1, room) - (enemy.chill || 0) - (enemy.obscured ? 4 : 0));
     return { type: 'charge', amount: 0, shortLabel: `แผ่นดินไหว ${next}`, label: `อัดแรงสั่นสะเทือนปฐพี · เทิร์นหน้ากวาด AoE ${next}!` };
   }
   // Phase 3 Gear Rift Tier Bosses (Tiers 70–100) charge turns
   if (enemy.kind === 'storm_sovereign_drake' && turn % 4 === 3) {
-    const next = Math.max(0, scaleInstab(92) + enemyClimaxBonus(turn + 1, room) - (enemy.chill || 0) - (enemy.obscured ? 4 : 0));
+    const next = Math.max(0, scaleInstab(114) + enemyClimaxBonus(turn + 1, room) - (enemy.chill || 0) - (enemy.obscured ? 4 : 0));
     return { type: 'charge', amount: 0, shortLabel: `มหาพายุ ${next}`, label: `ชาร์จมหาพายุประจุดารา · เทิร์นหน้าฟาดสายฟ้า AoE ${next}!` };
   }
   if (enemy.kind === 'void_kraken_leviathan' && turn % 4 === 3) {
@@ -5211,7 +5298,7 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
   }
   if (enemy.kind === 'eternity_armory_god' && turn % 4 === 3) {
     const bossPhase = enemy.hp <= ARMORY_GOD_PHASE_THRESHOLDS[1] ? 3 : enemy.hp <= ARMORY_GOD_PHASE_THRESHOLDS[0] ? 2 : 1;
-    const rawNext = bossPhase === 3 ? 156 : bossPhase === 2 ? 132 : 118;
+    const rawNext = bossPhase === 3 ? 220 : bossPhase === 2 ? 192 : 176;
     const next = Math.max(0, scaleInstab(rawNext) + enemyClimaxBonus(turn + 1, room) - (enemy.chill || 0) - (enemy.obscured ? 4 : 0));
     return { type: 'charge', amount: 0, shortLabel: `พิพากษา ${next}`, label: `รวบรวมคลังศาสตรานิรันดร์ (เฟส ${bossPhase}/3) · เทิร์นหน้ากวาด AoE ${next}!` };
   }
@@ -5280,12 +5367,12 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
     base = 88;
   }
   else if (enemy.kind === 'eternity_overlord') {
-    if (turn % 4 === 0) base = 152;
-    else if (turn % 4 === 2) base = 82;
+    if (turn % 4 === 0) base = 172;
+    else if (turn % 4 === 2) base = 96;
   }
   else if (enemy.kind === 'eternity_reborn') {
-    if (turn % 4 === 0) base = 188;
-    else if (turn % 4 === 2) base = 112;
+    if (turn % 4 === 0) base = 216;
+    else if (turn % 4 === 2) base = 130;
   }
   else if (enemy.kind === 'ironforge_automaton' && cycle === 0) {
     base = 20;
@@ -5301,12 +5388,12 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
     else if (turn % 4 === 2) base = 44;
   }
   else if (enemy.kind === 'chitin_bastion_behemoth') {
-    if (turn % 4 === 0) base = 76;
-    else if (turn % 4 === 2) base = 42;
+    if (turn % 4 === 0) base = 88;
+    else if (turn % 4 === 2) base = 52;
   }
   else if (enemy.kind === 'storm_sovereign_drake') {
-    if (turn % 4 === 0) base = (enemy.groundedUntil ?? 0) >= turn ? 62 : 92;
-    else if (turn % 4 === 2) base = 66;
+    if (turn % 4 === 0) base = (enemy.groundedUntil ?? 0) >= turn ? 78 : 114;
+    else if (turn % 4 === 2) base = 86;
   }
   else if (enemy.kind === 'void_rift_tentacle' && cycle === 0) {
     base = 44;
@@ -5324,9 +5411,9 @@ export function intent(enemy, turn, enemies = [], room = 0, instability = false)
   }
   else if (enemy.kind === 'eternity_armory_god') {
     const bossPhase = enemy.hp <= ARMORY_GOD_PHASE_THRESHOLDS[1] ? 3 : enemy.hp <= ARMORY_GOD_PHASE_THRESHOLDS[0] ? 2 : 1;
-    if (turn % 4 === 0) base = bossPhase === 3 ? 156 : bossPhase === 2 ? 132 : 118;
-    else if (turn % 4 === 2) base = bossPhase === 3 ? 124 : bossPhase === 2 ? 104 : 98;
-    else base = bossPhase === 3 ? 114 : bossPhase === 2 ? 96 : 94;
+    if (turn % 4 === 0) base = bossPhase === 3 ? 220 : bossPhase === 2 ? 192 : 176;
+    else if (turn % 4 === 2) base = bossPhase === 3 ? 172 : bossPhase === 2 ? 152 : 142;
+    else base = bossPhase === 3 ? 158 : bossPhase === 2 ? 140 : 132;
   }
   const loomAllies = enemy.kind === 'loom_sovereign' && room === FLOOR50_BOSS_ROOM && cycle === 2
     ? enemies.filter(other => other.hp > 0 && other.id !== enemy.id).length : 0;

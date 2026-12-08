@@ -1,6 +1,7 @@
 import { WORDS, BATTLE_LIMITED_WORDS, CREATURE_WORDS, elementFamily, fireShieldLayers, SECOND_TIER_ELEMENTS, FUSED_ELEMENTS, ELEMENT_VULNERABILITY, ELEMENT_SECONDARY_VULNERABILITY, ELEMENT_LABELS, ELEMENT_GLYPHS, ELEMENT_ICONS } from '../words.js';
 import {
   getHandLimit,
+  getCardUpgradeLevel,
   battleSpellCost,
   isAscensionActive,
   getMaxMana,
@@ -25,8 +26,6 @@ import {
   firstClimaxTurn,
   enemyClimaxBonus,
   getFloorInfo,
-  getFloorStartRoom,
-  isSanctuaryFloorUnlocked,
   isSanctuaryUnlocked,
   isSanctuary9Unlocked,
   isSanctuaryPost10Unlocked,
@@ -39,11 +38,12 @@ import {
 } from '../run.js';
 import { estimateWordCost } from '../combat.js';
 import { icon } from '../icons.js';
+import { renderTowerMap } from './tower-map.js';
 import { RIFT_EXPOSED_BONUS, isRiftBossExposed } from '../upper-tower.js';
 import { MIDDLE_ENEMIES } from '../middle-tower.js';
 import { getBattleStory } from '../story.js';
 import { getSummonHudLayout } from '../render.js';
-import { resolveBossArt } from '../boss-art-v2.js';
+import { resolveContextBossArt } from '../boss-art-v2.js';
 import { resolveBossLayer } from '../boss-sizes.js';
 import { ENEMY_TRAITS } from '../enemy-traits.js';
 import { canFormCardsInHand, canFormPhraseInHand, describeFormulaEffect } from '../combos.js';
@@ -56,6 +56,34 @@ import {
   playingCardFace,
 } from './dom.js';
 import { renderPlayerHp, renderPlayerMana } from './battle-fx.js';
+import { getArcaneCardRenderer } from './card-art.js';
+
+let arcaneCardFrame = 0;
+let lastArcaneCardFrame = 0;
+function drawArcaneCards(motion = true) {
+  const renderer = getArcaneCardRenderer();
+  if (!renderer) return;
+  const now = performance.now();
+  document.querySelectorAll('#word-bank .arcane-art[data-word]').forEach(canvas => {
+    const box = canvas.getBoundingClientRect();
+    if (box.width && box.height && box.bottom > 0 && box.top < innerHeight) {
+      renderer.draw(canvas, { id: canvas.dataset.word, rarity: canvas.dataset.rarity, level: Number(canvas.dataset.level), time: now, motion });
+    }
+  });
+  if (motion && !document.hidden && !arcaneCardFrame) {
+    const tick = () => {
+      arcaneCardFrame = 0;
+      if (document.hidden || $('battle-view')?.hidden || !$('battle-view')?.classList.contains('hud-v3')) return;
+      if (performance.now() - lastArcaneCardFrame < 90) {
+        arcaneCardFrame = requestAnimationFrame(tick);
+        return;
+      }
+      lastArcaneCardFrame = performance.now();
+      drawArcaneCards(true);
+    };
+    arcaneCardFrame = requestAnimationFrame(tick);
+  }
+}
 
 export function renderTurnLabel(state) {
   const el = $('turn-label');
@@ -74,7 +102,7 @@ export function renderTurnLabel(state) {
     const warn = step >= climaxTurn - 2 && filled;
     return `<i class="turn-pip ${filled ? 'filled' : ''} ${current ? 'current' : ''} ${warn ? 'warn' : ''}"></i>`;
   }).join('') + `<i class="turn-pip climax-pip ${climaxBonus > 0 ? 'active' : turnsUntilClimax === 1 ? 'imminent' : ''}"></i>`;
-  const frequency = state.room >= FLOOR31_START_ROOM ? 'ทุก 2 เทิร์น' : 'ทุกเทิร์น';
+  const frequency = (state.room < 12 || state.room >= FLOOR31_START_ROOM) ? 'ทุก 2 เทิร์น' : 'ทุกเทิร์น';
   let statusText = `ศัตรูคลั่งเทิร์น ${climaxTurn}`;
   let titleText = `เทิร์น ${turn} · ศัตรูเริ่มคลั่งเทิร์น ${climaxTurn} และโจมตีแรงขึ้น 1 หน่วย ${frequency}`;
   if (turnsUntilClimax === 2) {
@@ -83,7 +111,11 @@ export function renderTurnLabel(state) {
     statusText = 'เทิร์นหน้าศัตรูโจมตีแรงขึ้น';
   } else if (climaxBonus > 0) {
     statusText = `ศัตรูคลั่ง +${climaxBonus}`;
-    titleText = `ศัตรูโจมตีแรงขึ้น +${climaxBonus} หน่วย · เพิ่ม +1 ${frequency}`;
+    titleText = (state.room >= 245 && turn >= 22)
+      ? `ศัตรูโจมตีแรงขึ้น +${climaxBonus} หน่วย · เร่งคลั่งอนันตกาล +3/เทิร์น`
+      : (state.room >= 200 && turn >= 20)
+        ? `ศัตรูโจมตีแรงขึ้น +${climaxBonus} หน่วย · เร่งคลั่ง +2 ทุก 2 เทิร์น`
+        : `ศัตรูโจมตีแรงขึ้น +${climaxBonus} หน่วย · เพิ่ม +1 ${frequency}`;
   }
   if (ascendedTurn) {
     statusText = 'จุติ +10 · ร่ายฟรี';
@@ -95,118 +127,7 @@ export function renderTurnLabel(state) {
 }
 
 export function renderRoomTrack(state, busy) {
-  const trackEl = $('room-track');
-  if (!trackEl || !state) return;
-  const cleared = state.clearedRooms ?? [];
-  const rewardedBosses = state.rewardedBossRooms ?? [];
-  const highest = Math.max(state.highestRoom ?? 0, state.room);
-  const activeFloorInfo = state.phase === 'battle' ? getFloorInfo(state.room, state.rooms.length) : null;
-  const currentSanctuaryFloor = state.phase === 'sanctuary' ? (state.sanctuaryFloor ?? 4) : null;
-
-  const renderFloorCluster = floorNum => {
-    const startIdx = getFloorStartRoom(floorNum);
-    const roomCount = getFloorInfo(startIdx, state.rooms.length).perFloor;
-    const nodes = Array.from({ length: roomCount }, (_, subOffset) => {
-      const idx = startIdx + subOffset;
-      if (idx >= state.rooms.length) return '';
-      const info = getFloorInfo(idx, state.rooms.length);
-      const isCurrent = state.phase === 'battle' && idx === state.room;
-      const isCleared = cleared.includes(idx);
-      const isUnlocked = idx <= highest || isCleared;
-      const stateCls = isCurrent ? 'current' : isCleared ? 'done' : isUnlocked ? 'unlocked' : 'locked';
-      const nodeLabel = info.isBoss ? `บอส ${floorNum}★` : info.code;
-      const roomName = info.title;
-      const alreadyGotBossCard = rewardedBosses.includes(idx);
-      const titleText = isCleared
-        ? `${roomName} · ผ่านแล้ว (คลิกเพื่อวนกลับไปซ้ำ: ทอง/EXP เหลือ 20%${info.isBoss ? ' · บอสไม่ดรอปการ์ดคำซ้ำ' : ''})`
-        : isCurrent
-          ? `ตำแหน่งปัจจุบัน: ${roomName}`
-          : isUnlocked
-            ? `${roomName} · คลิกเพื่อเดินทางไปห้องนี้${info.isBoss && alreadyGotBossCard ? ' (รับการ์ดแล้ว · ดรอปทอง/EXP)' : ''}`
-            : `${roomName} · ต้องผ่านห้องก่อนหน้าเพื่อปลดล็อก`;
-      return `<button type="button" class="room-node ${stateCls} ${info.isBoss ? 'boss-node' : ''}" data-revisit-room="${idx}" ${!isUnlocked || busy ? 'disabled' : ''} ${isCurrent ? 'aria-current="step"' : ''} title="${titleText}" aria-label="${titleText}"><span class="room-code">${nodeLabel}</span>${isCleared && !isCurrent ? '<i class="room-check">✓</i>' : ''}</button>`;
-    }).join('');
-    return `<div class="floor-cluster ${activeFloorInfo?.floor === floorNum ? 'active-floor' : ''}"><span class="floor-cluster-label">ชั้น ${floorNum}${roomCount > 1 ? ` <small>(${roomCount - 1} ย่อย+1 บอส)</small>` : ''}</span><div class="floor-cluster-nodes">${nodes}</div></div>`;
-  };
-
-  const renderSanctuaryCluster = (floorKey, shortLabel, lockedLabel, unlocked, titleUnlocked, titleLocked, clusterTitle, clusterSub) => {
-    const cls = currentSanctuaryFloor === floorKey ? 'current' : unlocked ? 'unlocked' : 'locked';
-    const title = unlocked ? titleUnlocked : titleLocked;
-    const label = unlocked ? shortLabel : lockedLabel;
-    return `<div class="floor-cluster sanctuary-cluster ${currentSanctuaryFloor === floorKey ? 'active-floor' : ''}"><span class="floor-cluster-label">${clusterTitle} <small>(${clusterSub})</small></span><div class="floor-cluster-nodes"><button type="button" class="room-node sanctuary-node ${cls}" data-enter-sanctuary="${floorKey}" ${!unlocked || busy ? 'disabled' : ''} title="${title}" aria-label="${title}">${label}</button></div></div>`;
-  };
-
-  const zoneParts = [];
-  const totalZones = Math.ceil(state.rooms.length / 25);
-  for (let d = 0; d < totalZones; d++) {
-    const baseFloor = d * 10;
-    // 1-4
-    for (let f = 1; f <= 4; f++) {
-      const floorNum = baseFloor + f;
-      const startIdx = getFloorStartRoom(floorNum);
-      if (startIdx < state.rooms.length) zoneParts.push(renderFloorCluster(floorNum));
-    }
-    // Mid sanctuary: baseFloor + 5
-    const midSanct = baseFloor + 5;
-    const midBoundary = d * 25 + 11;
-    if (midBoundary < state.rooms.length) {
-      const unlocked = isSanctuaryFloorUnlocked(state, midSanct);
-      zoneParts.push(renderSanctuaryCluster(
-        midSanct,
-        `🏕 ชั้นพัก ${midSanct}`,
-        `🔒 ชั้น ${midSanct} (ผ่าน ${baseFloor + 1}–${baseFloor + 4})`,
-        unlocked,
-        `เดินทางไปชั้นที่ ${midSanct}: ชั้นพักจอมเวท & ร้านค้าเวทมนตร์ (แพ้ในชั้น ${baseFloor + 6}–${baseFloor + 9} จะร่วงกลับมาพักที่นี่)`,
-        `🔒 ชั้นที่ ${midSanct} (ชั้นพัก) · ต้องผ่านด่านชั้น ${baseFloor + 1}–${baseFloor + 4} ให้ครบก่อนจึงจะเข้าได้`,
-        `ชั้น ${midSanct}`,
-        'ชั้นพัก',
-      ));
-    }
-    // 6-9
-    for (let f = 6; f <= 9; f++) {
-      const floorNum = baseFloor + f;
-      const startIdx = getFloorStartRoom(floorNum);
-      if (startIdx < state.rooms.length) zoneParts.push(renderFloorCluster(floorNum));
-    }
-    // Pre-boss sanctuary: `pre${baseFloor + 10}`
-    const bossFloor = baseFloor + 10;
-    const preBossKey = `pre${bossFloor}`;
-    const preBoundary = d * 25 + 23;
-    if (preBoundary < state.rooms.length) {
-      const unlocked = isSanctuaryFloorUnlocked(state, preBossKey);
-      zoneParts.push(renderSanctuaryCluster(
-        preBossKey,
-        `🏕 จุดพักก่อนบอส ${bossFloor}`,
-        `🔒 พักก่อนบอส ${bossFloor}`,
-        unlocked,
-        `เดินทางไปจุดพักก่อนท้าทายบอสใหญ่ชั้น ${bossFloor} (แพ้บอสจะร่วงกลับมาพักที่นี่)`,
-        `🔒 จุดพักก่อนบอสใหญ่ชั้น ${bossFloor} · ต้องผ่านด่านชั้น ${baseFloor + 6}–${baseFloor + 9} ให้สำเร็จก่อน`,
-        `ก่อนบอส ${bossFloor}`,
-        'จุดพัก',
-      ));
-    }
-    // Major Boss Floor: bossFloor
-    const bossRoom = d * 25 + 24;
-    if (bossRoom < state.rooms.length) {
-      zoneParts.push(renderFloorCluster(bossFloor));
-    }
-    // Post-boss sanctuary: `post${bossFloor}`
-    if (bossRoom < state.rooms.length) {
-      const postBossKey = `post${bossFloor}`;
-      const unlocked = isSanctuaryFloorUnlocked(state, postBossKey);
-      zoneParts.push(renderSanctuaryCluster(
-        postBossKey,
-        `🏕 พักหลังบอส ${bossFloor}`,
-        `🔒 พักหลังบอส ${bossFloor}`,
-        unlocked,
-        `จุดพักพิเศษหลังพิชิตบอสใหญ่ชั้น ${bossFloor}`,
-        `🔒 จุดพักหลังบอส ${bossFloor} · ต้องพิชิตบอสใหญ่ชั้น ${bossFloor} เพื่อเปิดจุดพักนี้`,
-        `หลังบอส ${bossFloor}`,
-        'จุดพักพิเศษ',
-      ));
-    }
-  }
-  trackEl.innerHTML = zoneParts.join('');
+  if (!$('tools-map')?.hidden) renderTowerMap($('room-track'), state, busy);
 }
 
 export function updateInventoryNavBadge(state) {
@@ -261,7 +182,7 @@ export function syncRpgResourceBar(ctx, levelUpRewards, nextExpForLevel) {
     $('gold-value').dataset.gold = String(p.gold);
   }
   if ($('sanctuary-shop-gold')) {
-    $('sanctuary-shop-gold').textContent = `💰 ${p.gold} ทอง`;
+    $('sanctuary-shop-gold').textContent = `${p.gold} ทอง`;
     $('sanctuary-shop-gold').dataset.gold = String(p.gold);
   }
   if ($('sanctuary-forge-gold')) {
@@ -351,9 +272,14 @@ function intentIconHtml(action) {
 export function renderEnemies({ state, battlefield, targetId, busy }, forecast) {
   const xPositions = battlefield.positions();
   const positions = new Map(state.enemies.map((enemy, index) => [enemy.id, xPositions[index]]));
+  const resolveEnemyBossV2Art = kind => (
+    typeof battlefield?.resolveContextBossArt === 'function'
+      ? battlefield.resolveContextBossArt(kind)
+      : resolveContextBossArt(kind, state, battlefield?.bossVisuals, FLOOR100_BOSS_ROOM)
+  );
   const visibleEnemies = [...state.enemies].sort((a, b) => a.slot - b.slot).filter(enemy => enemy.hp > 0);
   const isRearBossEncounter = visibleEnemies.some(
-    enemy => resolveBossArt(enemy.kind, battlefield?.bossVisuals) && resolveBossLayer(enemy.kind, battlefield?.bossVisuals) === 'rear',
+    enemy => resolveEnemyBossV2Art(enemy.kind) && resolveBossLayer(enemy.kind, battlefield?.bossVisuals) === 'rear',
   );
   const rearMinionTotal = isRearBossEncounter ? visibleEnemies.filter(e => !ENEMIES[e.kind]?.isBoss).length : 0;
   const hudEl = $('major-boss-hud');
@@ -576,7 +502,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
       : positions.get(enemy.id);
     const cardY = isRearMinion ? 98 : (ENEMIES[enemy.kind]?.isBoss ? 42 : 56);
     const hpPct = `${Math.max(0, Math.min(100, enemy.hp / enemy.maxHp * 100))}%`;
-    const isBossV2Hud = Boolean(hudEl && resolveBossArt(enemy.kind, battlefield?.bossVisuals));
+    const isBossV2Hud = Boolean(hudEl && resolveEnemyBossV2Art(enemy.kind));
     if (isBossV2Hud) {
       hudCards.push(`<button type="button" id="target-${enemy.id}" class="major-boss-hud enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" data-target="${enemy.id}" aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${enemy.ward}"><span class="major-boss-hud-title"><strong>${escape(base.name)}</strong><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span></span><span class="major-boss-hud-hp"><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span></span><span class="enemy-info">${badges.join('')}</span></button>`);
     } else {
@@ -590,25 +516,13 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
   }
   $('enemy-list').innerHTML = cardHtml.join('');
 
-  if (state.player?.summon && state.player.summon.hp > 0) {
+  const summonPanel = $('summon-panel');
+  const summonHtml = state.player?.summon?.hp > 0
+    ? renderSummonCardHtml(state.player.summon, battlefield?.summonVisuals) : '<div class="hud-empty">ยังไม่มีผู้พิทักษ์</div>';
+  if ($('battle-view')?.classList.contains('hud-v3') && summonPanel) summonPanel.innerHTML = summonHtml;
+  else if (state.player?.summon && state.player.summon.hp > 0) {
     const list = $('enemy-list');
-    list.innerHTML = renderSummonCardHtml(state.player.summon, {
-      dragonV2: Boolean(battlefield?.summonVisuals?.dragonV2),
-      phoenixV2: Boolean(battlefield?.summonVisuals?.phoenixV2),
-      hydraV2: Boolean(battlefield?.summonVisuals?.hydraV2),
-      behemothV2: Boolean(battlefield?.summonVisuals?.behemothV2),
-      krakenV2: Boolean(battlefield?.summonVisuals?.krakenV2),
-      gargoyleV2: Boolean(battlefield?.summonVisuals?.gargoyleV2),
-      skeletonV2: Boolean(battlefield?.summonVisuals?.skeletonV2),
-      eagleV2: Boolean(battlefield?.summonVisuals?.eagleV2),
-      birdV2: Boolean(battlefield?.summonVisuals?.birdV2),
-      batV2: Boolean(battlefield?.summonVisuals?.batV2),
-      hornetV2: Boolean(battlefield?.summonVisuals?.hornetV2),
-      wolfV2: Boolean(battlefield?.summonVisuals?.wolfV2),
-      sirenV2: Boolean(battlefield?.summonVisuals?.sirenV2),
-      golemV2: Boolean(battlefield?.summonVisuals?.golemV2),
-      sizeV2: Boolean(battlefield?.summonVisuals?.sizeV2),
-    }) + list.innerHTML;
+    list.innerHTML = renderSummonCardHtml(state.player.summon, battlefield?.summonVisuals) + list.innerHTML;
     positionSummonCard(list);
   }
 }
@@ -896,7 +810,7 @@ export function renderQuickCombos(ctx, parsed, knownSpell = false) {
   }).join('')}</div>`;
 }
 
-export function renderWordBank({ state, words, busy }) {
+export function renderWordBank({ state, words, busy, settings }) {
   const { hand } = state.player;
   const handLimit = getHandLimit(state.player);
   $('hand-count').textContent = `ในมือ ${hand.length}/${handLimit}`;
@@ -937,19 +851,28 @@ export function renderWordBank({ state, words, busy }) {
     const inUse = words.filter(w => w === id).length;
     const available = count - inUse;
     const extraCopies = Math.min(3, Math.max(0, count - 1));
+    const hudV3 = $('battle-view')?.classList.contains('hud-v3');
     const stackSheets = Array.from({ length: extraCopies }, (_, i) => {
       const layerNum = extraCopies - i;
       const isAvailSheet = layerNum < available;
-      return `<span class="card-stack-sheet stack-layer-${layerNum} ${isAvailSheet ? 'sheet-avail' : 'sheet-used'}" aria-hidden="true"><span class="sheet-inner"><span class="sheet-corner"><span class="corner-icon">${icon(id)}</span><span class="corner-name">${word.label}</span></span></span></span>`;
+      return hudV3
+        ? `<canvas class="arcane-art card-stack-sheet stack-layer-${layerNum} ${isAvailSheet ? 'sheet-avail' : 'sheet-used'}" data-word="${id}" data-rarity="${word.rarity ?? 'common'}" data-level="${getCardUpgradeLevel(state, id)}" aria-hidden="true"></canvas>`
+        : `<span class="card-stack-sheet stack-layer-${layerNum} ${isAvailSheet ? 'sheet-avail' : 'sheet-used'}" aria-hidden="true"><span class="sheet-inner"><span class="sheet-corner"><span class="corner-icon">${icon(id)}</span><span class="corner-name">${word.label}</span></span></span></span>`;
     }).join('');
     const copyPips = Array.from({ length: count }, (_, i) => `<i class="copy-pip ${i < available ? 'avail' : 'used'}"></i>`).join('');
     const countBadge = `<span class="card-copies ${count > 1 ? 'is-stacked' : ''}" title="พร้อมใช้ ${available} จาก ${count} ใบ"><span class="copy-pips" aria-hidden="true">${copyPips}</span><span class="copy-count ${available <= 0 ? 'zero' : ''}">${available > 0 ? `×${available}` : `ในแท่น ${inUse}`}</span></span>`;
     const offset = totalTypes > 1 ? idx - mid : 0;
     const fanAngle = (offset * 1.6).toFixed(2);
     const fanLift = (Math.abs(offset) * 2.5).toFixed(1);
+    const art = `<canvas class="arcane-art" data-word="${id}" data-rarity="${word.rarity ?? 'common'}" data-level="${getCardUpgradeLevel(state, id)}" aria-hidden="true"></canvas>`;
+    const face = playingCardFace(state, id, { headerRight: countBadge, battle: true, showInspector: false });
+    if (hudV3) {
+      return `<div class="word-item lab-card-shell playing-card word-${id} ${rarityClass(word)} ${meta.roleClass} ${count > 1 ? 'has-stack' : ''} ${available <= 0 ? 'depleted' : ''} ${inUse > 0 && available > 0 ? 'partially-used' : ''}" data-copies="${Math.min(4, Math.max(1, available))}" data-total-copies="${count}" style="--fan-angle:${fanAngle}deg;--fan-lift:${fanLift}px">${stackSheets}<button id="word-${id}" class="word-add hud-card" data-word="${id}" data-drag-word="${id}" aria-label="เพิ่ม ${word.label} ลงช่องคาถา · พร้อมใช้ ${available} จาก ${count}" ${busy || overflow > 0 || available <= 0 ? 'disabled' : ''}>${art}${face}</button><button type="button" class="lab-card-info" data-card-detail="${id}" aria-label="ดูรายละเอียดการ์ด ${word.label}" title="ดูรายละเอียด"><span>i</span></button><button class="drag-handle" data-drag-word="${id}" tabindex="-1" aria-label="ลากคำ ${word.label}" ${busy || overflow > 0 || available <= 0 ? 'disabled' : ''}></button></div>`;
+    }
     return `<div class="word-item playing-card word-${id} ${rarityClass(word)} ${meta.roleClass} ${count > 1 ? 'has-stack' : ''} ${available <= 0 ? 'depleted' : ''} ${inUse > 0 && available > 0 ? 'partially-used' : ''}" data-copies="${Math.min(4, Math.max(1, available))}" data-total-copies="${count}" style="--fan-angle:${fanAngle}deg;--fan-lift:${fanLift}px">${stackSheets}<button id="word-${id}" class="word-add" data-word="${id}" data-drag-word="${id}" ${busy || overflow > 0 ? 'disabled' : ''}>${playingCardFace(state, id, { headerRight: countBadge, battle: true })}</button><button class="drag-handle" data-drag-word="${id}" tabindex="-1" aria-label="ลากคำ ${word.label}" ${busy || overflow > 0 ? 'disabled' : ''}></button></div>`;
   }).join('');
   bank.scrollLeft = scrollLeft;
+  if ($('battle-view')?.classList.contains('hud-v3')) drawArcaneCards(!settings?.reducedMotion);
   if (!busy && overflow > 0) {
     try {
       $('battle-tools').close();
@@ -1054,7 +977,11 @@ export function renderForecast({ state, words, busy }, parsed, forecast, knownSp
     ? `บัพธาตุ ${s.buffApplied.families.map(f => ELEMENT_LABELS[f] ?? f).join('+')} +${s.buffApplied.pct}%${s.buffApplied.pierce ? ` เจาะ+${s.buffApplied.pierce}` : ''} (${s.buffApplied.turns} เทิร์น)`
     : '';
   const details = [
-    s.ascended ? 'จุติ · การ์ด +10 · ใช้ 0 มานา' : `ใช้ ${s.cost} มานา`,
+    (s.ascended && isAscensionActive(state))
+      ? 'จุติ · การ์ด +10 · ใช้ 0 มานา'
+      : state.permanentAscensionFree
+        ? `จุติถาวร · การ์ด +10 · ใช้ ${s.cost} มานา (ลด 50%)`
+        : `ใช้ ${s.cost} มานา`,
     s.lightPenalty ? `เบา · พลัง −${s.lightPenalty}%${s.lightPierce ? ` · เจาะเกราะ +${s.lightPierce}` : ''}` : '',
     s.manaRestored ? `เติมมานา +${s.manaRestored}` : '',
     s.manaRefunded ? `คืนมานา +${s.manaRefunded}` : '',

@@ -54,9 +54,9 @@ export const CREATURE_WORDS = Object.freeze(Object.keys(CREATURE_STATS));
 export const WORDS = Object.freeze({
   shot: { label: 'ลูก', glyph: '●', description: 'ยิงกระสุนเดี่ยวใส่เป้าหมาย พลัง 100% ตามธาตุ (ม่านกันได้) · ต่อท้ายด้วยธาตุ', formula: '1 มานา + ค่าธาตุ' },
   spear: { label: 'หอก', glyph: '➶', description: 'แทงทะลุ 2 ช่องในแนวเดียวกัน ตัวหน้าโดน 80% ตัวหลังโดน 50% · ม่านกันแยกตัว', formula: '1 มานา + ค่าธาตุ · หน้า 80% / หลัง 50%' },
-  axe: { label: 'ขวาน', glyph: '⚒', description: 'จามเป้าเดี่ยวด้วยพลัง 80% ข้ามเกราะทั้งหมด (ม่านกันได้) · ต่อท้ายด้วยธาตุ', formula: '1 มานา + ค่าธาตุ · พลัง 80% · ข้ามเกราะ' },
+  axe: { label: 'ขวาน', glyph: '⚒', description: 'จามเป้าเดี่ยวด้วยพลัง 90% ข้ามเกราะทั้งหมด (ม่านกันได้) · ต่อท้ายด้วยธาตุ', formula: '1 มานา + ค่าธาตุ · พลัง 90% · ข้ามเกราะ' },
   light: { label: 'เบา', glyph: '⌁', description: 'ลดค่าร่ายคาถาโจมตีลง 1 มานา (ขั้นต่ำ 1) แลกกับดาเมจลดลง 25% ก่อนคิดเกราะ · วางเป็นคำที่ 3 ต่อท้าย [รูปทรง + ธาตุ]', formula: 'รูปทรง ธาตุ เบา · −1 มานา · พลัง −25%' },
-  delay: { label: 'หน่วง', glyph: '⌛', cost: 2, shieldHp: 4, description: 'กางโล่ 4 หน่วย 1 ชั้นที่ต้นเทิร์นถัดไป (ชั้นโล่อยู่ได้ 2 เทิร์น) · เฉพาะวลี “หน่วง โล่” (2 มานา)', formula: 'หน่วง โล่ · 2 มานา · ต้นเทิร์นหน้ากางโล่ 4' },
+  delay: { label: 'หน่วง', glyph: '⌛', cost: 2, shieldHp: 8, description: 'กางโล่ 8 หน่วย 1 ชั้นที่ต้นเทิร์นถัดไป (ชั้นโล่อยู่ได้ 2 เทิร์น) · เฉพาะวลี “หน่วง โล่” (2 มานา)', formula: 'หน่วง โล่ · 2 มานา · ต้นเทิร์นหน้ากางโล่ 8' },
   fire: { label: 'ไฟ', glyph: '♨', damage: 10, cost: 2, description: 'โจมตีธาตุไฟพลัง 10 ทันที (ชนะน้ำแข็ง +25% / แพ้น้ำ -20%) · 2 มานา', formula: 'พลัง 10 · 2 มานา' },
   ice: { label: 'น้ำแข็ง', glyph: '❄', damage: 6, cost: 2, description: 'โจมตีธาตุน้ำแข็งพลัง 6 และลดพลังโจมตีครั้งถัดไปของเป้าหมาย 4 หน่วย (ชนะลม +25% / แพ้ไฟ -20%) · 2 มานา', formula: 'พลัง 6 · ลดโจมตี 4 · 2 มานา' },
   lightning: { rarity: 'common', label: 'สายฟ้า', glyph: 'ϟ', damage: 8, cost: 2, description: 'โจมตีธาตุสายฟ้าพลัง 8 ข้ามเกราะ 2 หน่วย (เป้าเปียกแรงขึ้น +2, ชนะน้ำ +25% / แพ้ดิน -20%) · 2 มานา', formula: 'พลัง 8 · เจาะเกราะ 2 · 2 มานา' },
@@ -71,7 +71,7 @@ export const WORDS = Object.freeze({
   vayu: { rarity: 'special', label: 'วายุ', glyph: '≋', damage: 14, cost: 5, description: 'โจมตีวายุพลัง 14 ผลักเป้าหมายถอย 1 ช่อง หากชนศัตรูหรือชนขอบเกิดดาเมจกระแทกทะลุเกราะ 6 (ชนศัตรูโดนทั้งคู่) · 5 มานา', formula: 'พลัง 14 · ผลัก 1 ช่อง (กระแทก 6) · 5 มานา' },
   magma: { rarity: 'epic', label: 'แมกม่า', glyph: '♨', damage: 22, cost: 7, description: 'โจมตีแมกม่าพลัง 22 และทิ้งแอ่งไว้ หลังผู้เล่นลงมือในเทิร์นถัดไปจะปะทุใส่ช่องนั้นพลัง 6 พร้อมทุบเกราะ 2 หน่วยถาวร · 7 มานา', formula: 'พลัง 22 · แอ่งปะทุ 6 (ทุบเกราะ 2) · 7 มานา' },
   mudmire: { rarity: 'epic', label: 'บึงโคลน', glyph: '◆', damage: 18, cost: 7, description: 'โจมตีบึงโคลนพลัง 18 ทำให้เป้าหมายเปียกจนจบเทิร์นถัดไป และลดพลังโจมตีครั้งถัดไป 3 หน่วย · 7 มานา', formula: 'พลัง 18 · เปียก · ลดโจมตี 3 · 7 มานา' },
-  dust: { rarity: 'epic', label: 'ธุลี', glyph: '≋', damage: 18, cost: 7, description: 'โจมตีธุลีพลัง 18 ทุบเกราะเป้าหมาย 1 หน่วยถาวร และผลักถอย 1 ช่อง หากชนศัตรูหรือชนขอบเกิดดาเมจกระแทกทะลุเกราะ 6 (ชนศัตรูโดนทั้งคู่) · 7 มานา', formula: 'พลัง 18 · ทุบเกราะ 1 · ผลัก 1 ช่อง (กระแทก 6) · 7 มานา' },
+  dust: { rarity: 'epic', label: 'ธุลี', glyph: '≋', damage: 18, cost: 7, description: 'โจมตีธุลีพลัง 18 มอบเกราะธุลีชั่วคราว 8 หน่วย (คูณโบนัสหอคอย) ทุบเกราะเป้าหมาย 1 หน่วยถาวร และผลักถอย 1 ช่อง หากชนศัตรูหรือชนขอบเกิดดาเมจกระแทกทะลุเกราะ 6 (ชนศัตรูโดนทั้งคู่) · 7 มานา', formula: 'พลัง 18 · เกราะธุลี 8 / ทุบเกราะ 1 · ผลัก 1 ช่อง (กระแทก 6) · 7 มานา' },
   permafrost: { rarity: 'epic', label: 'เยือกศิลา', glyph: '❄', damage: 18, cost: 7, description: 'โจมตีเยือกศิลาพลัง 18 มอบเกราะชั่วคราวให้ผู้ร่าย 6 หน่วย และทำลายเกราะเป้าหมาย 2 หน่วยถาวร · 7 มานา', formula: 'พลัง 18 · เกราะ 6 / ทุบเกราะ 2 · 7 มานา' },
   magnet: { rarity: 'epic', label: 'แม่เหล็ก', glyph: 'ϟ', damage: 18, cost: 7, description: 'โจมตีแม่เหล็กพลัง 18 ข้ามเกราะ 2 หน่วย และดูดศัตรูข้างเคียงเข้ามาชนเป้าหลัก (ชนกันกระแทกทะลุเกราะ 6 ทั้งสองตัว) · 7 มานา', formula: 'พลัง 18 · ข้ามเกราะ 2 · ดูดชน 6 · 7 มานา' },
   mist: { rarity: 'epic', label: 'หมอก', glyph: '≋', damage: 18, cost: 7, description: 'โจมตีหมอกพลัง 18 ทำให้เป้าหมายเปียกจนจบเทิร์นถัดไป และบดบังลดพลังโจมตีครั้งถัดไป 4 หน่วย · 7 มานา', formula: 'พลัง 18 · เปียก · ลดโจมตี 4 · 7 มานา' },
@@ -86,23 +86,23 @@ export const WORDS = Object.freeze({
   frostvolt: { rarity: 'epic', label: 'ผลึกช็อต', glyph: '❆', damage: 20, cost: 7, description: 'โจมตีผลึกช็อตพลัง 20 ข้ามเกราะ 2 หน่วย ลดพลังโจมตีครั้งถัดไป 4 หน่วย และชิ่งสายฟ้าแช่แข็งใส่เป้าข้างเคียงพร้อมติดหนาว 4 หน่วย · 7 มานา', formula: 'พลัง 20 · ข้ามเกราะ 2 · ชิ่ง 50% · หนาว 4 · 7 มานา' },
   pair: { label: 'คู่', glyph: 'Ⅱ', description: 'ร่ายเวทสองครั้ง หรือเชื่อมสองธาตุเป็นเวทเดียว พายุระลอกสองใช้แรง 60% โล่กาง 2 ชั้น', formula: 'ร่ายสองครั้งคิดมานา ×2 · พายุ +3 · ผสานลด 1' },
   barrage: { rarity: 'legendary', label: 'กระหน่ำ', glyph: 'Ⅴ', description: 'วางไว้ท้ายสุดของคาถาโจมตีเท่านั้น (ห้ามใช้ร่วมกับคู่/ทำลายล้าง/หลุมดำ/ตาย) ปล่อยพลังนั้นซ้ำ 5 ครั้งต่อเนื่อง · ค่าร่าย ×3.5', formula: 'ท้ายประโยคเท่านั้น · โจมตี 5 ครั้ง · ค่าร่าย ×3.5' },
-  blast: { rarity: 'rare', label: 'ระเบิด', glyph: '✹', damage: 6, cost: 4, description: 'วางต้นคาถาเพื่อยิงลูกระเบิด หรือวางต่อท้ายคาถาโจมตี (+2 มานา) เพื่อระเบิดกระจายดาเมจ 50% ใส่ช่องข้างเคียง (หรือสั่งระเบิดโล่ไฟ 2 มานา)', formula: 'ร่ายเดี่ยว 4 มานา · ลูกระเบิด +1 · คำต่อท้าย +2' },
-  devastation: { rarity: 'legendary', label: 'ทำลายล้าง', glyph: '✷', cost: 5, description: 'ใช้เป็นคำสุดท้ายของคาถาโจมตีเท่านั้น (+5 มานา · ห้ามใช้ร่วมกับกระหน่ำ) เพิ่มแรงโจมตีเป็น 2 เท่าและระเบิดซ้ำครึ่งพลังในรัศมี 2 ช่อง', formula: '+5 มานา · พลัง ×2 · ระเบิดรัศมี 2 ช่อง' },
+  blast: { rarity: 'rare', label: 'ระเบิด', glyph: '✹', damage: 6, cost: 4, description: 'วางต้นคาถาเพื่อยิงลูกระเบิด หรือวางต่อท้ายคาถาโจมตี (+2 มานา) เพื่อระเบิดกระจายดาเมจ 50% ใส่ช่องข้างเคียง (หรือสั่งระเบิดโล่ไฟ/อัคคี 2 มานา แรงตามพลังโล่ที่ระเบิด · โล่ไฟ/อัคคีที่แตกเองก็ระเบิดสวนได้)', formula: 'ร่ายเดี่ยว 4 มานา · ลูกระเบิด +1 · คำต่อท้าย +2' },
+  devastation: { rarity: 'legendary', label: 'ทำลายล้าง', glyph: '✷', cost: 7, description: 'ใช้เป็นคำสุดท้ายของคาถาโจมตีเท่านั้น (+7 มานา · ห้ามใช้ร่วมกับกระหน่ำ) เพิ่มแรงโจมตีเป็น 1.65 เท่าและระเบิดซ้ำครึ่งพลังในรัศมี 2 ช่อง', formula: '+7 มานา · พลัง ×1.65 · ระเบิดรัศมี 2 ช่อง' },
   blackhole: { rarity: 'legendary', label: 'หลุมดำ', glyph: '◉', cost: 20, description: 'เลือกช่อง ดูดศัตรูทั้งหมดเข้าจุดศูนย์กลาง ชนกันกระแทก 100 ต่อตัว ทะลุเกราะและม่าน เทิร์นถัดไปยังยุบตัวทำดาเมจแท้ 300 (ช่องข้าง 150) · 20 มานา', formula: '20 มานา · กระแทก 100 · ยุบ 300 / ข้าง 150 · ทะลุเกราะ/ม่าน' },
   death: { rarity: 'legendary', label: 'ตาย', glyph: '†', cost: 10, description: 'ปลิดชีพศัตรูธรรมดา 1 ตัวทันที ทะลุเกราะและม่านทั้งหมด (หากใช้กับบอสทำดาเมจแท้ 100) ใช้สำเร็จได้ครั้งเดียวต่อศึก · 10 มานา', formula: '10 มานา · ปลิดชีพทันที / บอส 100 แท้ · ข้ามม่าน/เกราะ · ครั้งเดียวต่อศึก' },
   timestop: { rarity: 'legendary', label: 'หยุดเวลา', glyph: '◷', cost: 10, description: 'ร่ายเดี่ยวเพื่อหยุดเวลาข้ามเทิร์นศัตรู 1 รอบ แล้วต่อเทิร์นผู้เล่นทันที ใช้ได้ครั้งเดียวต่อศึก · 10 มานา', formula: '10 มานา · ข้ามรอบศัตรู 1 ครั้ง · ครั้งเดียวต่อศึก' },
   ascension: { rarity: 'legendary', label: 'จุติ', glyph: '✺', cost: 8, description: 'ร่ายเดี่ยวเพื่อเตรียมจุติ เมื่อรอดถึงเทิร์นถัดไป การ์ดบนมือเป็น +10 ชั่วคราวและร่ายฟรี 1 เทิร์น ใช้ได้ครั้งเดียวต่อศึก · 8 มานา (ลดตาม +Lv)', formula: '8 มานา (ลดตาม +Lv) · เทิร์นหน้าการ์ด +10 & ร่ายฟรี · ครั้งเดียวต่อศึก' },
   meteor: { rarity: 'epic', label: 'อุกกาบาต', glyph: '✹', cost: 9, description: 'อุกกาบาตตกแบบสุ่มตำแหน่ง 3 ครั้ง ทำดาเมจเป้าหลัก 24 และกระจายช่องติดกัน 12 ต่อลูก ข้ามม่านแล้วหักเกราะตามปกติ · 9 มานา', formula: '9 มานา · สุ่มตก 3 ครั้ง · หลัก 24 / กระจาย 12 · ข้ามม่าน' },
-  veil: { rarity: 'epic', label: 'ม่าน', glyph: '▣', cost: 7, description: 'กางม่านรับความเสียหาย 14 หน่วย อยู่ถึงจบเทิร์นถัดไป เมื่อการโจมตีทำให้ม่านแตก กันส่วนที่ล้นเพิ่มได้อีกสูงสุด 8 หน่วย · 7 มานา', formula: '7 มานา · กัน 14 + กันส่วนล้นสูงสุด 8' },
+  veil: { rarity: 'epic', label: 'ม่าน', glyph: '▣', cost: 7, description: 'กางม่านรับความเสียหาย 22 หน่วย อยู่ถึงจบเทิร์นถัดไป เมื่อการโจมตีทำให้ม่านแตก กันส่วนที่ล้นเพิ่มได้อีกสูงสุด 14 หน่วย · 7 มานา', formula: '7 มานา · กัน 22 + กันส่วนล้นสูงสุด 14' },
   shield: { label: 'โล่', glyph: '⬡', description: 'กางโล่ป้องกัน 6 หน่วยต่อชั้น ชั้นโล่อยู่ได้นาน 2 เทิร์น (ใช้ส่วนที่เหลือได้อีก 1 เทิร์น) · 3 มานา', formula: '3 มานา · ป้องกัน 6 หน่วย (2 เทิร์น)' },
-  chakram: { rarity: 'epic', label: 'กรงจักร', glyph: '❂', cost: 3, description: 'ขว้างกรงจักรเจาะเป้าเดี่ยวรุนแรง พลัง 180% ของธาตุ (ม่านกันได้) ไม่กระจายดาเมจออกนอกหากไม่เสริมวลีอื่น · 3 มานา + ค่าธาตุ', formula: '3 มานา + ค่าธาตุ · เป้าเดี่ยว 180%' },
+  chakram: { rarity: 'epic', label: 'กรงจักร', glyph: '❂', cost: 3, description: 'ขว้างกรงจักรเจาะเป้าเดี่ยวรุนแรง พลัง 155% ของธาตุ (ม่านกันได้) ไม่กระจายดาเมจออกนอกหากไม่เสริมวลีอื่น · 3 มานา + ค่าธาตุ', formula: '3 มานา + ค่าธาตุ · เป้าเดี่ยว 155%' },
   beam: { rarity: 'rare', label: 'ลำแสง', glyph: '━', description: 'ยิงลำแสงทะลุม่าน โจมตีเป้าหมายเดี่ยวโดยตรงไม่ติดม่าน · 2 มานา + ค่าธาตุ', formula: '2 มานา + ค่าธาตุ · ทะลุม่าน' },
   wave: { rarity: 'rare', label: 'คลื่น', glyph: '≈', description: 'ซัดคลื่นโจมตีศัตรูทุกตัวในสนามเท่ากันด้วยพลัง 60% ของธาตุ (ม่านของแต่ละตัวกันได้แยกกัน) · 3 มานา + ค่าธาตุ', formula: '3 มานา + ค่าธาตุ · โจมตีทุกตัว 60%' },
   storm: { rarity: 'epic', label: 'พายุ', glyph: '◉', damage: 12, cost: 5, description: 'ร่ายพายุโจมตีเป้าหลักและกระจายช่องซ้ายขวา ร่ายเดี่ยวทำดาเมจ 12/6 หรือเติมธาตุเพื่อทำดาเมจ 150%/75% พร้อมเอฟเฟกต์ธาตุ (ม่านของแต่ละตัวกันได้แยกกัน) · 5 มานา + ค่าธาตุ', formula: '5 มานา + ค่าธาตุ · เดี่ยว 12/6 · เติมธาตุ 150%/75%' },
   heal: { rarity: 'rare', label: 'ฮีล', glyph: '+', description: 'ร่าย “ฮีล ตัวเอง” เพื่อฟื้นฟู 4 HP ทันที หรือร่าย “โล่ ฮีล” เพื่อกางโล่พร้อมฟื้นเลือด · 3 มานา (ฮีล ตัวเอง)', formula: 'ฮีล ตัวเอง 3 มานา (4 HP) · โล่ ฮีล 5 มานา' },
   self: { label: 'ตัวเอง', glyph: '◇', description: 'ใช้ต่อท้าย “ฮีล” เพื่อรักษาตัวเอง', formula: 'ใช้ต่อท้ายฮีล' },
-  empower: { rarity: 'rare', label: 'เสริม', glyph: '▲', cost: 2, description: 'เสริมพลังธาตุที่ร่ายให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+25% / ขั้นสอง +40% / ผสาน +45%) ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 2 มานา + ค่าธาตุ', formula: '2 มานา + ค่าธาตุ · บัฟพลังธาตุ 3 เทิร์น' },
-  bless: { rarity: 'special', label: 'อวยพร', glyph: '✧', cost: 3, description: 'อวยพรพลังธาตุระดับสูงให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+40% / ขั้นสอง +60% / ผสาน +70%) พร้อมมอบเจาะเกราะ +1 ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 3 มานา + ค่าธาตุ', formula: '3 มานา + ค่าธาตุ · บัฟพลังธาตุแรง 3 เทิร์น + เจาะเกราะ' },
+  empower: { rarity: 'rare', label: 'เสริม', glyph: '▲', cost: 2, description: 'เสริมพลังธาตุที่ร่ายให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+25% / ขั้นสอง +40% / ผสาน +45%) พร้อมมอบเกราะชั่วคราวพื้นฐาน 8 หน่วย (เพิ่มตามเลเวลและโบนัสหอคอย) ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 2 มานา + ค่าธาตุ', formula: '2 มานา + ค่าธาตุ · บัฟพลังธาตุ 3 เทิร์น · เกราะ 8' },
+  bless: { rarity: 'special', label: 'อวยพร', glyph: '✧', cost: 3, description: 'อวยพรพลังธาตุระดับสูงให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+40% / ขั้นสอง +60% / ผสาน +70%) พร้อมมอบเจาะเกราะ +1 และเกราะชั่วคราวพื้นฐาน 14 หน่วย (เพิ่มตามเลเวลและโบนัสหอคอย · ใน Rift เพิ่ม +4% Max HP) ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 3 มานา + ค่าธาตุ', formula: '3 มานา + ค่าธาตุ · บัฟพลังธาตุแรง 3 เทิร์น + เจาะเกราะ · เกราะ 14' },
   fill: { label: 'เติม', glyph: '◈', cost: 1, description: 'ใช้คู่กับ “เลือด” (3 มานา ฟื้น 7 HP) หรือ “มานา” (1 มานา ฟื้น 6 MP) · ต่อท้าย “ใหญ่” ได้เท่านั้น ห้ามใช้ร่วมกับ “มหา”', formula: 'เติม เลือด 3 มานา (7 HP) · เติม มานา 1 มานา (+6 MP)' },
   blood: { label: 'เลือด', glyph: '♥', cost: 2, description: 'ร่ายเดี่ยวไม่ได้ · ใช้ต่อท้าย “เติม” เพื่อฟื้นฟูพลังชีวิต (7 HP · เติม เลือด ใหญ่ 12 HP) · รวมค่าร่าย 3 มานา', formula: 'ใช้คู่ “เติม” (3 มานา) · ฟื้น 7 HP (ใหญ่ 12 HP)' },
   mana: { label: 'มานา', glyph: '◆', cost: 0, description: 'ร่ายเดี่ยวไม่ได้ · ใช้ต่อท้าย “เติม” เพื่อฟื้นฟูมานาทันที (+6 MP · เติม มานา ใหญ่ +10 MP) · รวมค่าร่าย 1 มานา', formula: 'ใช้คู่ “เติม” (1 มานา) · ฟื้น +6 MP (ใหญ่ +10 MP)' },
@@ -178,22 +178,22 @@ export function getCardCapabilityBadge(wordId) {
     pair: 'ร่าย 2 ครั้ง/คู่ธาตุ',
     barrage: 'ยิง 5 ครั้ง/ร่าย ×3.5',
     blast: 'กระจายข้าง 50%',
-    devastation: 'พลัง ×2/รัศมี 2 ช่อง',
+    devastation: 'พลัง ×1.65/รัศมี 2 ช่อง',
     blackhole: 'ดูด 100/ยุบ 300',
     death: 'ปลิดชีพ/บอส 100 แท้',
     timestop: 'ข้ามรอบศัตรู 1 รอบ',
     ascension: 'จุติ +10/ร่ายฟรี',
     meteor: 'สุ่มตก 3 ครั้ง/ข้ามม่าน',
-    veil: 'ม่าน 14/กันล้น 8',
+    veil: 'ม่าน 22/กันล้น 14',
     shield: 'โล่ 6/อยู่ 2 เทิร์น',
-    chakram: 'เป้าเดี่ยว 180%',
+    chakram: 'เป้าเดี่ยว 155%',
     beam: 'ทะลุม่าน',
     wave: 'โจมตีหมู่ (ทุกตัว)',
     storm: 'กระจายข้าง 150%/75%',
     heal: 'ฟื้นฟู 4 HP',
     self: 'เป้าหมายผู้ร่าย',
-    empower: 'บัฟธาตุ 3 เทิร์น',
-    bless: 'บัฟแรง+เจาะ 1 (3 เทิร์น)',
+    empower: 'บัฟธาตุ+เกราะ 8',
+    bless: 'บัฟแรง+เจาะ 1/เกราะ 14',
     fill: 'เติมเลือด/มานา',
     blood: 'ฟื้นฟู 7 HP',
     mana: 'ฟื้นฟู 6 MP',
@@ -245,13 +245,13 @@ export function getCardDynamicStats(wordId, level = 0) {
     case 'shot':
       return { level: lv, damageBonus: lv };
     case 'spear':
-      return { level: lv, damageBonus: lv, pierce: Math.floor(lv / 3) };
+      return { level: lv, damageBonus: lv, pierce: Math.floor(lv / 5) };
     case 'axe':
       return { level: lv, damageBonus: lv };
     case 'light':
       return { level: lv, penalty: lightDamagePenalty(lv) };
     case 'delay':
-      return { level: lv, shield: (WORDS.delay?.shieldHp ?? 4) + lv };
+      return { level: lv, shield: (WORDS.delay?.shieldHp ?? 8) + lv };
     case 'fire':
       return { level: lv, damage: (WORDS.fire?.damage ?? 10) + lv };
     case 'ice':
@@ -281,7 +281,7 @@ export function getCardDynamicStats(wordId, level = 0) {
     case 'mudmire':
       return { level: lv, damage: (WORDS.mudmire?.damage ?? 18) + lv * 2, chill: 3 + Math.floor(lv / 2), block: lv };
     case 'dust':
-      return { level: lv, damage: (WORDS.dust?.damage ?? 18) + lv * 2, slam: 6 + lv, shred: 1 };
+      return { level: lv, damage: (WORDS.dust?.damage ?? 18) + lv * 2, block: 8 + lv * 2, slam: 6 + lv, shred: 1 };
     case 'permafrost':
       return { level: lv, damage: (WORDS.permafrost?.damage ?? 18) + lv * 2, block: 6 + lv * 2, shred: 2 };
     case 'magnet':
@@ -325,11 +325,11 @@ export function getCardDynamicStats(wordId, level = 0) {
     case 'meteor':
       return { level: lv, mainDamage: 24 + lv * 3, splashDamage: 12 + lv * 2, drops: 3 };
     case 'veil':
-      return { level: lv, capacity: 14 + lv * 3, overflowGate: 8 + lv * 2 };
+      return { level: lv, capacity: 22 + lv * 3, overflowGate: 14 + lv * 2 };
     case 'shield':
       return { level: lv, capacity: 6 + lv * 2 };
     case 'chakram':
-      return { level: lv, baseBonus: lv * 2, multiplierPct: 180 };
+      return { level: lv, baseBonus: lv * 2, multiplierPct: 155 };
     case 'beam':
       return { level: lv, damageBonus: lv, pierce: Math.floor(lv / 3), pierceWard: true };
     case 'wave':
@@ -341,9 +341,9 @@ export function getCardDynamicStats(wordId, level = 0) {
     case 'self':
       return { level: lv, extraHeal: lv * 2, extraShield: lv };
     case 'empower':
-      return { level: lv, bonusPct: lv * 3, basePct: 25 + lv * 3, tier2Pct: 40 + lv * 3, fusedPct: 45 + lv * 3 };
+      return { level: lv, bonusPct: lv * 3, basePct: 25 + lv * 3, tier2Pct: 40 + lv * 3, fusedPct: 45 + lv * 3, block: 8 + lv * 2 };
     case 'bless':
-      return { level: lv, bonusPct: lv * 4, basePct: 40 + lv * 4, tier2Pct: 60 + lv * 4, fusedPct: 70 + lv * 4, pierce: 1 };
+      return { level: lv, bonusPct: lv * 4, basePct: 40 + lv * 4, tier2Pct: 60 + lv * 4, fusedPct: 70 + lv * 4, pierce: 1, block: 14 + lv * 3 };
     case 'fill':
       return { level: lv, bloodHeal: 7 + lv, manaGain: 6 + Math.floor(lv / 2) };
     case 'blood':
@@ -404,8 +404,8 @@ export function getCardDescription(wordId, level = 0) {
       return `แทงทะลุ 2 ช่องในแนวเดียวกัน ตัวหน้าโดน 80% ตัวหลังโดน 50%${s.pierce > 0 ? ` (เจาะเกราะ ${s.pierce})` : ''} · ม่านกันแยกตัว`;
     case 'axe':
       return lv > 0
-        ? `จามเป้าเดี่ยวด้วยพลัง 80% ข้ามเกราะทั้งหมด (พลังพื้นฐาน +${s.damageBonus} ก่อนคูณ 80%) · ม่านกันได้`
-        : 'จามเป้าเดี่ยวด้วยพลัง 80% ข้ามเกราะทั้งหมด (ม่านกันได้) · ต่อท้ายด้วยธาตุ';
+        ? `จามเป้าเดี่ยวด้วยพลัง 90% ข้ามเกราะทั้งหมด (พลังพื้นฐาน +${s.damageBonus} ก่อนคูณ 90%) · ม่านกันได้`
+        : 'จามเป้าเดี่ยวด้วยพลัง 90% ข้ามเกราะทั้งหมด (ม่านกันได้) · ต่อท้ายด้วยธาตุ';
     case 'light':
       return `ลดค่าร่ายคาถาโจมตีลง 1 มานา (ขั้นต่ำ 1) แลกกับดาเมจลดลง ${s.penalty}% ก่อนคิดเกราะ · วางเป็นคำที่ 3 ต่อท้าย [รูปทรง + ธาตุ]`;
     case 'delay':
@@ -439,7 +439,7 @@ export function getCardDescription(wordId, level = 0) {
     case 'mudmire':
       return `โจมตีบึงโคลนพลัง ${s.damage} ทำให้เป้าหมายเปียกจนจบเทิร์นถัดไป และลดพลังโจมตีครั้งถัดไป ${s.chill} หน่วย${s.block > 0 ? ` (มอบเกราะโคลน ${s.block})` : ''} · 7 มานา`;
     case 'dust':
-      return `โจมตีธุลีพลัง ${s.damage} ทุบเกราะเป้าหมาย 1 หน่วยถาวร และผลักถอย 1 ช่อง หากชนศัตรูหรือชนขอบเกิดดาเมจกระแทกทะลุเกราะ ${s.slam} (ชนศัตรูโดนทั้งคู่) · 7 มานา`;
+      return `โจมตีธุลีพลัง ${s.damage} มอบเกราะธุลีชั่วคราว ${s.block} หน่วย (คูณโบนัสหอคอย) ทุบเกราะเป้าหมาย 1 หน่วยถาวร และผลักถอย 1 ช่อง หากชนศัตรูหรือชนขอบเกิดดาเมจกระแทกทะลุเกราะ ${s.slam} (ชนศัตรูโดนทั้งคู่) · 7 มานา`;
     case 'permafrost':
       return `โจมตีเยือกศิลาพลัง ${s.damage} มอบเกราะชั่วคราวให้ผู้ร่าย ${s.block} หน่วย และทำลายเกราะเป้าหมาย 2 หน่วยถาวร · 7 มานา`;
     case 'magnet':
@@ -471,9 +471,9 @@ export function getCardDescription(wordId, level = 0) {
     case 'barrage':
       return `วางไว้ท้ายสุดของคาถาโจมตีเท่านั้น (ห้ามใช้ร่วมกับคู่/ทำลายล้าง/หลุมดำ/ตาย) ปล่อยพลังนั้นซ้ำ 5 ครั้งต่อเนื่อง${s.perHitBonus > 0 ? ` (พลังร่วมวลี +${s.perHitBonus} ต่อครั้ง)` : ''} · ค่าร่าย ×3.5`;
     case 'blast':
-      return `วางต้นคาถาเพื่อยิงลูกระเบิด หรือวางต่อท้ายคาถาโจมตี (+2 มานา) เพื่อระเบิดกระจายดาเมจ 50% ใส่ศัตรูในช่องซ้ายขวาเมื่อโจมตีโดน (พลังระเบิดพื้นฐาน ${s.blastDmg}) · หรือสั่งระเบิดโล่ไฟ 2 มานา`;
+      return `วางต้นคาถาเพื่อยิงลูกระเบิด หรือวางต่อท้ายคาถาโจมตี (+2 มานา) เพื่อระเบิดกระจายดาเมจ 50% ใส่ศัตรูในช่องซ้ายขวาเมื่อโจมตีโดน (พลังระเบิดพื้นฐาน ${s.blastDmg}) · หรือสั่งระเบิดโล่ไฟ/อัคคี 2 มานา (แรงตามพลังโล่ที่ระเบิด · โล่ไฟ/อัคคีที่แตกเองก็ระเบิดสวนได้)`;
     case 'devastation':
-      return `ใช้เป็นคำสุดท้ายของคาถาโจมตีเท่านั้น (+5 มานา · ห้ามใช้ร่วมกับกระหน่ำ) เพิ่มแรงโจมตีเป็น 2 เท่า${s.mainBonus > 0 ? ` (พลังหลัก +${s.mainBonus})` : ''} และระเบิดซ้ำครึ่งพลังในรัศมี 2 ช่อง${s.blastBonus > 0 ? ` (แรงระเบิด +${s.blastBonus})` : ''} เมื่อโจมตีโดน`;
+      return `ใช้เป็นคำสุดท้ายของคาถาโจมตีเท่านั้น (+7 มานา · ห้ามใช้ร่วมกับกระหน่ำ) เพิ่มแรงโจมตีเป็น 1.65 เท่า${s.mainBonus > 0 ? ` (พลังหลัก +${s.mainBonus})` : ''} และระเบิดซ้ำครึ่งพลังในรัศมี 2 ช่อง${s.blastBonus > 0 ? ` (แรงระเบิด +${s.blastBonus})` : ''} เมื่อโจมตีโดน`;
     case 'blackhole':
       return `เลือกช่องบนสนาม ดูดศัตรูทั้งหมดเข้าจุดศูนย์กลาง ชนกันทำดาเมจกระแทก ${s.slamPower} ต่อตัว ทะลุเกราะและม่านทั้งหมด ในเทิร์นถัดไปจะยุบตัวทำดาเมจแท้ ${s.collapsePower} ที่จุดกลาง และ ${s.sidePower} ที่ช่องติดกัน · 20 มานา`;
     case 'death':
@@ -490,8 +490,8 @@ export function getCardDescription(wordId, level = 0) {
       return `กางโล่ป้องกัน ${s.capacity} หน่วยต่อชั้น ชั้นโล่อยู่ได้นาน 2 เทิร์น (ใช้ส่วนที่เหลือได้อีก 1 เทิร์น) · 3 มานา`;
     case 'chakram':
       return lv > 0
-        ? `ขว้างกรงจักรเจาะเป้าเดี่ยวรุนแรง พลัง 180% ของธาตุ (พลังพื้นฐาน +${s.baseBonus} ก่อนคูณ 180%) · ม่านกันได้`
-        : 'ขว้างกรงจักรเจาะเป้าเดี่ยวรุนแรง พลัง 180% ของธาตุ (ม่านกันได้) ไม่กระจายดาเมจออกนอกหากไม่เสริมวลีอื่น · 3 มานา + ค่าธาตุ';
+        ? `ขว้างกรงจักรเจาะเป้าเดี่ยวรุนแรง พลัง 155% ของธาตุ (พลังพื้นฐาน +${s.baseBonus} ก่อนคูณ 155%) · ม่านกันได้`
+        : 'ขว้างกรงจักรเจาะเป้าเดี่ยวรุนแรง พลัง 155% ของธาตุ (ม่านกันได้) ไม่กระจายดาเมจออกนอกหากไม่เสริมวลีอื่น · 3 มานา + ค่าธาตุ';
     case 'beam':
       return `ยิงลำแสงทะลุม่าน โจมตีเป้าหมายเดี่ยวโดยตรงไม่ติดม่าน${s.damageBonus > 0 ? ` (ดาเมจพื้นฐาน +${s.damageBonus})` : ''}${s.pierce > 0 ? ` (เจาะเกราะ ${s.pierce})` : ''} · 2 มานา + ค่าธาตุ`;
     case 'wave':
@@ -503,9 +503,9 @@ export function getCardDescription(wordId, level = 0) {
     case 'self':
       return `ใช้ต่อท้าย “ฮีล” เพื่อรักษาตัวเอง${lv > 0 ? ` (ฟื้นฟูเพิ่ม +${s.extraHeal} HP และเกราะ +${s.extraShield} หน่วย)` : ''}`;
     case 'empower':
-      return `เสริมพลังธาตุที่ร่ายให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+${s.basePct}% / ขั้นสอง +${s.tier2Pct}% / ผสาน +${s.fusedPct}%) ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 2 มานา + ค่าธาตุ`;
+      return `เสริมพลังธาตุที่ร่ายให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+${s.basePct}% / ขั้นสอง +${s.tier2Pct}% / ผสาน +${s.fusedPct}%) พร้อมมอบเกราะชั่วคราวพื้นฐาน ${s.block} หน่วย (คูณโบนัสหอคอย) ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 2 มานา + ค่าธาตุ`;
     case 'bless':
-      return `อวยพรพลังธาตุระดับสูงให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+${s.basePct}% / ขั้นสอง +${s.tier2Pct}% / ผสาน +${s.fusedPct}%) พร้อมมอบเจาะเกราะ +1 ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 3 มานา + ค่าธาตุ`;
+      return `อวยพรพลังธาตุระดับสูงให้ผู้ร่ายเป็นเวลา 3 เทิร์น (+${s.basePct}% / ขั้นสอง +${s.tier2Pct}% / ผสาน +${s.fusedPct}%) พร้อมมอบเจาะเกราะ +1 และเกราะชั่วคราวพื้นฐาน ${s.block} หน่วย (คูณโบนัสหอคอย · ใน Rift เพิ่ม +4% Max HP) ต่อ “ใหญ่” หรือขึ้นต้น “มหา” ได้ · 3 มานา + ค่าธาตุ`;
     case 'fill':
       return `ใช้คู่กับ “เลือด” (3 มานา ฟื้น ${s.bloodHeal} HP) หรือ “มานา” (1 มานา ฟื้น ${s.manaGain} MP) · ต่อท้าย “ใหญ่” ได้เท่านั้น ห้ามใช้ร่วมกับ “มหา”`;
     case 'blood':
@@ -555,7 +555,7 @@ export function getCardFormula(wordId, level = 0) {
     case 'spear':
       return `1 มานา + ค่าธาตุ · หน้า 80% / หลัง 50%${s.pierce > 0 ? ` · เจาะ ${s.pierce}` : ''}`;
     case 'axe':
-      return '1 มานา + ค่าธาตุ · พลัง 80% · ข้ามเกราะ';
+      return '1 มานา + ค่าธาตุ · พลัง 90% · ข้ามเกราะ';
     case 'light':
       return `รูปทรง ธาตุ เบา · −1 มานา · พลัง −${s.penalty}%`;
     case 'delay':
@@ -589,7 +589,7 @@ export function getCardFormula(wordId, level = 0) {
     case 'mudmire':
       return `พลัง ${s.damage} · เปียก · ลดโจมตี ${s.chill}${s.block > 0 ? ` · เกราะ ${s.block}` : ''} · 7 มานา`;
     case 'dust':
-      return `พลัง ${s.damage} · ทุบเกราะ 1 · ผลัก 1 ช่อง (กระแทก ${s.slam}) · 7 มานา`;
+      return `พลัง ${s.damage} · เกราะธุลี ${s.block} (คูณโบนัสหอคอย) / ทุบเกราะ 1 · ผลัก 1 ช่อง (กระแทก ${s.slam}) · 7 มานา`;
     case 'permafrost':
       return `พลัง ${s.damage} · เกราะ ${s.block} / ทุบเกราะ 2 · 7 มานา`;
     case 'magnet':
@@ -621,7 +621,7 @@ export function getCardFormula(wordId, level = 0) {
     case 'blast':
       return `ร่ายเดี่ยว 4 มานา · ลูกระเบิด +1 · คำต่อท้าย +2 · แรงระเบิด ${s.blastDmg}`;
     case 'devastation':
-      return `+5 มานา · พลัง ×2 · ระเบิดรัศมี 2 ช่อง${s.mainBonus > 0 ? ` · หลัก +${s.mainBonus}/กระจาย +${s.blastBonus}` : ''}`;
+      return `+7 มานา · พลัง ×1.65 · ระเบิดรัศมี 2 ช่อง${s.mainBonus > 0 ? ` · หลัก +${s.mainBonus}/กระจาย +${s.blastBonus}` : ''}`;
     case 'blackhole':
       return `20 มานา · กระแทก ${s.slamPower} · ยุบ ${s.collapsePower} / ข้าง ${s.sidePower} · ทะลุเกราะ/ม่าน`;
     case 'death':
@@ -637,7 +637,7 @@ export function getCardFormula(wordId, level = 0) {
     case 'shield':
       return `3 มานา · ป้องกัน ${s.capacity} หน่วย (2 เทิร์น)`;
     case 'chakram':
-      return `3 มานา + ค่าธาตุ · เป้าเดี่ยว 180%${lv > 0 ? ` · พื้นฐาน +${s.baseBonus}` : ''}`;
+      return `3 มานา + ค่าธาตุ · เป้าเดี่ยว 155%${lv > 0 ? ` · พื้นฐาน +${s.baseBonus}` : ''}`;
     case 'beam':
       return `2 มานา + ค่าธาตุ · ทะลุม่าน${s.pierce > 0 ? ` · เจาะ ${s.pierce}` : ''}`;
     case 'wave':
@@ -649,9 +649,9 @@ export function getCardFormula(wordId, level = 0) {
     case 'self':
       return `ใช้ต่อท้ายฮีล${lv > 0 ? ` · ฟื้นฟู +${s.extraHeal} HP / เกราะ +${s.extraShield}` : ''}`;
     case 'empower':
-      return `2 มานา + ค่าธาตุ · บัฟธาตุ +${s.basePct}% (+${s.tier2Pct}% / +${s.fusedPct}%) · 3 เทิร์น`;
+      return `2 มานา + ค่าธาตุ · บัฟธาตุ +${s.basePct}% (+${s.tier2Pct}% / +${s.fusedPct}%) · เกราะ ${s.block} · 3 เทิร์น`;
     case 'bless':
-      return `3 มานา + ค่าธาตุ · บัฟธาตุ +${s.basePct}% (+${s.tier2Pct}% / +${s.fusedPct}%) · เจาะ 1 · 3 เทิร์น`;
+      return `3 มานา + ค่าธาตุ · บัฟธาตุ +${s.basePct}% (+${s.tier2Pct}% / +${s.fusedPct}%) · เจาะ 1 · เกราะ ${s.block} (+4% Max HP ใน Rift) · 3 เทิร์น`;
     case 'fill':
       return `เติม เลือด 3 มานา (${s.bloodHeal} HP) · เติม มานา 1 มานา (+${s.manaGain} MP)`;
     case 'blood':
@@ -698,11 +698,11 @@ export function getCardUpgradeComparison(wordId, currentLevel = 0) {
     case 'shot':
       return `ดาเมจกระสุน +${s0.damageBonus} → +${s1.damageBonus}`;
     case 'spear': {
-      const pDiff = s1.pierce > s0.pierce ? ` · เจาะเกราะ ${s0.pierce} → ${s1.pierce}` : ' (เจาะเกราะ +1 ทุก 3 ขั้น)';
+      const pDiff = s1.pierce > s0.pierce ? ` · เจาะเกราะ ${s0.pierce} → ${s1.pierce}` : ' (เจาะเกราะ +1 ทุก 5 ขั้น)';
       return `ดาเมจหอก +${s0.damageBonus} → +${s1.damageBonus}${pDiff}`;
     }
     case 'axe':
-      return `พลังขวานพื้นฐาน +${s0.damageBonus} → +${s1.damageBonus} (ก่อนคูณ 80%)`;
+      return `พลังขวานพื้นฐาน +${s0.damageBonus} → +${s1.damageBonus} (ก่อนคูณ 90%)`;
     case 'light':
       return `ลดโทษพลัง ${s0.penalty}% → ${s1.penalty}%`;
     case 'delay':
@@ -748,7 +748,7 @@ export function getCardUpgradeComparison(wordId, currentLevel = 0) {
       return `พลังบึงโคลน ${s0.damage} → ${s1.damage} · เกราะโคลน ${s0.block} → ${s1.block}${cDiff}`;
     }
     case 'dust':
-      return `พลังธุลี ${s0.damage} → ${s1.damage} · กระแทกชน ${s0.slam} → ${s1.slam}`;
+      return `พลังธุลี ${s0.damage} → ${s1.damage} · เกราะธุลี ${s0.block} → ${s1.block} · กระแทกชน ${s0.slam} → ${s1.slam}`;
     case 'permafrost':
       return `พลังเยือกศิลา ${s0.damage} → ${s1.damage} · เกราะน้ำแข็ง ${s0.block} → ${s1.block}`;
     case 'magnet':
@@ -806,7 +806,7 @@ export function getCardUpgradeComparison(wordId, currentLevel = 0) {
     case 'shield':
       return `ความจุโล่ ${s0.capacity} → ${s1.capacity} หน่วยต่อชั้น`;
     case 'chakram':
-      return `ดาเมจกรงจักรพื้นฐาน +${s0.baseBonus} → +${s1.baseBonus} (ก่อนคูณ 180%)`;
+      return `ดาเมจกรงจักรพื้นฐาน +${s0.baseBonus} → +${s1.baseBonus} (ก่อนคูณ 155%)`;
     case 'beam': {
       const pDiff = s1.pierce > s0.pierce ? ` · เจาะเกราะ ${s0.pierce} → ${s1.pierce}` : ' (เจาะเกราะ +1 ทุก 3 ขั้น)';
       return `ดาเมจลำแสง +${s0.damageBonus} → +${s1.damageBonus}${pDiff}`;
@@ -822,9 +822,9 @@ export function getCardUpgradeComparison(wordId, currentLevel = 0) {
     case 'self':
       return `ฟื้นฟู +${s0.extraHeal} → +${s1.extraHeal} HP · เกราะคุ้มตัว +${s0.extraShield} → +${s1.extraShield}`;
     case 'empower':
-      return `บัฟพลังธาตุ +${s0.basePct}% → +${s1.basePct}% (+3% ทุกขั้น)`;
+      return `บัฟพลังธาตุ +${s0.basePct}% → +${s1.basePct}% (+3% ทุกขั้น) · เกราะชั่วคราว ${s0.block} → ${s1.block}`;
     case 'bless':
-      return `บัฟอวยพรธาตุ +${s0.basePct}% → +${s1.basePct}% (+4% ทุกขั้น)`;
+      return `บัฟอวยพรธาตุ +${s0.basePct}% → +${s1.basePct}% (+4% ทุกขั้น) · เกราะชั่วคราว ${s0.block} → ${s1.block}`;
     case 'fill': {
       const mDiff = s1.manaGain > s0.manaGain ? ` · เติมมานา ${s0.manaGain} → ${s1.manaGain} MP` : ' (เติมมานา +1 ทุก 2 ขั้น)';
       return `เติมเลือด ${s0.bloodHeal} → ${s1.bloodHeal} HP${mDiff}`;
@@ -1049,7 +1049,7 @@ export function getCardDetails(wordId, level = 0) {
     pair: 'วางคู่กับรูปทรงโจมตี หรือวางเชื่อมระหว่าง 2 ธาตุ',
     barrage: 'ต้องวางเป็นคำสุดท้ายของคาถาโจมตี',
     blast: 'วางต้นคาถาเดี่ยวๆ, ต่อหลัง “ลูก”, หรือวางต่อท้ายคาถาโจมตี',
-    devastation: 'ต้องวางเป็นคำสุดท้ายของคาถาโจมตี (+5 มานา)',
+    devastation: 'ต้องวางเป็นคำสุดท้ายของคาถาโจมตี (+7 มานา)',
     blackhole: 'ร่ายเดี่ยว (20 มานา) หรือต่อท้ายด้วยคำเสริม',
     death: 'ร่ายเดี่ยว (10 มานา) · สำเร็จได้ครั้งเดียวต่อศึก',
     timestop: 'ร่ายเดี่ยว (10 มานา) · ครั้งเดียวต่อศึก',
@@ -1117,7 +1117,7 @@ export function getCardDetails(wordId, level = 0) {
     pair: 'มานา ×2 (โจมตี) / +3 (พายุ) / −1 (ผสาน)',
     barrage: 'ค่าร่ายรวม ×3.5',
     blast: '4 มานา (เดี่ยว) / +1 (ลูกระเบิด) / +2 (ต่อท้าย)',
-    devastation: '+5 มานา',
+    devastation: '+7 มานา',
     blackhole: '20 มานา',
     death: '10 มานา',
     timestop: '10 มานา',
@@ -1479,7 +1479,7 @@ export function parseSpell(wordIds, library = Object.keys(WORDS)) {
       spell = { ...spell, grand: true };
     }
     if (ids.includes('large')) spell = { ...spell, large: true };
-    if (devastating) spell = { ...spell, devastation: true, multiplier: spell.multiplier * 2, cost: spell.cost + WORDS.devastation.cost };
+    if (devastating) spell = { ...spell, devastation: true, multiplier: +(spell.multiplier * 1.65).toFixed(4), cost: spell.cost + WORDS.devastation.cost };
     if (barraging) {
       const multiShotForm = ['shot', 'spear', 'axe', 'chakram', 'beam', 'meteor'].includes(spell.form) || (spell.form === 'blast' && spell.blastShot);
       spell = {
@@ -1518,14 +1518,14 @@ export function parseSpell(wordIds, library = Object.keys(WORDS)) {
   }
   if (head === 'veil') {
     const finishVeil = spec => finish(grand ? { ...spec, layerHp: spec.layerHp + 4, shieldRenewal: 4, cost: spec.cost + 3 * spec.layers } : spec);
-    if (!second) return finishVeil({ type: 'self', form: 'shield', layers: 1, layerHp: 14, effect: 'veil', cost: WORDS.veil.cost });
+    if (!second) return finishVeil({ type: 'self', form: 'shield', layers: 1, layerHp: 22, effect: 'veil', cost: WORDS.veil.cost });
     if (second === 'pair') {
-      if (!third) return finishVeil({ type: 'self', form: 'shield', layers: 2, layerHp: 14, effect: 'veil', cost: WORDS.veil.cost * 2 });
+      if (!third) return finishVeil({ type: 'self', form: 'shield', layers: 2, layerHp: 22, effect: 'veil', cost: WORDS.veil.cost * 2 });
       return invalid(2);
     }
     if (second === 'large') {
-      if (!third) return finishVeil({ type: 'self', form: 'shield', layers: 1, layerHp: 21, effect: 'veil', cost: WORDS.veil.cost + 2 });
-      if (!grand && third === 'pair' && !fourth) return finishVeil({ type: 'self', form: 'shield', layers: 2, layerHp: 21, effect: 'veil', cost: (WORDS.veil.cost + 2) * 2 });
+      if (!third) return finishVeil({ type: 'self', form: 'shield', layers: 1, layerHp: 30, effect: 'veil', cost: WORDS.veil.cost + 2 });
+      if (!grand && third === 'pair' && !fourth) return finishVeil({ type: 'self', form: 'shield', layers: 2, layerHp: 30, effect: 'veil', cost: (WORDS.veil.cost + 2) * 2 });
       return invalid(third === 'pair' ? 3 : 2);
     }
     return invalid(grand ? 2 : 1);
@@ -1887,7 +1887,7 @@ export function parseSpell(wordIds, library = Object.keys(WORDS)) {
   }
   if (!ELEMENTS.includes(element)) return fail(grand ? 2 : 1, 'เติมธาตุหลังรูปทรง');
   const baseCost = { shot: 1, spear: 1, axe: 1, chakram: 3, beam: 2, wave: 3 }[form] + WORDS[element].cost;
-  const baseMult = form === 'chakram' ? 1.8 : form === 'axe' ? 0.8 : 1;
+  const baseMult = form === 'chakram' ? 1.55 : form === 'axe' ? 0.9 : 1;
   const spell = { type: 'attack', form, elements: [element], shots: 1, blasts: 0, multiplier: baseMult, cost: baseCost };
   if (!third) return finish(spell);
   if (grand && ELEMENTS.includes(third) && !fourth) {

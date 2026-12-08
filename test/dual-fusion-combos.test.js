@@ -103,7 +103,7 @@ test('Dual-Element 4-word Grand Attacks (grand + form + elem1 + elem2)', () => {
   const gChakram = parseSpell(['grand', 'chakram', 'fire', 'ice']);
   assert.equal(gChakram.ok, true);
   assert.equal(gChakram.spell.grand, true);
-  assert.equal(gChakram.spell.multiplier, 1.8 * 1.5);
+  assert.equal(gChakram.spell.multiplier, 1.55 * 1.5);
 
   // Duplicate elements are rejected
   assert.equal(parseSpell(['grand', 'shot', 'fire', 'fire']).ok, false);

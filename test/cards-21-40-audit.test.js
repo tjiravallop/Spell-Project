@@ -53,7 +53,7 @@ test('Capability badges are concise and accurate for cards 21-40', () => {
     pair: 'ร่าย 2 ครั้ง/คู่ธาตุ',
     barrage: 'ยิง 5 ครั้ง/ร่าย ×3.5',
     blast: 'กระจายข้าง 50%',
-    devastation: 'พลัง ×2/รัศมี 2 ช่อง',
+    devastation: 'พลัง ×1.65/รัศมี 2 ช่อง',
     blackhole: 'ดูด 100/ยุบ 300',
     death: 'ปลิดชีพ/บอส 100 แท้',
     timestop: 'ข้ามรอบศัตรู 1 รอบ',
