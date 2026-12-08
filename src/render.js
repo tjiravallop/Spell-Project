@@ -2154,10 +2154,13 @@ export class Battlefield {
       const artProgress = wardBroke ? wardProgress : progress;
       const supporting = enemy.kind === 'support' && event?.type === 'heal' && event.source === enemy.id;
       const reflecting = event?.type === 'mirror-reflect' && event.source === enemy.id;
+      const bossV2Art = !gone && v2Metrics ? resolveCanvasBossArt(enemy.kind, this.state, this.bossVisuals) : null;
+      const legacyChargePose = ['charger', 'sentinel', 'rune_golem', 'storm_titan'].includes(enemy.kind);
+      const chargePose = charging && (legacyChargePose || bossV2Art || (this.enemyArtV2 && getEnemyV2Profile(enemy.kind)));
       const pose = gone ? 'dead' : reflecting ? 'reflect' : wardBroke && enemy.kind === 'elite' ? 'break' : attacking || supporting ? 'attack'
+        : chargePose ? 'charge'
         : enemy.kind === 'prism_crab' ? (enemy.armor <= 1 ? 'exposed' : 'idle')
-        : hurt ? 'hurt' : ['charger', 'sentinel', 'rune_golem', 'storm_titan'].includes(enemy.kind) && charging ? 'charge'
-        : ['charger', 'sentinel', 'rune_golem', 'storm_titan'].includes(enemy.kind) && this.state.turn % 2 === 0 ? 'ready'
+        : hurt ? 'hurt' : legacyChargePose && this.state.turn % 2 === 0 ? 'ready'
         : enemy.kind === 'elite' && ward > 0 ? 'ward' : 'idle';
       const spriteX = movingX + lunge + (hurt && frame % 2 && !this.settings.reducedMotion ? 3 : 0);
       if (attacking && lunge < -4 && !this.settings.reducedMotion) {
@@ -2167,7 +2170,6 @@ export class Battlefield {
         g.restore();
       }
 
-      const bossV2Art = !gone && v2Metrics ? resolveCanvasBossArt(enemy.kind, this.state, this.bossVisuals) : null;
       const bossGrounded = Boolean(enemy.groundedUntil >= (this.state?.turn ?? 0));
       const bossReflecting = Boolean(event?.type === 'storm-static' && event.source === enemy.id);
       const bossSupporting = Boolean(

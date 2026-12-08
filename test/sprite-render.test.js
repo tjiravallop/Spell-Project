@@ -63,7 +63,7 @@ test('battlefield draws integrated sheets at their native pivot and falls back i
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   globalThis.requestAnimationFrame = () => 1;
   try {
-    const battlefield = new Battlefield({ id: 'battle-canvas', getContext: () => ctx }, { reducedMotion: false });
+    const battlefield = new Battlefield({ id: 'battle-canvas', getContext: () => ctx }, { reducedMotion: false }, { enemyArtV2: false });
     calls.length = 0;
     battlefield.sprite('elite', 216, 146, 0, 'ward');
     const boss = calls.find(call => call[0] === 'image');

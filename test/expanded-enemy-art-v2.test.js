@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { drawEnemyV2, getEnemyV2Profile, getEnemyV2Ward } from '../src/enemy-art-v2.js';
-import { ENEMIES, GEAR_RIFT_BOSS_BY_TIER, getGearRiftStage3Kinds } from '../src/run.js';
+import { resolveContextBossArt } from '../src/boss-art-v2.js';
+import { Battlefield } from '../src/render.js';
+import { createEnemy, ENEMIES, FLOOR100_BOSS_ROOM, GEAR_RIFT_BOSS_BY_TIER, getGearRiftStage3Kinds, intent } from '../src/run.js';
 
 const towerBosses = [
   'sentinel', 'boss', 'mirror_mage', 'frost_lich', 'storm_titan', 'arch_codex',
@@ -31,4 +33,72 @@ test('expanded V2 roster draws tower and Gear Rift enemies with fitted wards', (
   assert.ok(getEnemyV2Ward('nether_forge_pillar').width < 41);
   assert.equal(getEnemyV2Ward('elite'), null);
   assert.equal(getEnemyV2Ward('eternity_overlord'), null);
+});
+
+test('the furnace ram keeps its V2 sprite while charging and ready', () => {
+  let legacyDraws = 0;
+  const stage = Object.assign(Object.create(Battlefield.prototype), {
+    enemyArtV2: true,
+    spriteArt: { charger: { complete: true, naturalWidth: 96 } },
+  });
+
+  for (const reducedMotion of [false, true]) {
+    stage.settings = { reducedMotion };
+    const draw = (pose, progress = 0) => {
+      const pixels = [];
+      stage.ctx = {
+        drawImage: () => legacyDraws++,
+        fillRect(...rect) { pixels.push([this.fillStyle, ...rect]); },
+      };
+      stage.sprite('charger', 160, 146, 0, pose, null, progress, false, null, 0);
+      assert.ok(pixels.length > 0, pose);
+      return pixels;
+    };
+
+    const idle = draw('idle');
+    if (!reducedMotion) assert.notDeepEqual(draw('charge', 0), draw('charge', 1));
+    assert.notDeepEqual(idle, draw('charge', 1));
+    assert.deepEqual(draw('charge', 1), draw('ready'));
+    draw('attack', 0.5);
+    draw('hurt', 0.5);
+    assert.equal(legacyDraws, 0);
+  }
+});
+
+test('all charging enemies keep their V2 renderer through battle poses', () => {
+  const room = FLOOR100_BOSS_ROOM;
+  const bossVisuals = { v2: true };
+  const stage = Object.assign(Object.create(Battlefield.prototype), {
+    enemyArtV2: true,
+    bossVisuals,
+    state: { room },
+    settings: {},
+    spriteArt: new Proxy({}, { get: () => ({ complete: true, naturalWidth: 96 }) }),
+  });
+
+  for (const id of Object.keys(ENEMIES)) {
+    const enemy = createEnemy(id, 0, 0);
+    const canCharge = [1, 2, 3, 4].some(turn => intent(enemy, turn, [enemy], room).type === 'charge');
+    if (!canCharge) continue;
+
+    const bossArt = resolveContextBossArt(id, stage.state, bossVisuals, room);
+    assert.ok(bossArt || getEnemyV2Profile(id), id);
+    const poses = ['idle', 'charge', 'ready', 'attack', 'hurt'];
+    if (id === 'prism_crab') poses.push('exposed');
+    for (const reducedMotion of [false, true]) {
+      stage.settings.reducedMotion = reducedMotion;
+      for (const pose of poses) {
+        const label = `${id} ${pose} reducedMotion=${reducedMotion}`;
+        let draws = 0;
+        stage.ctx = {
+          fillRect: () => draws++,
+          drawImage: () => assert.fail(`Legacy image used for ${label}`),
+        };
+        if (!bossArt) assert.equal(drawEnemyV2(stage.ctx, id, 160, 146, { pose, progress: 0.5, reducedMotion }), true, label);
+        draws = 0;
+        stage.sprite(id, 160, 146, 0, pose, null, 0.5, false, null, 0);
+        assert.ok(draws > 0, label);
+      }
+    }
+  }
 });

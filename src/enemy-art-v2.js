@@ -1275,6 +1275,11 @@ if (Object.hasOwn(additionalArt, id)) {
  p(INK,23,29,39,28,43,34,42,42,36,44,29,44,28,39,22,40);p(s,26,31,38,30,41,34,40,41,36,42,31,42,31,38,25,37);r(l,35,39,4,2);
  p(INK,15,16,28,11,39,15,45,23,43,33,34,38,18,35,12,28);p(m,16,18,28,13,38,17,43,24,41,32,34,36,19,33,14,28);p(l,20,17,28,15,36,18,40,22,34,25,22,23);p(s,34,26,41,24,40,32,34,35,26,33,27,28);r(h,26,17,8,1);r(t,36,21,2,6);
  p(INK,27,20,36,20,39,25,36,32,27,32,24,27);p('#a65b2b',28,21,35,21,37,26,34,30,28,30,26,26);p(e,29,23,33,22,35,26,32,29,28,27);r(h,30,24,2,3);r(s,33,22,1,8);
+ if (pose === 'charge' && step > 0) {
+  p('#ffad55', 27, 25, 31, 22, 35, 24, 36, 27, 32, 30, 28, 29);
+  r(e, 29, 24, 3 + step, 4);
+  if (step === 2) r('#fff8d4', 30, 25, 3, 2);
+ }
  let x=-atk,y=dy;p(INK,5+x,19+y,10+x,12+y,17+x,12+y,23+x,17+y,25+x,27+y,19+x,33+y,7+x,32+y,2+x,26+y);p(m,7+x,20+y,11+x,14+y,17+x,14+y,21+x,18+y,23+x,26+y,18+x,31+y,8+x,30+y,4+x,26+y);p(l,8+x,19+y,12+x,15+y,18+x,16+y,19+x,20+y,13+x,22+y,6+x,24+y);p(INK,5+x,23+y,14+x,21+y,18+x,23+y,15+x,26+y,5+x,27+y);r(e,7+x,23+y,6,2);
  p(INK,11+x,15+y,5+x,12+y,2+x,7+y,1+x,15+y,5+x,22+y,11+x,24+y,14+x,20+y);p(t,6+x,14+y,3+x,10+y,3+x,15+y,7+x,20+y,11+x,21+y,12+x,19+y);r(h,4+x,14+y,1,3);
  p(INK,15,29,23,30,24,37,20,44,9,44,8,40,12,34);p(m,16,31,21,32,22,37,18,42,11,42,11,39,14,34);p(l,15,32,20,33,19,36,13,37);r(h,12,40,6,1);
@@ -1567,8 +1572,19 @@ function getEnemyV2Ward(id) {
 
 function drawEnemyV2(ctx,id,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1,variant=null}={}){
  id = canonicalDrawId(id);
- const a = getEnemyV2Profile(id);if(!a||!['idle','attack','hurt'].includes(pose))return false;
- let step=reducedMotion?0:pose==='idle'?Math.floor(time/360)%3:Math.round(clamp(progress,0,1)*8);variant=id==='swarm'&&Object.hasOwn(SLIME_VARIANTS,variant)?variant:null;let key=id+':'+pose+':'+step+(variant?':'+variant:'');let art=cache.get(key);if(!art){art=build(id,step,pose,variant);cache.set(key,art);}const base = getIdleArt(id);
+ const a = getEnemyV2Profile(id);
+ if (!a) return false;
+ let step;
+ if (id === 'charger' && (pose === 'charge' || pose === 'ready')) {
+  step = pose === 'ready' || reducedMotion ? 2 : Math.min(2, Math.floor(clamp(progress, 0, 1) * 3));
+  pose = 'charge';
+ } else {
+  // Charge effects can play over the V2 idle frames when there is no dedicated pose.
+  if (pose === 'charge' || pose === 'ready' || (id === 'prism_crab' && pose === 'exposed')) pose = 'idle';
+  if (!['idle', 'attack', 'hurt'].includes(pose)) return false;
+  step = reducedMotion ? 0 : pose === 'idle' ? Math.floor(time / 360) % 3 : Math.round(clamp(progress, 0, 1) * 8);
+ }
+ variant=id==='swarm'&&Object.hasOwn(SLIME_VARIANTS,variant)?variant:null;let key=id+':'+pose+':'+step+(variant?':'+variant:'');let art=cache.get(key);if(!art){art=build(id,step,pose,variant);cache.set(key,art);}const base = getIdleArt(id);
  const den=base.density,sc=scale*enemyArtScale(a,base),left=Math.round(x-PX*den*sc),top=Math.round(baseline-PY*den*sc);for(const [u,v,n,c] of art.runs){let x0=Math.round(left+u*sc),x1=Math.round(left+(u+n)*sc),y0=Math.round(top+v*sc),y1=Math.round(top+(v+1)*sc);if(x1>x0&&y1>y0){ctx.fillStyle=c;ctx.fillRect(x0,y0,x1-x0,y1-y0);}}
  return true;
 }
