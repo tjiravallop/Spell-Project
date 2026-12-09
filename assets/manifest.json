@@ -40,6 +40,47 @@
       "source": "Generated pixel-art arenas for Spell Foundry, cropped to the native battlefield canvas",
       "size": [320, 180]
     },
+    {
+      "id": "rift-room-backgrounds",
+      "files": [
+        "assets/rift-rooms/card-20.webp",
+        "assets/rift-rooms/gear-20.webp",
+        "assets/rift-rooms/card-30.webp",
+        "assets/rift-rooms/gear-30.webp",
+        "assets/rift-rooms/card-40.webp",
+        "assets/rift-rooms/gear-40.webp",
+        "assets/rift-rooms/card-50.webp",
+        "assets/rift-rooms/gear-50.webp",
+        "assets/rift-rooms/card-60.webp",
+        "assets/rift-rooms/gear-60.webp",
+        "assets/rift-rooms/card-70.webp",
+        "assets/rift-rooms/gear-70.webp",
+        "assets/rift-rooms/card-80.webp",
+        "assets/rift-rooms/gear-80.webp",
+        "assets/rift-rooms/card-90.webp",
+        "assets/rift-rooms/gear-90.webp",
+        "assets/rift-rooms/card-100.webp",
+        "assets/rift-rooms/gear-100.webp",
+        "assets/rift-rooms/card-100-boss.webp",
+        "assets/rift-rooms/gear-100-boss.webp"
+      ],
+      "source": "Generated environments for Spell Foundry, reviewed and prepared at the native Canvas size",
+      "size": [
+        320,
+        180
+      ]
+    },
+    {
+      "id": "gear-rift-actors",
+      "files": [
+        "assets/rift-enemies/gear-rift-actors.png"
+      ],
+      "source": "Generated concept silhouettes, keyed and polished into a native indexed-look pixel atlas. Motion and cues are drawn in src/gear-rift-art.js.",
+      "size": [
+        528,
+        164
+      ]
+    },
     { "id": "shop-sprites", "files": ["assets/shop-sprites.png"], "source": "Original 16×16 pixel sprites drawn for the sanctuary shop", "size": [128, 32] },
     {
       "id": "tower-pixel-sprites",

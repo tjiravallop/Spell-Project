@@ -1015,6 +1015,13 @@ if (Object.hasOwn(additionalArt, id)) {
   const Q=(c,...v)=>P(c,...v.map((n,i)=>n+(i%2?Y:X)));
   Q(K,10,28,17,22,26,17,36,17,43,23,44,34,38,40,26,40,20,35,11,35,5,31);Q(m,12,28,18,24,27,19,35,19,41,24,42,33,37,38,27,38,21,33,12,33,8,31);Q(l,17,26,27,21,35,21,39,25,34,29,23,29);Q(h,23,24,30,21,35,22,31,24);Q(K,9,29,22,28,26,31,21,35,12,34,7,38,5,34);Q(gold,9,30,21,30,23,31,20,33,11,32,8,35,7,34);Q(ivory,10,30,17,30,15,31,10,32);Q(K,22,25,32,23,35,26,30,29,23,29);Q(e,24,25,31,24,30,27,24,27);Q(K,28,24,29,24,29,27,27,27);Q(S,24,30,33,28,40,29,38,34,32,37,26,35);Q(L,18,26,24,22,33,20,37,23,31,23,25,25,22,28);Q(K,23,26,34,24,35,26,30,29,23,28);Q(e,25,26,31,25,30,27,25,28);Q(K,29,25,30,25,30,27,28,27);Q(ivory,10,31,18,30,20,31,16,33,11,33);Q(gold,8,34,11,33,11,36,7,39,6,37);
   for(const [x,y,j] of [[39,69,30],[50,70,44]]){limb(2,bronze,gold,x,y,x-2,77,j,81);line(K,2,j,81,j-7,82,j-10,79);line(gold,1,j,80,j-7,81,j-9,79);line(K,2,j,82,j-3,87,j-7,86);line(gold,1,j,82,j-3,86,j-6,85);}
+  if (!boss) {
+   // Two wind hooks trail the harpy's primary feathers in the direction of the flap.
+   line('#517d8b', 2, 74, 37-F, 85, 35-F, 91, 30-F, 92, 25-F);
+   line('#9bd4ca', 1, 79, 37-F, 87, 34-F, 91, 30-F);
+   line('#adf2e0', 1, 55, 60+F, 66, 59+F, 76, 53+F, 80, 48+F);
+   R('#ddfff0', 87, 33-F, 2, 1);
+  }
   if(boss){ // Crowned roc: long storm plumes and gold-inlaid shoulder armor.
    for(let i=0;i<4;i++){let x=61+i*7,y=22+i*5;P(K,x-5,y+1,x+7,y-9,x+11,y-6,x+3,y+8);P(bronze,x-3,y+1,x+7,y-7,x+8,y-5,x+2,y+6);line(gold,1,x,y,x+7,y-6);}
    Q(K,22,19,19,8,26,12,30,5,34,12,42,7,40,19,36,23,27,23);Q(gold,23,18,21,11,26,15,30,8,33,15,39,10,38,18,35,21,27,21);Q(ivory,29,10,30,9,31,15,28,15);gem(30+X,19+Y,3,3,t,h);
@@ -1061,6 +1068,12 @@ if (Object.hasOwn(additionalArt, id)) {
    cloud(22-A,49+Y,7);cloud(13-A,50+Y,7);cloud(64,46+Y,8);cloud(78,47+Y,7);
    P(S,26,61+Y,33,57+Y,43,61+Y,41,67+Y,35,73+Y,31,72+Y);P(M,29,62+Y,34,60+Y,40,62+Y,36,66+Y,31,67+Y);P(L,30,62+Y,35,61+Y,37,62+Y,33,64+Y);
    line(t,1,42,48+Y,36,54+Y,41,57+Y,34,65+Y);line(h,1,42,48+Y,36,54+Y,41,57+Y);
+   // The lower body trails into vapor ribbons, distinct from armored elementals.
+   q('#46647a', 46,80, 62,77, 76,73, 84,75, 78,78, 67,81, 49,85, 39,86);
+   q('#779fac', 51,81, 62,79, 75,75, 82,75, 75,77, 66,80, 52,83);
+   line('#b8dfdd', 1, 65,79+Y, 76,75+Y, 81,75+Y);
+   line('#779fac', 1, 62,85+Y, 72,84+Y, 83,81+Y);
+
   }
  }else if(id==='sand_stalker'){
   // Sand scorpion: four depth-separated leg pairs, long segmented raised tail, two pincers.
@@ -1258,6 +1271,10 @@ if (Object.hasOwn(additionalArt, id)) {
  // Floating ward focus, open hexagonal cage with a luminous center.
  p(INK,6+x,13,12+x,11,16+x,16,16+x,23,11+x,28,5+x,25,2+x,20,3+x,16);
  p(t,6+x,15,11+x,13,14+x,17,14+x,22,10+x,25,6+x,23,4+x,19);p(s,7+x,16,11+x,15,12+x,18,11+x,22,8+x,23,5+x,20);p(e,8+x,17,10+x,16,12+x,19,9+x,22,6+x,19);r(h,8+x,18,2,2);
+ // Open the ward focus into an angular lock rune as the masked binder strikes.
+ r(s,7+x,17,4,5);r(e,8+x,16,2,1);r(e,7+x,17,1,2);r(e,10+x,17,1,2);
+ r(e,7+x,19,4,3);r(INK,8+x,20,2,1);
+ if (pose === 'attack') { r(t,4+x,13,2,1);r(t,12+x,25,3,1); }
  r(t,26,28,2,2);r(t,27,30,1,4);
  }else if(id==='armored'){
  let y=dy;

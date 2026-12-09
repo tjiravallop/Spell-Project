@@ -1,3 +1,4 @@
+import { isPlayerAppearance } from './player-appearance.js';
 import { ATTACK_FORMS, BATTLE_LIMITED_WORDS, ELEMENTS, WORDS, START_WORDS, LARGE_SHIELD_HP, getSpellCatalog } from './words.js';
 import { ENEMY_ID_RENAMES } from './enemy-art-v2.js';
 import {
@@ -134,6 +135,7 @@ export function validateRun(state) {
   if (!object(p) || !integer(p.maxHp, 36, 5000) || !integer(p.hp, 0, p.maxHp) || !integer(p.maxMana, 10, 412) || !integer(p.mana, 0, getMaxMana(p))) invalid();
   if (p.summon !== undefined && p.summon !== null && (state.phase !== 'battle' || !object(p.summon) || typeof p.summon.creatureId !== 'string' || !integer(p.summon.hp, 0, 10000))) invalid();
   if (!words(p.words, 5, 7) || p.words.some(id => !START_WORDS.includes(id) && !state.collection.includes(id))) invalid();
+  if (p.appearance !== undefined && !isPlayerAppearance(p.appearance)) invalid();
   if (p.level !== undefined && !integer(p.level, 1, 1000)) invalid();
   if (p.exp !== undefined && !integer(p.exp, 0, 1000000)) invalid();
   if (p.gold !== undefined && !integer(p.gold, 0, 1000000)) invalid();

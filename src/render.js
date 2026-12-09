@@ -7,6 +7,8 @@ import { ENEMIES, FLOOR21_START_ROOM, FLOOR30_BOSS_ROOM, FLOOR40_BOSS_ROOM, FLOO
 import { elementFamily, FUSION_COMPONENTS } from './words.js';
 import { middleSprites } from './middle-sprites.js';
 import { loadSpriteArt, spriteFrame } from './sprite-art.js';
+import { drawGearRiftActor, gearRiftActorWard, loadGearRiftActors } from './gear-rift-art.js';
+import { drawRiftAtmosphere, getRiftBackground, loadRiftBackground } from './rift-backgrounds.js';
 import { drawTowerAmbient, loadTowerBackground, towerBackgroundKey } from './tower-backgrounds.js';
 import { drawTowerFittings, towerArtPalette, towerEnemyArt } from './tower-enemy-art.js';
 import { drawNewTowerSprite, GEAR_RIFT_SPRITE_KINDS } from './tower-pixel-sprites.js';
@@ -312,7 +314,9 @@ export class Battlefield {
     const floorInfo = state ? getFloorInfo(state.room, state.rooms?.length) : null;
     const floor = floorInfo?.floor ?? 0;
     this.towerBackground = this.canvas.id === 'home-canvas' ? null : towerBackgroundKey(floorInfo, state?.rift);
-    this.towerBackdrop = loadTowerBackground(this.towerBackground);
+    this.riftArt = getRiftBackground(state?.rift);
+    if (state?.rift?.type === 'gear') loadGearRiftActors();
+    this.towerBackdrop = this.riftArt ? loadRiftBackground(this.riftArt) : loadTowerBackground(this.towerBackground);
     if (floor !== this.artFloor) {
       this.artFloor = floor;
       this.enemyPalette = towerArtPalette(floor, C);
@@ -1135,6 +1139,7 @@ export class Battlefield {
     if (originalKind === 'wizard' && this.summonVisuals?.playerArtV2) {
       const playerPose = drawPlayerV2(g, x, baseline, {
         pose, time: timeMs, progress, reducedMotion: Boolean(this.settings.reducedMotion), scale: 1,
+        appearance: this.state?.player?.appearance,
       });
       if (playerPose !== false) return playerPose;
     }
@@ -1236,6 +1241,10 @@ export class Battlefield {
       }
       return;
     }
+    if (this.enemyArtV2 && this.state?.rift?.type === 'gear'
+      && drawGearRiftActor(g, originalKind, x, baseline, {
+        pose, progress, time: timeMs, reducedMotion: this.settings.reducedMotion,
+      })) return;
     if (this.enemyArtV2 && drawEnemyV2(g, originalKind, x, baseline, {
       pose, time: timeMs, progress, reducedMotion: Boolean(this.settings.reducedMotion), scale: 1,
     })) return;
@@ -1876,7 +1885,11 @@ export class Battlefield {
     const backdrop = this.towerBackdrop;
     if (backdrop?.complete && backdrop.naturalWidth) {
       g.drawImage(backdrop, 0, 0, 320, 180);
-      if (!this.settings.reducedMotion) drawTowerAmbient(g, this.towerBackground, now);
+      if (this.riftArt) {
+        drawRiftAtmosphere(g, this.state.rift, this.riftArt, now, this.settings.reducedMotion);
+      } else if (!this.settings.reducedMotion) {
+        drawTowerAmbient(g, this.towerBackground, now);
+      }
     } else {
       g.drawImage(this.background, 0, 0);
     }
@@ -2374,7 +2387,7 @@ export class Battlefield {
           ? spriteFrame('elite', pose, frame, artProgress, this.settings.reducedMotion) : null;
         const wardX = v2Metrics ? v2Metrics.ward.centerX : bossArt ? Math.round(spriteX - bossArt.pivot[0] + bossArt.wardCenter[0]) : x;
         const v2Profile = !v2Metrics && !bossArt && this.enemyArtV2 ? getEnemyV2Profile(enemy.kind) : null;
-        const fittedWard = v2Profile ? getEnemyV2Ward(enemy.kind) : null;
+        const fittedWard = this.gearRiftWard(enemy) ?? (v2Profile ? getEnemyV2Ward(enemy.kind) : null);
         const top = fittedWard ? 146 - fittedWard.height
           : v2Metrics ? Math.max(6, v2Metrics.ward.top - 4)
           : bossArt ? Math.round(146 - bossArt.pivot[1] + bossArt.wardCenter[1] - 30)
@@ -5835,8 +5848,12 @@ export class Battlefield {
     g.restore();
   }
 
+  gearRiftWard(enemy) {
+    return this.enemyArtV2 && this.state?.rift?.type === 'gear' ? gearRiftActorWard(enemy?.kind) : null;
+  }
+
   enemyWardWidth(enemy) {
-    const fittedWard = this.enemyArtV2 && getEnemyV2Ward(enemy?.kind);
+    const fittedWard = this.gearRiftWard(enemy) ?? (this.enemyArtV2 && getEnemyV2Ward(enemy?.kind));
     if (fittedWard) return fittedWard.width;
     if (enemy?.kind === 'elite') return 50;
     return LARGE_BOSS_KINDS.has(enemy?.kind) ? 58 : 42;

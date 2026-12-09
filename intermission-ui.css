@@ -1027,3 +1027,57 @@
   .tower-map-stops button { display: block; }
   .tower-map-stops svg { display: none; }
 }
+
+.rift-arena-preview {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--rift-edge);
+  background: var(--rift-deep);
+}
+.rift-arena-preview img {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 22vw, 166px);
+  object-fit: cover;
+  object-position: center 62%;
+  image-rendering: pixelated;
+}
+.rift-arena-preview figcaption {
+  position: absolute;
+  inset: auto auto 0 0;
+  max-width: 100%;
+  padding: 4px 9px;
+  color: var(--rift-light);
+  background: var(--rift-deep);
+  font-size: 12px;
+}
+
+#player-appearance-dialog { max-width: min(700px, calc(100% - 24px)); }
+#player-appearance-dialog fieldset { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+#player-appearance-dialog legend { margin-bottom: 7px; color: var(--gold); }
+#player-style-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+#player-color-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.player-style-choice, .player-color-choice { position: relative; cursor: pointer; }
+.player-style-choice > input, .player-color-choice > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.player-style-choice > span {
+  display: grid; justify-items: center; align-content: start; gap: 5px;
+  min-height: 114px; height: 100%; padding: 4px 3px 7px; text-align: center;
+  background: var(--ink); border: 1px solid var(--line); border-radius: 4px;
+  font-size: 12px; overflow-wrap: anywhere;
+}
+.player-style-choice canvas { width: min(100%, 72px); height: auto; image-rendering: pixelated; }
+.player-color-choice > span {
+  display: block; width: 44px; height: 44px; border: 2px solid var(--line);
+  border-radius: 4px; background: var(--outfit-swatch); box-shadow: inset 0 0 0 3px var(--ink);
+}
+.player-style-choice > input:checked + span, .player-color-choice > input:checked + span {
+  border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+}
+.player-style-choice > input:focus-visible + span, .player-color-choice > input:focus-visible + span {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  #player-style-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -64,6 +64,7 @@ import { loadRun, saveRun, loadSettings, storeSettings, tutorialSeen, completeTu
 import { Battlefield, fizzleLabel } from './render.js';
 import { GameAudio } from './audio.js';
 import { icon } from './icons.js';
+import { setupPlayerAppearance } from './ui/player-appearance-ui.js';
 import { relicEmblemPosition } from './ui/relic-ui.js';
 import { itemSpriteStyle } from './ui/item-sprites.js';
 import { getTowerSpellBonus, getTurnManaRegen } from './upper-tower.js';
@@ -512,9 +513,16 @@ function showHome() {
   focusAfterRender(saved ? 'continue-run' : 'new-run');
 }
 
-function startRun(seed = null, tutorial = null) {
+const openAppearancePicker = setupPlayerAppearance(startRun);
+
+function choosePlayer(seed = null, tutorial = null) {
+  openAppearancePicker({ seed, tutorial, appearance: state?.player?.appearance ?? loaded.state?.player?.appearance });
+}
+
+function startRun({ seed, tutorial, appearance }) {
   const value = seed || Array.from(crypto.getRandomValues(new Uint32Array(1)), x => x.toString(16).toUpperCase().padStart(8, '0'))[0];
   state = createRun(value, tutorial ?? !tutorialSeen(), collection);
+  state.player.appearance = appearance;
   equipped = [...state.player.words];
   words = [];
   selectedSlot = null;
@@ -535,7 +543,7 @@ function requestNew(seed = null) {
   if ((state && !['won', 'lost'].includes(state.phase)) || (screen === 'home' && (loaded.state && !['won', 'lost'].includes(loaded.state.phase) || loaded.error))) {
     $('replace-dialog').showModal();
   } else {
-    startRun(seed);
+    choosePlayer(seed);
   }
 }
 
@@ -1295,7 +1303,7 @@ initDragDrop({
 });
 
 $('new-run').addEventListener('click', () => requestNew());
-$('result-new').addEventListener('click', () => { state = null; startRun(); });
+$('result-new').addEventListener('click', () => choosePlayer());
 $('result-sanctuary')?.addEventListener('click', () => {
   try {
     const target = state.room >= FLOOR100_BOSS_ROOM ? 95 : state.room === FLOOR50_BOSS_ROOM ? 'post50' : 5;
@@ -1312,9 +1320,9 @@ $('loadout-sanctuary-button')?.addEventListener('click', () => {
     persist(); audio.play('place'); render();
   } catch (error) { toast(error.message); }
 });
-$('confirm-new').addEventListener('click', () => { $('replace-dialog').close(); startRun(newSeed); });
+$('confirm-new').addEventListener('click', () => { $('replace-dialog').close(); choosePlayer(newSeed); });
 $('continue-run').addEventListener('click', restore);
-$('replay-seed').addEventListener('click', () => startRun(state.seed, state.tutorial));
+$('replay-seed').addEventListener('click', () => choosePlayer(state.seed, state.tutorial));
 $('brand').addEventListener('click', showHome);
 $('result-home').addEventListener('click', showHome);
 $('combat-speed-toggle')?.addEventListener('click', () => {

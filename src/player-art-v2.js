@@ -1,5 +1,7 @@
 // Spell Foundry — E8 R1. Hand-authored indexed procedural pixel art.
 // No image assets are used by this module. 48x44 native workspace, foot pivot [19,38].
+import { DEFAULT_APPEARANCE, isPlayerAppearance, PLAYER_OUTFIT_COLORS } from './player-appearance.js';
+
 const C = Object.freeze({ink:'#141c1c',deep:'#202a29',s0:'#263a32',s1:'#3d5540',s2:'#5a7651',s3:'#87a16a',s4:'#b3c48a',g0:'#59462d',g1:'#a88845',g2:'#e2c078',g3:'#fff0b0',skin0:'#704735',skin1:'#bd8863',skin2:'#e9bc8c',boot:'#372c2a',bootL:'#72533b',wood:'#654b35',woodL:'#b08b5c',gem0:'#235e65',gem1:'#4fa99b',gem2:'#a4ead6',gem3:'#e7fff0',scarf:'#a16c3e'});
 const W=48,H=44, PX=19,PY=38;
 function grid(){return Array.from({length:H},()=>Array(W).fill(null));}
@@ -9,7 +11,7 @@ function paint(g,dx=0,dy=0){
  return {r:rect,p:poly};
 }
 const P=(x,y)=>[x,y];
-function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false}={}){
+function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false,style='runescribe'}={}){
  const g=grid();let {p,r}=paint(g,lean,0);
  // Grounded boots, separated by a single dark seam.
  p('ink',P(12,29),P(24,29),P(26,35),P(29,36),P(29,38),P(20,38),P(18,36),P(17,38),P(9,38),P(9,35),P(12,34));
@@ -42,15 +44,41 @@ function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false}={}
  p('skin1',P(21,12),P(24,12),P(25,14),P(25,15),P(26,15),P(26,16),P(23,16),P(23,17),P(21,16));
  r('skin2',24,14,1,1);r('skin2',23,16,1,1);
  r('deep',22,13,3,1);if(!blink){r('g3',23,13,1,1);r('ink',24,13,1,1);}r('ink',24,17,1,1);
- // Bent pointed wizard hat, dark outline with folded cloth panels.
- p('ink',P(6,12),P(12,10),P(14,5),P(18,1),P(23,1),P(27,4),P(25,5),P(22,4),P(23,8),P(27,11),P(31,12),P(31,14),P(25,15),P(15,14),P(7,15),P(4,14));
- p('s0',P(13,10),P(15,5),P(19,2),P(23,2),P(25,4),P(22,3),P(21,5),P(23,9),P(26,11),P(17,12));
- p('s2',P(15,8),P(16,5),P(19,3),P(22,3),P(19,5),P(18,8),P(20,10),P(15,10));
- p('s3',P(16,5),P(19,3),P(20,3),P(18,6),P(17,8),P(15,8));
- p('g0',P(14,9),P(18,9),P(24,9),P(26,11),P(17,12),P(13,11));
- r('g1',15,10,10,1);r('g2',17,9,5,1);r('g3',21,10,2,1);
- p('s1',P(7,12),P(14,11),P(19,12),P(26,12),P(30,13),P(25,14),P(16,13),P(8,14),P(6,13));
- r('s3',8,12,7,1);r('s4',8,13,4,1);r('s2',25,13,4,1);
+ // Each outfit keeps the same foot and staff anchors.
+ if (style === 'veil') {
+  p('ink',P(9,17),P(10,9),P(15,4),P(22,3),P(29,7),P(30,13),P(27,15),P(26,20),P(20,24),P(11,20));
+  p('s1',P(11,16),P(12,9),P(16,5),P(22,5),P(28,8),P(29,12),P(25,13),P(21,12),P(18,16),P(20,19),P(24,18),P(25,20),P(19,22),P(12,18));
+  p('s3',P(12,13),P(14,8),P(18,6),P(24,6),P(28,9),P(21,8),P(16,10),P(14,14));
+  p('s0',P(17,16),P(20,15),P(27,16),P(26,19),P(21,20));r('skin2',23,13,3,2);r('ink',25,13,1,1);r('g1',13,18,3,1);
+ } else if (style === 'sunward') {
+  p('ink',P(12,17),P(12,10),P(15,5),P(20,3),P(25,5),P(28,10),P(29,16),P(26,20),P(17,20));
+  p('s2',P(13,16),P(14,10),P(17,6),P(20,5),P(25,7),P(27,11),P(24,14),P(27,16),P(24,19),P(16,18));
+  p('g1',P(13,12),P(16,7),P(19,9),P(21,5),P(24,9),P(27,10),P(26,13),P(19,12));r('g3',20,8,2,2);
+  p('deep',P(20,13),P(27,12),P(28,14),P(23,16),P(20,15));r('g3',23,13,3,1);
+  p('s3',P(12,18),P(15,16),P(19,19),P(18,23),P(13,22));r('g2',13,19,4,1);
+ } else if (style === 'alchemist') {
+  p('ink',P(14,12),P(14,7),P(18,4),P(23,5),P(27,8),P(26,13),P(25,11),P(20,12),P(17,16),P(13,16));
+  p('s0',P(15,12),P(15,8),P(19,5),P(23,6),P(25,8),P(21,9),P(18,12),P(16,15));
+  r('s3',17,7,5,1);r('g0',17,10,10,4);
+  r('g2',19,10,4,4);r('g2',24,10,4,4);r('gem1',20,11,2,2);r('gem2',25,11,2,2);
+  r('ink',10,25,5,7);r('g1',11,25,3,2);r('gem1',11,27,3,4);r('gem2',12,28,1,2);
+ } else if (style === 'stargazer') {
+  p('ink',P(12,14),P(11,8),P(14,4),P(18,7),P(22,0),P(26,7),P(29,5),P(30,13),P(26,16),P(16,15));
+  p('s1',P(13,13),P(13,8),P(15,6),P(18,10),P(22,3),P(25,9),P(28,7),P(28,13),P(25,15),P(17,14));
+  p('g1',P(13,11),P(18,12),P(22,8),P(25,12),P(28,10),P(28,13),P(25,14),P(17,14));
+  r('gem2',22,9,1,3);r('g3',21,10,3,1);
+  p('s3',P(12,17),P(17,18),P(15,23),P(10,22));r('g3',12,19,2,1);
+ } else {
+  // Bent pointed wizard hat, dark outline with folded cloth panels.
+  p('ink',P(6,12),P(12,10),P(14,5),P(18,1),P(23,1),P(27,4),P(25,5),P(22,4),P(23,8),P(27,11),P(31,12),P(31,14),P(25,15),P(15,14),P(7,15),P(4,14));
+  p('s0',P(13,10),P(15,5),P(19,2),P(23,2),P(25,4),P(22,3),P(21,5),P(23,9),P(26,11),P(17,12));
+  p('s2',P(15,8),P(16,5),P(19,3),P(22,3),P(19,5),P(18,8),P(20,10),P(15,10));
+  p('s3',P(16,5),P(19,3),P(20,3),P(18,6),P(17,8),P(15,8));
+  p('g0',P(14,9),P(18,9),P(24,9),P(26,11),P(17,12),P(13,11));
+  r('g1',15,10,10,1);r('g2',17,9,5,1);r('g3',21,10,2,1);
+  p('s1',P(7,12),P(14,11),P(19,12),P(26,12),P(30,13),P(25,14),P(16,13),P(8,14),P(6,13));
+  r('s3',8,12,7,1);r('s4',8,13,4,1);r('s2',25,13,4,1);
+ }
  // Staff (right hand); moves from upright to forward angle during cast.
  ({p,r}=paint(g,lean,0));const gripY=24-(cast?2:0);const tx=31+arm,ty=cast?14:12;const gripX=Math.round(tx+((cast?27:30)-tx)*(gripY-ty)/(37-ty))-2;
  const bx=cast?27:30,by=37;
@@ -71,11 +99,13 @@ function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false}={}
 }
 const FRAMES=Object.freeze({idle:[{}, {cloth:1},{head:-1,cloth:1},{cloth:0},{cloth:-1,blink:true},{cloth:-1}],cast:[{}, {head:-1,cloth:-1,lean:-1},{head:-1,cloth:-1,lean:-1,arm:2,cast:true},{head:0,cloth:1,lean:1,arm:5,cast:true},{cloth:1,lean:1,arm:4,cast:true},{arm:1,cast:true},{}],hurt:[{}, {head:1,cloth:-1,lean:-2,hurt:true},{head:1,cloth:1,lean:-1,hurt:true},{}]});
 const cache=new Map();
-function resolve(pose,time,progress,reduced){let kind=FRAMES[pose]?pose:'idle',seq=FRAMES[kind];let n=kind==='idle'?Math.floor(time/310)%seq.length:Math.min(seq.length-1,Math.floor(Math.max(0,Math.min(.99999,progress))*seq.length));if(reduced)n=kind==='cast'?3:0;const key=kind+':'+n;if(!cache.has(key))cache.set(key,make(seq[n]));return cache.get(key);}
-export function drawPlayerV2(ctx,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1}={}){
+function resolve(pose,time,progress,reduced,style){let kind=FRAMES[pose]?pose:'idle',seq=FRAMES[kind];let n=kind==='idle'?Math.floor(time/310)%seq.length:Math.min(seq.length-1,Math.floor(Math.max(0,Math.min(.99999,progress))*seq.length));if(reduced)n=kind==='cast'?3:0;const key=style+':'+kind+':'+n;if(!cache.has(key))cache.set(key,make({...seq[n],style}));return cache.get(key);}
+export function drawPlayerV2(ctx,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1,appearance=DEFAULT_APPEARANCE}={}){
  if(pose==='dead')return false;
- const f=resolve(pose,time,progress,reducedMotion),left=Math.round(x-PX*scale),top=Math.round(baseline-PY*scale);
- for(let y=0;y<H;y++){const row=f.grid[y];for(let i=0;i<W;){let k=row[i],j=i+1;while(j<W&&row[j]===k)j++;if(k){ctx.fillStyle=C[k];const x0=Math.round(left+i*scale),x1=Math.round(left+j*scale),y0=Math.round(top+y*scale),y1=Math.round(top+(y+1)*scale);if(x1>x0&&y1>y0)ctx.fillRect(x0,y0,x1-x0,y1-y0);}i=j;}}
+ const { style, color } = isPlayerAppearance(appearance) ? appearance : DEFAULT_APPEARANCE;
+ const shades = PLAYER_OUTFIT_COLORS[color].shades;
+ const f=resolve(pose,time,progress,reducedMotion,style),left=Math.round(x-PX*scale),top=Math.round(baseline-PY*scale);
+ for(let y=0;y<H;y++){const row=f.grid[y];for(let i=0;i<W;){let k=row[i],j=i+1;while(j<W&&row[j]===k)j++;if(k){ctx.fillStyle=k[0]==='s' && k.length===2 ? shades[Number(k[1])] : C[k];const x0=Math.round(left+i*scale),x1=Math.round(left+j*scale),y0=Math.round(top+y*scale),y1=Math.round(top+(y+1)*scale);if(x1>x0&&y1>y0)ctx.fillRect(x0,y0,x1-x0,y1-y0);}i=j;}}
  return {staffX:Math.round(left+f.staff.x*scale),staffY:Math.round(top+f.staff.y*scale)};
 }
 export const PLAYER_V2_METRICS=Object.freeze({width:W,height:H,pivot:[PX,PY],colors:C});

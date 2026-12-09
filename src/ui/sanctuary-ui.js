@@ -1,3 +1,4 @@
+import { getRiftBackground } from '../rift-backgrounds.js';
 import { WORDS, START_WORDS, parseSpell } from '../words.js';
 import {
   MAX_BELT_ITEMS,
@@ -34,7 +35,7 @@ import {
   getRiftRewardPool,
   rewardRarityRates,
   ownsRewardWord,
-  GEAR_RIFT_BOSS_BY_TIER,
+  resolveRoomEncounterKinds,
   getRiftKeyIdForTier,
   getCompassItemIdForSlot,
   countOwnedShopItem,
@@ -533,9 +534,9 @@ export function renderRiftPanel(state) {
     </button>`;
   }).join('');
 
-  const gearBoss = gearMode ? GEAR_RIFT_BOSS_BY_TIER[tier] : null;
+  const art = getRiftBackground({ tier, type: riftMode });
   const stages = getRiftStageRooms(tier).map((room, index) => {
-    const enemies = index === 2 && gearBoss ? [gearBoss] : state.rooms?.[room] ?? [];
+    const enemies = resolveRoomEncounterKinds({ ...state, room, rift: { type: riftMode, tier, stage: index } }) ?? [];
     const names = enemies.map(kind => ENEMIES[kind]?.name ?? kind).join(' · ');
     const label = index === 2 ? 'บอสประจำชั้น' : `ด่าน ${index + 1} · ${tier - 2 + index}-3`;
     return `<li><b>${label}</b><span>${escape(names)}</span></li>`;
@@ -566,6 +567,10 @@ export function renderRiftPanel(state) {
   const entryData = gearMode ? `data-enter-gear-rift="${tier}" data-gear-rift-use-key="${useKey}"` : `data-enter-rift="${tier}"`;
   $('rift-tier-list').innerHTML = `<article class="rift-tier-card ${unlocked ? 'is-unlocked' : 'is-locked'}">
     <div class="rift-tier-head"><h3>รอยแยกชั้น ${tier}</h3><span class="rift-tier-badge">${!unlocked ? 'ล็อก' : cleared.has(tier) ? 'พิชิตแล้ว' : 'เปิดแล้ว'}</span></div>
+    <figure class="rift-arena-preview">
+      <img src="${escape(art.src)}" width="320" height="180" alt="" decoding="async">
+      <figcaption>${escape(art.title)}</figcaption>
+    </figure>
     <ol class="rift-stage-list">${stages}</ol>
     <div class="rift-tier-ceiling">
       <strong>${gearMode ? 'โอกาสออกในหีบศาสตรา' : 'โอกาสสุ่มการ์ดระดับสูง'}</strong>

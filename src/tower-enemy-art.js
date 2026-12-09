@@ -118,6 +118,13 @@ export const towerEnemyArt = {
     r(13, 6, 7, 23, c[0]); r(14, 7, 5, 20, c[22]); r(15, 11, 3, 8, c[23]);
     r(6, 15, 7, 2, c[17]); r(20, 14, 6, 2, c[17]); r(5, 20, 8, 1, c[12]); r(21, 19, 6, 1, c[12]);
     r(3, 8, 4, 3, c[31]); r(24, 7, 4, 3, c[31]); r(5, 26, 3, 5, c[22]); r(24, 25, 3, 6, c[22]);
+    // The first grimoire uses stone corner seals and cut glyphs instead of ordinary ink.
+    r(edge + 2, 10, 2, 12, '#8f6a51'); r(27 - edge, 10, 2, 12, '#9c7652');
+    for (const x of [edge + 3, 21]) {
+      r(x, 12, 3, 1, '#604446'); r(x + 1, 13, 1, 4, '#604446');
+      r(x, 17, 3, 1, '#604446'); r(x + 1, 18, 2, 1, '#f1bd73');
+    }
+    r(15, 22, 3, 3, '#b4865c'); r(16, 23, 1, 1, '#ebd798');
   },
   nexus_codex(r, c, pose, frame) {
     const y = pose === 'attack' ? -2 : frame % 2;
