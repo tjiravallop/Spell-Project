@@ -90,6 +90,11 @@
       "notes": "34 original hand-drawn silhouettes for existing tower enemies. Pixel masks read on the native battlefield grid and reuse its ground anchor, boss scaling, and animation states."
     },
     {
+      "id": "reviewed-combat-vfx",
+      "source": "assets/combat-vfx/",
+      "provenance": "OpenAI ImageGen concept artwork adapted into transparent pixel sprites for the game Canvas."
+    },
+    {
       "id": "tower-enemy-variants",
       "source": "src/tower-enemy-art.js",
       "size": [32, 32],

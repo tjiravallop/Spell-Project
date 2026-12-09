@@ -22,6 +22,10 @@ import { mapSummonIdleMark, prepareSummonIdlePose } from './summon-idle-v2.js';
 import { drawSummonReactionFx, mapSummonReactionMark, prepareSummonReactionPose, summonReactionKind } from './summon-reaction-v2.js';
 import { drawSummonCombatV2 } from './summon-combat-v2.js';
 import { ENEMY_ATTACK_ART, ENEMY_ATTACK_CONTACT, enemyAttackMotion } from './enemy-attack-art.js';
+import {
+  drawReviewedEnemyVfx, drawReviewedSummonVfx, getReviewedEnemyAttack, getReviewedEnemyCharge,
+  getReviewedSummonAttack, getReviewedSummonBreak, getReviewedSummonReaction, loadCombatVfx,
+} from './combat-vfx-review.js';
 import { drawPlayerV2 } from './player-art-v2.js';
 import { drawEnemyV2, getEnemyV2Profile, getEnemyV2Ward } from './enemy-art-v2.js';
 import { drawBossArt, ETERNITY_AVATAR_ART, evaluateBossAnimation, isEternityAvatarRoom, resolveBossArt, resolveContextBossArt as resolveSharedContextBossArt } from './boss-art-v2.js';
@@ -288,6 +292,7 @@ export class Battlefield {
     this.bossVisuals = bossVisuals;
     this.enemyArtV2 = summonVisuals?.enemyArtV2 !== false && bossVisuals?.enemyArtV2 !== false;
     this.spriteArt = loadSpriteArt();
+    loadCombatVfx();
     if (!relicAtlas) {
       relicAtlas = new Image();
       relicAtlas.src = new URL('../assets/relic-sprites.png', import.meta.url).href;
@@ -1641,6 +1646,13 @@ export class Battlefield {
   drawSummonSprite(summon, x, baseline, frame, event, progress, deferHealth = false, targetX = null, targetY = 124, timeMs = performance.now()) {
     const g = this.ctx;
     const reactionKind = this.summonVisuals?.summonReactionV2 ? summonReactionKind(event) : null;
+    const baseAlpha = g.globalAlpha;
+    const changingLife = !this.settings.reducedMotion && Number.isFinite(baseAlpha)
+      && ['summon_break', 'summon_rebirth'].includes(event?.type);
+    if (changingLife) {
+      const fade = Math.max(0, Math.min(1, (progress ?? 0) / .82));
+      g.globalAlpha = baseAlpha * (event.type === 'summon_break' ? 1 - fade : .15 + .85 * fade);
+    }
     const summonBeingHit = event && (
       event.type === 'summon_hit'
       || (!this.summonVisuals?.summonReactionV2 && event.type === 'attack' && event.target === 'summon' && (progress || 0) >= 0.62)
@@ -1821,8 +1833,9 @@ export class Battlefield {
     }
 
     drawSummonInvokeLayerV2(g, invoke, 'front');
+    if (changingLife) g.globalAlpha = baseAlpha;
     const drawHealth = () => {
-      if (invoke && invoke.reveal < 0.8) return;
+      if (event?.type === 'summon_break' || (invoke && invoke.reveal < 0.8)) return;
       const hpRatio = Math.max(0, Math.min(1, summon.hp / Math.max(1, summon.maxHp)));
       const hudArt = idlePose || reactionPose ? art : renderArt;
       const hudScale = idlePose || reactionPose ? scale : renderScale;
@@ -1972,6 +1985,20 @@ export class Battlefield {
       ? Battlefield.prototype.prepareSummonReactionPoseForEvent.call(this, activeSummon,
         summonAnchor.x, summonAnchor.baseline, event, progress)
       : null;
+    let reviewedCharge = false;
+    const drawReaction = () => {
+      if (!summonReactionPose) return false;
+      const position = [event.contactX ?? summonReactionPose.groundX + 8,
+        event.contactY ?? summonReactionPose.top + summonReactionPose.art.height * summonReactionPose.scale * .48];
+      if (!drawReviewedSummonVfx(g, getReviewedSummonReaction(summonReaction, activeSummon.creatureId), {
+        source: position, target: position, progress, reducedMotion: this.settings.reducedMotion,
+        grand: activeSummon.isGrand,
+      })) drawSummonReactionFx(g, summonReactionPose, {
+        kind: summonReaction, progress, reducedMotion: this.settings.reducedMotion,
+        contactX: event.contactX, contactY: event.contactY,
+      });
+      return true;
+    };
     const grandBehindActors = showSummon && activeSummon.isGrand
       && Object.hasOwn(SUMMON_ART, activeSummon.creatureId);
     const drawGrandHealth = grandBehindActors
@@ -2438,7 +2465,11 @@ export class Battlefield {
           g.fillStyle = C[31]; g.fillRect(fx, 144 - fh - ((frame + i) % 4), 2, 2);
         }
       }
-      if (!gone && charging) {
+      if (!gone && charging) reviewedCharge = drawReviewedEnemyVfx(g, getReviewedEnemyCharge(enemy.kind, event.specialBoss, this.state.rift?.type === 'gear'), {
+        source: [x, v2Metrics?.chest?.y ?? 110], target: [x, 120], progress,
+        reducedMotion: this.settings.reducedMotion, charge: true,
+      });
+      if (!gone && charging && !reviewedCharge) {
         if (event?.specialBoss) {
           const isStorm = enemy.kind === 'tempest_archon';
           const primaryC = isStorm ? C[31] : C[16];
@@ -2901,7 +2932,11 @@ export class Battlefield {
           const dstIdx = this.state.enemies.findIndex(e => e.id === event.target);
           const srcMetrics = srcIdx >= 0 ? this.getEnemyVisualMetrics(this.state.enemies[srcIdx], positions[srcIdx], 146, 0) : null;
           const dstMetrics = dstIdx >= 0 ? this.getEnemyVisualMetrics(this.state.enemies[dstIdx], positions[dstIdx], 146, 0) : null;
-          drawNetherCombat(g, {
+          const soulSource = netherHealKind === 'soul-drain' ? dstMetrics?.chest : null;
+          if (!soulSource || !drawReviewedEnemyVfx(g, 50, {
+            source: [soulSource.x, soulSource.y], target: [51, 120],
+            progress: fraction, reducedMotion: this.settings.reducedMotion,
+          })) drawNetherCombat(g, {
             kind: netherHealKind,
             source: netherHealKind === 'soul-drain' ? { x: 51, y: 120 } : (srcMetrics?.head ?? { x: positions[srcIdx] ?? x, y: 114 }),
             target: dstMetrics?.chest ?? { x: px, y: 96 },
@@ -3170,41 +3205,59 @@ export class Battlefield {
       }
 
       if (event.type === 'mirror-reflect') {
-        const travel = Math.min(1, fraction / 0.65);
-        const rx = Math.round(x + (51 - x) * travel);
-        const ry = Math.round(112 - Math.sin(travel * Math.PI) * 10);
-        g.fillStyle = C[22];
-        g.fillRect(rx - 4, ry - 4, 8, 8);
-        g.fillStyle = C[27];
-        g.fillRect(rx - 2, ry - 2, 4, 4);
+        const reviewed = drawReviewedEnemyVfx(g, 44, {
+          source: [x, 112], target: [51, 124], progress: fraction,
+          reducedMotion: this.settings.reducedMotion, contact: .65,
+        });
+        if (!reviewed) {
+          const travel = Math.min(1, fraction / 0.65);
+          const rx = Math.round(x + (51 - x) * travel);
+          const ry = Math.round(112 - Math.sin(travel * Math.PI) * 10);
+          g.fillStyle = C[22];
+          g.fillRect(rx - 4, ry - 4, 8, 8);
+          g.fillStyle = C[27];
+          g.fillRect(rx - 2, ry - 2, 4, 4);
+        }
         if (impact) {
-          this.drawElementalImpactFlash(51, 124, 'lightning', fraction);
+          if (!reviewed) this.drawElementalImpactFlash(51, 124, 'lightning', fraction);
           if (!this.hpNumbersInHud || !event.amount) this.drawFloatingPopup(51, 92 - Math.round((fraction - 0.5) * 16), event.amount > 0 ? `สะท้อน −${event.amount} HP` : 'สะท้อนติดโล่!', C[9], C[22]);
         }
       }
 
       if (event.type === 'ember-thorns') {
-        const travel = Math.min(1, fraction / 0.65);
-        const rx = Math.round(x + (51 - x) * travel);
-        const ry = Math.round(114 - Math.sin(travel * Math.PI) * 14);
-        this.pixelCircle(rx, ry, 5, C[19], true);
-        this.pixelDiamond(rx, ry, 4, C[16], C[30]);
+        const reviewed = drawReviewedEnemyVfx(g, 45, {
+          source: [x, 112], target: [51, 124], progress: fraction,
+          reducedMotion: this.settings.reducedMotion, contact: .65,
+        });
+        if (!reviewed) {
+          const travel = Math.min(1, fraction / 0.65);
+          const rx = Math.round(x + (51 - x) * travel);
+          const ry = Math.round(114 - Math.sin(travel * Math.PI) * 14);
+          this.pixelCircle(rx, ry, 5, C[19], true);
+          this.pixelDiamond(rx, ry, 4, C[16], C[30]);
+        }
         if (impact) {
-          this.drawElementalImpactFlash(51, 124, 'blast', fraction);
-          this.drawHitBurstVfx(51, 124, C[16], Math.min(1, (fraction - 0.55) / 0.45), 'fire', now);
+          if (!reviewed) this.drawElementalImpactFlash(51, 124, 'blast', fraction);
+          if (!reviewed) this.drawHitBurstVfx(51, 124, C[16], Math.min(1, (fraction - 0.55) / 0.45), 'fire', now);
           if (!this.hpNumbersInHud || !event.amount) this.drawFloatingPopup(51, 92 - Math.round((fraction - 0.5) * 16), event.amount > 0 ? `เกล็ดแมกมา −${event.amount} HP` : 'เกล็ดแมกมาติดโล่!', C[9], C[16]);
         }
       }
 
       if (event.type === 'storm-static') {
-        const travel = Math.min(1, fraction / 0.65);
-        const rx = Math.round(x + (51 - x) * travel);
-        const ry = Math.round(112 - Math.sin(travel * Math.PI) * 12);
-        this.pixelBolt(x - 10, 110, rx, ry, now * 0.06, C[31], C[9]);
-        this.pixelBolt(x - 10, 118, rx, ry + 4, now * 0.07 + 3, C[27], C[9]);
+        const reviewed = drawReviewedEnemyVfx(g, 46, {
+          source: [x, 112], target: [51, 124], progress: fraction,
+          reducedMotion: this.settings.reducedMotion, contact: .65,
+        });
+        if (!reviewed) {
+          const travel = Math.min(1, fraction / 0.65);
+          const rx = Math.round(x + (51 - x) * travel);
+          const ry = Math.round(112 - Math.sin(travel * Math.PI) * 12);
+          this.pixelBolt(x - 10, 110, rx, ry, now * 0.06, C[31], C[9]);
+          this.pixelBolt(x - 10, 118, rx, ry + 4, now * 0.07 + 3, C[27], C[9]);
+        }
         if (impact) {
-          this.drawElementalImpactFlash(51, 124, 'lightning', fraction);
-          this.drawHitBurstVfx(51, 124, C[31], Math.min(1, (fraction - 0.55) / 0.45), 'lightning', now);
+          if (!reviewed) this.drawElementalImpactFlash(51, 124, 'lightning', fraction);
+          if (!reviewed) this.drawHitBurstVfx(51, 124, C[31], Math.min(1, (fraction - 0.55) / 0.45), 'lightning', now);
           if (!this.hpNumbersInHud || !event.amount) this.drawFloatingPopup(51, 92 - Math.round((fraction - 0.5) * 16), event.amount > 0 ? `เกราะอสุนี −${event.amount} HP` : 'เกราะอสุนีติดโล่!', C[31], C[22]);
         }
       }
@@ -3213,7 +3266,10 @@ export class Battlefield {
         const netherCurseV2 = resolveBossArt('nether_dread_lord', this.bossVisuals)
           && netherEventKind(event, id => this.state.enemies.find(e => e.id === id)?.kind ?? null) === 'curse-mark';
         if (netherCurseV2) {
-          drawNetherCombat(g, {
+          if (!drawReviewedEnemyVfx(g, 49, {
+            source: [x, 112], target: [51, 120], progress: fraction,
+            reducedMotion: this.settings.reducedMotion, contact: .65,
+          })) drawNetherCombat(g, {
             kind: 'curse-mark',
             target: { x: 51, y: 120 },
             progress: fraction,
@@ -3384,7 +3440,7 @@ export class Battlefield {
         const netherChargeKind = resolveBossArt('nether_dread_lord', this.bossVisuals)
           ? netherEventKind(event, id => this.state.enemies.find(e => e.id === id)?.kind ?? null)
           : null;
-        if (netherChargeKind === 'frost-charge' || netherChargeKind === 'nether-charge') {
+        if (!reviewedCharge && (netherChargeKind === 'frost-charge' || netherChargeKind === 'nether-charge')) {
           const srcIdx = this.state.enemies.findIndex(e => e.id === event.source);
           const srcMetrics = srcIdx >= 0 ? this.getEnemyVisualMetrics(this.state.enemies[srcIdx], positions[srcIdx], 146, 0) : null;
           drawNetherCombat(g, {
@@ -3541,6 +3597,11 @@ export class Battlefield {
       }
 
       if (event.type === 'summon_rebirth') {
+        const source = [summonAnchor.x, summonAnchor.baseline - 12];
+        drawReviewedSummonVfx(g, 66, {
+          source, target: [source[0], source[1] - 19], progress,
+          reducedMotion: this.settings.reducedMotion, grand: activeSummon?.isGrand,
+        });
         this.drawFloatingPopup(summonAnchor.x, summonAnchor.baseline - 53, 'ฟีนิกซ์เกิดใหม่', C[31], ELEMENT_IMPACT.fire.primary);
       }
 
@@ -3549,7 +3610,17 @@ export class Battlefield {
         const pal = ELEMENT_IMPACT[elem] || ELEMENT_IMPACT.earth;
         const fusion = fusionSummonPalette(elem, this.summonVisuals);
         const frac = this.settings.reducedMotion ? 1 : progress;
-        if (!this.settings.reducedMotion) {
+        const breakId = getReviewedSummonBreak(event.creature, elem);
+        const source = [summonAnchor.x, summonAnchor.baseline - 14];
+        const attacker = breakId === 63
+          ? this.events.slice(0, eventIndex).findLast(e => e.type === 'attack' && e.target === 'summon') : null;
+        const attackerIndex = attacker ? this.state.enemies.findIndex(enemy => enemy.id === attacker.source) : -1;
+        const target = breakId === 64 || breakId === 65 ? [51, 123]
+          : attackerIndex >= 0 ? [positions[attackerIndex], 126] : source;
+        const reviewed = drawReviewedSummonVfx(g, breakId, {
+          source, target, progress, reducedMotion: this.settings.reducedMotion, grand: activeSummon?.isGrand,
+        });
+        if (!reviewed && !this.settings.reducedMotion) {
           for (let i = 0; i < 8; i++) {
             const ang = (i / 8) * Math.PI * 2;
             const dist = Math.round(frac * 24);
@@ -3563,12 +3634,7 @@ export class Battlefield {
 
       if (event.type === 'summon_hit') {
         const frac = this.settings.reducedMotion ? 1 : progress;
-        if (summonReactionPose) {
-          drawSummonReactionFx(g, summonReactionPose, {
-            kind: summonReaction, progress, reducedMotion: this.settings.reducedMotion,
-            contactX: event.contactX, contactY: event.contactY,
-          });
-        } else if (!this.settings.reducedMotion) {
+        if (!drawReaction() && !this.settings.reducedMotion) {
           this.drawHitBurstVfx(summonAnchor.x, summonAnchor.baseline - 15, C[18], frac, 'fire', now, 0.8);
         }
         if (event.damage > 0 && !this.hpNumbersInHud) {
@@ -3578,19 +3644,13 @@ export class Battlefield {
 
       if (event.type === 'dodge' && event.target === 'summon') {
         const frac = this.settings.reducedMotion ? 1 : progress;
-        if (summonReactionPose) drawSummonReactionFx(g, summonReactionPose, {
-          kind: summonReaction, progress, reducedMotion: this.settings.reducedMotion,
-          contactX: event.contactX, contactY: event.contactY,
-        });
+        drawReaction();
         this.drawFloatingPopup(summonAnchor.x, summonAnchor.baseline - 45 - Math.round(frac * 14), '💨 หลบพ้น!', C[9], C[27]);
       }
 
       if (event.type === 'ward_absorb' && event.target === 'summon') {
         const frac = this.settings.reducedMotion ? 1 : progress;
-        if (summonReactionPose) drawSummonReactionFx(g, summonReactionPose, {
-          kind: summonReaction, progress, reducedMotion: this.settings.reducedMotion,
-          contactX: event.contactX, contactY: event.contactY,
-        });
+        drawReaction();
         this.drawFloatingPopup(summonAnchor.x, summonAnchor.baseline - 45 - Math.round(frac * 14), '🛡️ ม่านรับไว้!', '#f9eeff', '#b275f0');
       }
 
@@ -3640,6 +3700,15 @@ export class Battlefield {
     const bodyPalette = this.summonVisuals?.bodyPaletteV2 ? summonBodyPalettes.get(element) : undefined;
     const productionFusion = this.summonVisuals?.creaturePaletteV2 ? fusionSummonPalettesV2.get(element) : undefined;
     const palette = bodyPalette ?? fusion ?? productionFusion ?? fusedSummonPalettes.get(element) ?? ELEMENT_IMPACT[element];
+    const reviewedId = getReviewedSummonAttack(activeSummon, event);
+    const delivery = pose?.delivery ?? summonAttackDelivery(activeSummon.creatureId);
+    const anchorX = pose?.sourceX ?? Math.min(attackX - 22, bounds.left + Math.round(bounds.width * .86) + lunge);
+    const anchorY = pose?.sourceY ?? bounds.top + Math.round(bounds.height * .55);
+    if (reviewedId && (event.amount > 0 || event.blocked) && drawReviewedSummonVfx(this.ctx, reviewedId, {
+      source: [anchorX, anchorY], target: [wardStopX ?? attackX, pose?.targetY ?? attackY],
+      progress: t, reducedMotion: this.settings.reducedMotion, delivery,
+      contact: counter ? .32 : .43, grand: bounds.isGrand,
+    })) return true;
     if (pose) {
       drawSummonAttackAnatomy(this.ctx, pose, {
         blocked: Boolean(event.blocked), damaging: event.amount > 0, palette, wardStopX,
@@ -3648,13 +3717,12 @@ export class Battlefield {
     const fxProgress = pose ? summonAttackFxProgress(t, counter ? 'counter' : event.relay ? 'relay' : 'strike') : t;
     if (pose && fxProgress === null) return true;
     return drawSummonCombatV2(this.ctx, {
-      element, sourceX: pose?.sourceX ?? Math.min(attackX - 22, bounds.left + Math.round(bounds.width * .86) + lunge),
-      sourceY: pose?.sourceY ?? bounds.top + Math.round(bounds.height * .55), targetX: wardStopX ?? attackX, targetY: pose?.targetY ?? attackY,
+      element, sourceX: anchorX, sourceY: anchorY, targetX: wardStopX ?? attackX, targetY: pose?.targetY ?? attackY,
       groundY: 146, grand: bounds.isGrand, progress: fxProgress ?? t,
       kind: counter ? 'counter' : event.relay ? 'relay' : 'strike',
       blocked: Boolean(event.blocked), damaging: event.amount > 0,
       reducedMotion: this.settings.reducedMotion,
-      delivery: pose?.delivery ?? summonAttackDelivery(activeSummon.creatureId),
+      delivery,
       gesture: pose?.profile.type ?? ATTACK_PROFILES[activeSummon.creatureId]?.type,
       wardOffset: wardStopX === undefined ? 10 : 0,
     });
@@ -5113,6 +5181,22 @@ export class Battlefield {
 
     const hitsSummon = event.target === 'summon';
     const playerShieldHit = (event.playerAbsorbed ?? (hitsSummon ? 0 : (event.absorbed ?? 0))) > 0;
+    const enemy = this.state?.enemies?.find(foe => foe.id === event.source);
+    const kind = event.sourceKind ?? enemy?.kind;
+    const profile = ENEMY_ATTACK_ART[kind] ?? { style: 'arcane', reach: 0 };
+    const reviewedId = getReviewedEnemyAttack(
+      event, profile, ENEMIES[kind]?.affinity, playerShieldHit, this.bossVisuals?.v2,
+    );
+    if (reviewedId) {
+      const metrics = this.getEnemyVisualMetrics(enemy, enemyX, 146, 0);
+      const source = reviewedId === 21 || reviewedId === 22 ? metrics?.weapon
+        : reviewedId === 23 ? metrics?.seal ?? metrics?.head : metrics?.chest;
+      if (drawReviewedEnemyVfx(g, reviewedId, {
+        source: [source?.x ?? enemyX - 8, source?.y ?? 108],
+        target: [anchor?.edgeX ?? playerX + 10, anchor?.y ?? 122],
+        progress: fraction, reducedMotion: this.settings.reducedMotion, contact: ENEMY_ATTACK_CONTACT,
+      })) return;
+    }
     if (isFloor100BossRoomV2(this.state, this.bossVisuals) && (event.sourceKind === 'eternity_overlord' || event.sourceKind === 'eternity_reborn')) {
       const srcIdx = this.state?.enemies?.findIndex(e => e.id === event.source) ?? -1;
       const srcMetrics = srcIdx >= 0 ? this.getEnemyVisualMetrics(this.state.enemies[srcIdx], enemyX, 146, 0) : null;
@@ -5333,9 +5417,6 @@ export class Battlefield {
       return;
     }
 
-    const enemy = this.state?.enemies?.find(foe => foe.id === event.source);
-    const kind = event.sourceKind ?? enemy?.kind;
-    const profile = ENEMY_ATTACK_ART[kind] ?? { style: 'arcane', reach: 0 };
     const art = isUltimate && profile.reach ? { style: ENEMIES[kind]?.affinity ?? 'arcane', reach: 0 } : profile;
     const metrics = this.getEnemyVisualMetrics(enemy, enemyX, 146, 0);
     const height = getEnemyV2Profile(kind)?.height ?? 34;
