@@ -2384,7 +2384,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const before = enemy.hp;
     damage(enemy, strength, element || 'physical', pierce, null, {
       skipTowerBonus: true,
-      summonImpact: { kind, grand: Boolean(unit.isGrand) },
+      summonImpact: { kind, grand: Boolean(unit.isGrand), creature: unit.creatureId },
     });
     const amount = before - enemy.hp;
     if (getElementComponents(element).length) applyBossElementEffects(enemy, [element]);
@@ -3128,12 +3128,15 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const pairWaveMult = round === 1 && spell.wavePair && gear.pairSecondHitPct > 0 ? (100 + gear.pairSecondHitPct) / 100 : 1;
         const rampWaveMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + round * gear.barrageRampPctPerHit) / 100 : 1;
         const roundScale = roundBaseScale * pairWaveMult * rampWaveMult;
+        const firstEvent = events.length;
         for (const enemy of live()) {
           const trigger = strikeForBlast(enemy, elements, sweep, roundScale);
           if (secondWarded && trigger && (!secondGrandTrigger || enemy.id === targetId)) {
             secondGrandTrigger = { trigger, warded: secondWarded };
           }
         }
+        // Keep each sweep's effects in combat order while giving it one animation beat.
+        for (let i = firstEvent; i < events.length; i++) events[i].waveRound = round;
       }
     } else if (spell.form === 'storm') {
       const initialCenter = enemyById(targetId);
@@ -3446,7 +3449,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (!enemy.hp || !player.hp) continue;
     if (enemy.burn && enemy.burnTurn <= turn) {
       const tickBurn = enemy.burn;
-      events.push({ type: 'status', status: 'burn', target: enemy.id });
+      events.push({ type: 'status', status: 'burn', target: enemy.id, tick: true });
       damage(enemy, tickBurn, 'fire', enemy.armor);
       if (enemy.hp > 0 && enemy.lingeringBurn) {
         const linger = Math.floor(tickBurn / 2);

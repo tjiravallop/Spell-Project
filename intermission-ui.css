@@ -520,6 +520,13 @@
   background: url("assets/relic-sprites.png") var(--relic-x, 0%) center / 1000% 100% no-repeat;
   image-rendering: pixelated;
 }
+.toast.has-relic-emblem:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+.toast.has-relic-emblem .relic-emblem { width: 32px; height: 32px; }
 .relic-origin { display: block; color: #dabdba; font-size: 12px; }
 .relic-vault :is(.relic-slot, .relic-entry) p, .relic-note {
   margin: 0;

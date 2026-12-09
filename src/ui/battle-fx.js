@@ -533,7 +533,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     const state = getState();
     const audio = getAudio();
     const battlefield = getBattlefield();
-    audio.combat(event);
+    if (!event.waveFollowup || event.blocked) audio.combat(event);
     const status = $('animation-status-text');
     if (event.protection) {
       animProtection = event.protection;
@@ -545,7 +545,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         const form = WORDS[event.form]?.label ?? event.form;
         const element = (event.elements ?? [event.element]).map(id => WORDS[id]?.label ?? id).join('+');
         if (event.element !== 'storm') pulseSpellSlotsElem(event.element ?? 'fire');
-        if (!event.blocked) {
+        if (!event.blocked && !event.waveFollowup) {
           const { x, y } = enemyImpactCoords(event.target, 64, index);
           pulseElementalOverlay(event.element ?? 'fire', x, y, {
             grand: Boolean(event.grand),

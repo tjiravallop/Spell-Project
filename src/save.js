@@ -377,6 +377,7 @@ export function saveRun(state, storage) {
     validateRun(state);
     const json = JSON.stringify(state);
     const current = storage.getItem(SAVE_KEY);
+    if (current === json) return { ok: true };
     if (current) {
       let valid = false;
       try { validateRun(JSON.parse(current)); valid = true; } catch { /* Keep an existing good backup when the primary save is damaged. */ }

@@ -12,7 +12,34 @@
     ]
   },
   "assets": [
-    { "id": "relic-sprites", "files": ["assets/relic-sprites.png"], "source": "Original 16×16 pixel emblems for tower relics", "size": [160, 16] },
+    { "id": "relic-sprites", "files": ["assets/relic-sprites.png"], "source": "Original 32×32 pixel art for ten tower boss relics, ordered by drop floor", "size": [320, 32] },
+    {
+      "id": "tower-room-backgrounds",
+      "files": [
+        "assets/tower-rooms/zone-01.webp",
+        "assets/tower-rooms/zone-02.webp",
+        "assets/tower-rooms/zone-03.webp",
+        "assets/tower-rooms/zone-04.webp",
+        "assets/tower-rooms/zone-05.webp",
+        "assets/tower-rooms/zone-06.webp",
+        "assets/tower-rooms/zone-07.webp",
+        "assets/tower-rooms/zone-08.webp",
+        "assets/tower-rooms/zone-09.webp",
+        "assets/tower-rooms/zone-10.webp",
+        "assets/tower-rooms/boss-10.webp",
+        "assets/tower-rooms/boss-20.webp",
+        "assets/tower-rooms/boss-30.webp",
+        "assets/tower-rooms/boss-40.webp",
+        "assets/tower-rooms/boss-50.webp",
+        "assets/tower-rooms/boss-60.webp",
+        "assets/tower-rooms/boss-70.webp",
+        "assets/tower-rooms/boss-80.webp",
+        "assets/tower-rooms/boss-90.webp",
+        "assets/tower-rooms/boss-100.webp"
+      ],
+      "source": "Generated pixel-art arenas for Spell Foundry, cropped to the native battlefield canvas",
+      "size": [320, 180]
+    },
     { "id": "shop-sprites", "files": ["assets/shop-sprites.png"], "source": "Original 16×16 pixel sprites drawn for the sanctuary shop", "size": [128, 32] },
     {
       "id": "tower-pixel-sprites",

@@ -59,10 +59,12 @@ import {
   ENEMIES,
 } from './run.js';
 import { simulateTurn, estimateWordCost } from './combat.js';
+import { setupCloudSave } from './cloud-save.js';
 import { loadRun, saveRun, loadSettings, storeSettings, tutorialSeen, completeTutorial } from './save.js';
 import { Battlefield, fizzleLabel } from './render.js';
 import { GameAudio } from './audio.js';
 import { icon } from './icons.js';
+import { relicEmblemPosition } from './ui/relic-ui.js';
 import { itemSpriteStyle } from './ui/item-sprites.js';
 import { getTowerSpellBonus, getTurnManaRegen } from './upper-tower.js';
 import { canFormPhraseInHand, computePlayableCombos } from './combos.js';
@@ -201,7 +203,6 @@ let busy = false;
 let pending = null;
 let animationTimer = null;
 let castRafBatch1 = 0;
-let castRafBatch2 = 0;
 let lastEvents = [];
 let turnLogs = [];
 let toastTimer;
@@ -363,23 +364,32 @@ function isKnownValidSpell(wordIds = words) {
   return true;
 }
 
-function toast(message) {
+function toast(message, relic = null) {
   const notice = $('toast');
   const layer = screen === 'sanctuary' ? document.querySelector('dialog:modal') ?? document.body : document.body;
   if (notice.parentElement !== layer) layer.append(notice);
   notice.textContent = message;
+  notice.classList.toggle('has-relic-emblem', Boolean(relic));
+  if (relic) {
+    const emblem = document.createElement('span');
+    emblem.className = 'relic-emblem';
+    emblem.setAttribute('aria-hidden', 'true');
+    emblem.style.setProperty('--relic-x', `${relicEmblemPosition(relic)}%`);
+    notice.prepend(emblem);
+  }
   notice.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3200);
 }
 
-function persist() {
-  const result = saveRun(state);
+function persist(snapshot = state) {
+  const result = saveRun(snapshot);
   if (!result.ok) {
     $('storage-warning').textContent = result.error;
     $('storage-warning').hidden = false;
   } else {
     $('storage-warning').hidden = true;
+    cloudSave.queue();
   }
 }
 
@@ -749,7 +759,6 @@ function ENEMY_LABEL(enemy) {
 
 function renderBattleCastStart(parsed, knownSpell) {
   cancelAnimationFrame(castRafBatch1);
-  cancelAnimationFrame(castRafBatch2);
   renderCastFxBanner(busy, castFxState);
   renderForecast({ state, words, busy }, parsed, null, knownSpell);
   $('move-left').disabled = true;
@@ -1047,6 +1056,10 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
   }] : result.events;
   busy = true;
   pending = result;
+  // Save the resolved turn before an animation frame or mobile suspension.
+  persist(result.state);
+  saveTurnLogs();
+  if (newlyDiscovered) saveAccountDiscovered();
   battleFx.beginTurnAnimation(state, result);
   if (parsed?.ok && parsed.spell && result.events.some(e => ['projectile', 'blast', 'damage'].includes(e.type))) {
     const s = parsed.spell;
@@ -1090,15 +1103,6 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
     );
     clearTimeout(animationTimer);
     animationTimer = setTimeout(finishTurn, duration + 60);
-    castRafBatch2 = requestAnimationFrame(() => {
-      castRafBatch2 = requestAnimationFrame(() => {
-        castRafBatch2 = 0;
-        const saved = saveRun(result.state);
-        if (!saved.ok) { $('storage-warning').textContent = saved.error; $('storage-warning').hidden = false; }
-        saveTurnLogs();
-        if (newlyDiscovered) saveAccountDiscovered();
-      });
-    });
   } catch {
     finishTurn();
   }
@@ -1120,16 +1124,6 @@ function finishTurn() {
   if ($('canvas-impact-layer')) $('canvas-impact-layer').innerHTML = '';
   if ($('battlefield-wrap')) $('battlefield-wrap').classList.remove(...CAMERA_SHAKE_CLASSES);
   if ($('battle-view')) $('battle-view').classList.remove(...BATTLE_VIEW_SHAKE_CLASSES);
-  if (castRafBatch2) {
-    cancelAnimationFrame(castRafBatch2);
-    castRafBatch2 = 0;
-    if (pending) {
-      const saved = saveRun(pending.state);
-      if (!saved.ok) { $('storage-warning').textContent = saved.error; $('storage-warning').hidden = false; }
-      saveTurnLogs();
-      saveAccountDiscovered();
-    }
-  }
   if (!pending) {
     if (busy) { busy = false; render(); }
     return;
@@ -1190,7 +1184,7 @@ function finishTurn() {
     audio.play('win');
     words = [];
     const dropped = RELIC_DRAFT_CATALOG.find(r => r.id === result.summary.relicDropped);
-    toast(`${dropped?.icon ?? '✦'} ปราบบอสชั้น ${dropped?.dropFloor} สำเร็จ! ได้รับอาติแฟค “${dropped?.name}” (${dropped?.summary})${state.phase === 'won' ? ' · กลับจุดพักเพื่อจัดเครื่องราง' : ' · เข้าสู่จุดพักแล้ว'}`);
+    toast(`ปราบบอสชั้น ${dropped?.dropFloor} สำเร็จ! ได้รับอาติแฟค “${dropped?.name}” (${dropped?.summary})${state.phase === 'won' ? ' · กลับจุดพักเพื่อจัดเครื่องราง' : ' · เข้าสู่จุดพักแล้ว'}`, dropped);
   } else if (riftStageCleared) {
     setCastFx(null);
     audio.play('win');
@@ -1826,8 +1820,8 @@ document.addEventListener('click', event => {
         toast(`✓ ชนะห้องเล่นซ้ำแล้ว · กลับสู่${restLocationLabel(res.summary.revisitReturnedToSanctuary)}`);
       } else {
         toast(droppedRelic
-          ? `${droppedRelic.icon} ปราบบอสชั้น ${droppedRelic.dropFloor} สำเร็จ! ได้รับอาติแฟค “${droppedRelic.name}”${state.phase === 'won' ? ' · กลับจุดพักเพื่อจัดเครื่องราง' : ' · เข้าสู่จุดพักแล้ว'}`
-          : `${res.item.icon} ${res.effectText}`);
+          ? `ปราบบอสชั้น ${droppedRelic.dropFloor} สำเร็จ! ได้รับอาติแฟค “${droppedRelic.name}”${state.phase === 'won' ? ' · กลับจุดพักเพื่อจัดเครื่องราง' : ' · เข้าสู่จุดพักแล้ว'}`
+          : `${res.item.icon} ${res.effectText}`, droppedRelic);
       }
     } catch (error) { toast(error.message); }
     return;
@@ -1910,8 +1904,15 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && busy) finishTurn(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && busy) finishTurn(); });
-window.addEventListener('pagehide', () => { audio.active = false; });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (busy) finishTurn();
+  void cloudSave.flush();
+});
+window.addEventListener('pagehide', () => {
+  audio.active = false;
+  void cloudSave.flush();
+});
 window.addEventListener('pageshow', () => { audio.active = screen !== 'home'; });
 for (const [id, glyph, label] of [
   ['guide-open', 'book', 'ตำราคาถา'],
@@ -1928,4 +1929,16 @@ for (const [id, glyph, label] of [
 applySettings();
 try { $('discard-panel')?.close(); } catch {}
 $('discard-panel')?.removeAttribute('open');
+const cloudSave = setupCloudSave({
+  isHome: () => screen === 'home',
+  onRestore: () => {
+    state = null;
+    collection = [];
+    showHome();
+  },
+  describe: saved => {
+    const { floor, code } = getFloorInfo(saved.room, saved.rooms.length);
+    return `ชั้น ${floor} ห้อง ${code} · Lv.${saved.player.level ?? 1} · เทิร์น ${saved.turn}`;
+  },
+});
 showHome();

@@ -133,58 +133,146 @@ function wave(g,x,y,r,p,d=1){shape(g,[[x-d*r,y+r*.4],[x-d*r*.55,y-r*.3],[x-d*r*.
 function cloud(g,x,y,r,p){for(let i=0;i<4;i++){let w=r*(.5+.22*i),h=r*(.35+.06*(i%2));box(g,x-w/2+(i-1.5)*r*.34,y-h/2+(i%2)*r*.12,w,h,p.dark);box(g,x-w/3+(i-1.5)*r*.34,y-h*.5,w*.7,h*.42,p.mid);}}
 function particle(g,x,y,r,p,kind){switch(kind){case 'rock':case 'metal':rock(g,x,y,r,p);break;case 'shard':shard(g,x,y,r,p);break;case 'wave':case 'blob':diamond(g,x,y,r,p.hot);box(g,x,y-r,1,r,p.core);break;case 'cloud':cloud(g,x,y,r*2,p);break;case 'dust':case 'cut':seg(g,x-r*2,y+1,x+r,y-1,p.light);break;case 'bolt':seg(g,x-r,y-r,x,y,p.hot);seg(g,x,y,x+r,y-r,p.core);break;case 'flame':flame(g,x,y,r,r*3,p,-r);break;default:diamond(g,x,y,r,p.mid);box(g,x,y,1,1,p.core);}}
 
-const SMALL_COUNTER_CONTACT = Object.freeze({
- dog:'bite', snake:'bite', rat:'bite',
- peck:'jab', sting:'jab', spider:'jab', frog:'jab',
- swipe:'claw', shell:'shell', slime:'splat', bat:'echo',
+const SUMMON_CONTACT = Object.freeze({
+  bite: 'bite', dog: 'bite', croc: 'bite', snake: 'fangs', rat: 'bite',
+  swipe: 'claw', bear: 'claw', lion: 'claw', gargoyle: 'claw', dive: 'talon',
+  peck: 'beak', sting: 'sting', spider: 'sting', frog: 'tongue',
+  shell: 'ram', charge: 'tusk', hammer: 'hammer', stomp: 'stomp', slime: 'splat',
+  bat: 'echo', sword: 'blade', kraken: 'lash',
+  breath: 'breath', hydra: 'surge', phoenix: 'feathers', siren: 'tide', sprite: 'spark',
 });
 
-function drawSmallCounterContact(g,style,x,y,r,p,dir,q){
- if(q>.58)return;
- g.globalAlpha=1-q/.58;
- const size=r*(.58+q*.9);
- const poly=(color,...points)=>shape(g,points.map(([u,v])=>[x+u*size*dir,y+v*size]));
- const edge=(a,b,color,width=1)=>seg(g,x+a[0]*size*dir,y+a[1]*size,x+b[0]*size*dir,y+b[1]*size,color,width);
- switch(style){
-  case 'bite':
-   for(const flip of [-1,1]){
-    const open=.52+q;
-    poly(p.mid,[-.82,flip*open],[.58,flip*(open+.08)],[.2,flip*(open-.53)],[-.18,flip*(open-.19)],[-.56,flip*(open-.42)]);
-    edge([-.76,flip*open],[.56,flip*(open+.08)],p.light);
-   }
-   break;
-  case 'jab':
-   poly(p.mid,[-1,-.32],[1,0],[-.92,.32],[-.48,0]);
-   edge([-.72,0],[.7,0],p.core,2);
-   edge([-.38,-.65],[.38,-.26],p.light);
-   edge([-.38,.65],[.38,.26],p.light);
-   break;
-  case 'claw':
-   for(const offset of [-.34,0,.34]){
-    poly(p.mid,[-.73+offset,.75],[-.43+offset,-.09],[.46+offset,-.68],[.02+offset,.02]);
-    edge([-.66+offset,.62],[.39+offset,-.57],p.light);
-   }
-   break;
-  case 'shell':
-   for(const offset of [-.36,0,.36]){
-    edge([-.62+offset,-.7],[.08+offset,0],p.dark,3);
-    edge([.08+offset,0],[-.62+offset,.7],p.hot,2);
-   }
-   edge([.04,-.39],[.41,0],p.core);
-   edge([.41,0],[.04,.39],p.core);
-   break;
-  case 'splat':
-   poly(p.mid,[-1,.5],[-.63,.02],[-.77,-.64],[-.2,-.45],[.19,-.84],[.4,-.14],[.87,-.27],[.73,.4],[.26,.65],[-.36,.64]);
-   poly(p.light,[-.52,.21],[-.17,-.24],[.33,-.18],[.64,.14],[.12,.42]);
-   for(const [u,v] of [[-1.08,-.34],[.44,-.89],[1,.37]])diamond(g,x+u*size*dir,y+v*size,1,p.hot);
-   break;
-  case 'echo':
-   for(const front of [-.48,0,.48]){
-    edge([front-.34,-.71],[front,0],p.mid,2);
-    edge([front,0],[front-.34,.71],p.light);
-   }
-   break;
- }
+function drawSummonContact(g, style, x, y, radius, palette, direction, progress, groundY) {
+  const duration = ['hammer', 'stomp', 'breath', 'surge', 'tide'].includes(style) ? .78 : .62;
+  if (progress >= duration) return;
+  const t = progress / duration;
+  const size = radius * (.92 + .28 * t);
+  const p = palette;
+  const point = ([u, v]) => [x + u * size * direction, y + v * size];
+  const poly = (color, ...points) => shape(g, points.map(point), color);
+  const edge = (a, b, color, width = 1) => seg(g, ...point(a), ...point(b), color, width);
+  g.globalAlpha = (1 - t) ** .75;
+
+  switch (style) {
+    case 'bite':
+    case 'fangs': {
+      // Both jaws close over the target before the bite mark fades.
+      const gap = Math.max(.28, .92 - 2.5 * t);
+      const fangs = style === 'fangs' ? [-.37, .37] : [-.56, -.18, .2, .58];
+      for (const side of [-1, 1]) {
+        const jaw = side * gap;
+        edge([-.84, jaw * .88], [.77, jaw], p.dark, 4);
+        edge([-.84, jaw * .88], [.77, jaw], p.hot, 2);
+        for (const [index, u] of fangs.entries()) {
+          const tip = jaw - side * (style === 'fangs' || index === 0 || index === fangs.length - 1 ? .54 : .33);
+          poly(p.core, [u - .13, jaw], [u + .13, jaw], [u + .03, tip]);
+        }
+      }
+      break;
+    }
+    case 'claw':
+    case 'talon':
+      for (const shift of [-.43, 0, .43]) {
+        const tilt = style === 'talon' ? .83 : .52;
+        poly(p.dark, [-.73 + shift, .9], [-.66 + shift, -.04], [tilt + shift, -.83], [.02 + shift, .11]);
+        poly(p.hot, [-.70 + shift, .82], [-.43 + shift, -.07], [tilt + shift, -.83], [-.04 + shift, .06]);
+        edge([-.64 + shift, .68], [tilt + shift, -.83], p.core);
+      }
+      break;
+    case 'beak':
+    case 'sting':
+    case 'tusk': {
+      const width = style === 'tusk' ? .49 : style === 'beak' ? .34 : .19;
+      poly(p.dark, [-1.08, -width], [1.03, 0], [-1.01, width], [-.51, 0]);
+      poly(p.hot, [-.93, -width * .65], [.92, 0], [-.83, width * .6], [-.38, 0]);
+      edge([-.5, 0], [.8, 0], p.core);
+      if (style === 'tusk') edge([-.63, .61], [.66, .27], p.light, 2);
+      break;
+    }
+    case 'tongue':
+      edge([-1, .27], [-.26, .09], p.dark, 4);
+      edge([-.78, .19], [.17, -.06], p.hot, 3);
+      poly(p.light, [-.23, -.2], [.51, -.43], [.76, -.08], [.46, .29], [-.19, .24]);
+      for (const [u, v] of [[.86, -.52], [.79, .37], [.38, -.65]]) diamond(g, ...point([u + t * .2, v]), 1, p.core);
+      break;
+    case 'ram':
+      for (const offset of [-.48, 0, .48]) {
+        const lead = offset + t * .3;
+        edge([lead - .52, -.78], [lead + .19, 0], p.dark, 4);
+        edge([lead + .19, 0], [lead - .52, .78], p.dark, 4);
+        edge([lead - .52, -.78], [lead + .19, 0], p.hot, 2);
+        edge([lead + .19, 0], [lead - .52, .78], p.light, 2);
+      }
+      break;
+    case 'hammer':
+    case 'stomp': {
+      const floor = style === 'stomp' ? groundY - 2 : Math.min(y + size * .6, groundY - 2);
+      for (const side of [-1, 1]) {
+        const reach = size * (.45 + t * 1.35);
+        seg(g, x, floor, x + side * reach * .46, floor - size * .14, p.dark, 3);
+        seg(g, x + side * reach * .46, floor - size * .14, x + side * reach, floor + size * .15, p.hot, 2);
+        rock(g, x + side * reach * .75, floor - Math.sin(t * Math.PI) * size * .62, size * .18, p, false);
+      }
+      if (style === 'hammer') {
+        poly(p.dark, [-.51, -.98], [.39, -.9], [.7, -.4], [.31, .18], [-.42, .2], [-.67, -.33]);
+        poly(p.hot, [-.42, -.82], [.33, -.76], [.5, -.42], [.22, -.16], [-.37, -.19]);
+        edge([-.36, -.77], [.29, -.72], p.core, 2);
+      } else {
+        for (const offset of [-.5, 0, .5]) seg(g, x + size * offset, floor, x + size * offset * 1.52, floor - size * (.36 + .75 * (1 - t)), p.light, 2);
+      }
+      break;
+    }
+    case 'splat':
+      poly(p.mid, [-1,.5],[-.63,.02],[-.77,-.64],[-.2,-.45],[.19,-.84],[.4,-.14],[.87,-.27],[.73,.4],[.26,.65],[-.36,.64]);
+      poly(p.light, [-.52,.21],[-.17,-.24],[.33,-.18],[.64,.14],[.12,.42]);
+      for (const [u, v] of [[-1.08,-.34],[.44,-.89],[1,.37]]) diamond(g, ...point([u * (1 + t), v * (1 + t)]), 1, p.hot);
+      break;
+    case 'echo':
+      for (const front of [-.54, 0, .54]) {
+        edge([front - .42, -.81], [front - .05, -.41], p.mid, 2);
+        edge([front - .05, -.41], [front + .1, 0], p.hot, 2);
+        edge([front + .1, 0], [front - .05, .41], p.light, 2);
+        edge([front - .05, .41], [front - .42, .81], p.mid, 2);
+      }
+      break;
+    case 'blade':
+      poly(p.dark, [-1, .7], [-.33, .24], [.93, -.83], [.49, -.05], [-.22, .56]);
+      poly(p.light, [-.89, .64], [-.29, .23], [.93, -.83], [.46, -.12], [-.23, .42]);
+      edge([-.29, .23], [.93, -.83], p.core, 2);
+      break;
+    case 'lash':
+      poly(p.dark, [-.94, -.65], [-.21, -.16], [.33, .08], [.87, -.25], [.69, .19], [.37, .4], [-.22, .24], [-.66, -.13]);
+      edge([-.77, -.49], [-.19, .05], p.hot, 2);
+      edge([-.19, .05], [.35, .24], p.light, 2);
+      edge([.35, .24], [.76, -.14], p.core, 2);
+      break;
+    case 'breath':
+    case 'surge':
+      for (const lane of (style === 'surge' ? [-.69, -.23, .23, .69] : [-.42, 0, .42])) {
+        poly(p.mid, [-1.28, lane * .28], [-.2, lane - .25], [.95, lane], [.51, lane + .2], [-.24, lane + .16]);
+        edge([-.95, lane * .55], [.79, lane], p.hot, 2);
+        edge([-.64, lane * .71], [.36, lane], p.core);
+      }
+      break;
+    case 'feathers':
+      for (const lane of [-.56, 0, .56]) {
+        poly(p.hot, [-.74, lane - .15], [.36, lane - .31], [.92, lane - .51], [.54, lane + .02], [-.51, lane + .2]);
+        edge([-.61, lane + .14], [.83, lane - .43], p.core);
+      }
+      break;
+    case 'tide':
+      wave(g, x, y, size * 1.1, p, direction);
+      for (const [u, v] of [[-.52,-.78], [.19,-.94], [.66,-.62]]) diamond(g, ...point([u * (1 + t), v - t * .2]), 1, p.light);
+      break;
+    case 'spark':
+      for (const [u, v] of [[0, 0], [-.62, -.43], [.67, -.48], [.45, .47]]) {
+        const [sx, sy] = point([u * (1 + t), v * (1 + t)]);
+        diamond(g, sx, sy, Math.max(1, size * (u === 0 ? .34 : .13)), p.hot);
+        seg(g, sx - 2, sy, sx + 2, sy, p.core);
+        seg(g, sx, sy - 2, sx, sy + 2, p.core);
+      }
+      break;
+  }
 }
 
 export function drawSummonCombatV2(g,{element,sourceX,sourceY,targetX,targetY=124,groundY=146,grand=false,progress=0,kind='strike',blocked=false,damaging=true,reducedMotion=false,density=1.5,seed=0,delivery='projectile',gesture='',impactOnly=false,impactProgress,wardOffset=10}={}){
@@ -192,8 +280,13 @@ export function drawSummonCombatV2(g,{element,sourceX,sourceY,targetX,targetY=12
  const id=Object.hasOwn(SUMMON_COMBAT_PROFILES,element)?element:'uninfused',p=AURA_PROFILES[id]??N,[travel,hit]=SUMMON_COMBAT_PROFILES[id];
  const phase=c(Number.isFinite(progress)?progress:0),contact=impactProgress??(kind==='counter'?.32:.43);
  const t=impactOnly?mix(contact,1,phase):phase,s=(grand?1.55:1)*(1+p.tier*.10)*(kind==='counter'?.8:1),base=seedOf(id)+(Number(seed)||0); const dir=targetX>=sourceX?1:-1;
+ const contactStyle = Object.hasOwn(SUMMON_CONTACT, gesture) ? SUMMON_CONTACT[gesture] : null;
  const tx=targetX-(blocked?dir*wardOffset:0),ty=targetY,src=c(sourceX,2,318),sy=c(sourceY,4,groundY),fx=x=>Math.round(x*s); const r=fx(13);
  g.save();g.imageSmoothingEnabled=false;g.globalCompositeOperation='source-over';g.beginPath();g.rect(0,0,g.canvas.width,Math.min(g.canvas.height,groundY+9));g.clip();
+ if(reducedMotion && contactStyle && damaging && !blocked){
+   drawSummonContact(g, contactStyle, tx, ty, r * .8, p, dir, .15, groundY);
+   g.restore();return true;
+ }
  if(reducedMotion){if(blocked||damaging){g.globalAlpha=.85;seg(g,tx-3,ty,tx+3,ty,p.light,1);seg(g,tx,ty-3,tx,ty+3,p.core,1);}g.restore();return true;}
  if(delivery==='projectile'&&t>0&&t<contact){const u=c(t/contact),lead=mix(src,tx,u),y=mix(sy,ty,u)-Math.sin(u*Math.PI)*Math.min(11,Math.abs(tx-src)*.09),k=fx(5+Math.sin(u*Math.PI)*3);g.globalAlpha=c(u*4)*.95;
    if(ELECTRIC_IDS.has(id)){electricTravel(g,id,src,sy,tx,ty,u,lead,y,k,s,p,base,grand);}
@@ -233,9 +326,8 @@ export function drawSummonCombatV2(g,{element,sourceX,sourceY,targetX,targetY=12
    if(blocked){ // Contact at ward, no hit burst or element status on target.
      const w=fx(9),h=fx(18);for(let i=0;i<4;i++){const d=i*2;seg(g,tx-dir*(w-d),ty-h+d,tx-dir*(w*.35),ty-3+d,p.light,1);seg(g,tx-dir*(w*.35),ty-3+d,tx-dir*(w-d),ty+h-d,p.mid,1);}for(let i=0;i<10;i++){const a=rnd(base+i*11),b=rnd(base+i*11+1);particle(g,tx-dir*(4+q*fx(24)*a),ty+(b-.5)*q*fx(35),1,p,travel);}g.restore();return true;
    }
-   const counterContact=kind==='counter'?SMALL_COUNTER_CONTACT[gesture]:null;
-   if(counterContact&&id==='uninfused'){
-     drawSmallCounterContact(g,counterContact,tx,ty,rr,p,dir,q);
+   if(contactStyle){
+     drawSummonContact(g, contactStyle, tx, ty, r, p, dir, q, groundY);
      g.restore();return true;
    }
    const floor=groundY-1, z=(v)=>v*s;
@@ -243,7 +335,7 @@ export function drawSummonCombatV2(g,{element,sourceX,sourceY,targetX,targetY=12
    const spikes=(num=4)=>{for(let i=0;i<num;i++){const off=(i-(num-1)/2)*rr*.55;shard(g,tx+off,ty+rr*.32,rr*(.38+.2*rnd(base+i))*grow,p);}};
    const rubble=(num=4,hot=false)=>{for(let i=0;i<num;i++){const off=(i-(num-1)/2)*rr*.7;rock(g,tx+off,floor-rr*.48*grow,rr*(.38+.15*rnd(base+i))*grow,p,hot);}};
    const clouds=(num=4)=>{for(let i=0;i<num;i++){let off=(i-(num-1)/2)*rr*.66;cloud(g,tx+off,ty-rr*(.1+.9*q)+Math.sin(i)*rr*.35,rr*.95*grow,p);}};
-   if(ELECTRIC_IDS.has(id)){electricalImpact(g,id,delivery==='projectile'?src:tx-dir*rr*.38,delivery==='projectile'?sy:ty+rr*.32,tx,ty,rr,q,p,base,grand,dir,spikes,density);if(counterContact)drawSmallCounterContact(g,counterContact,tx,ty,rr,p,dir,q);g.restore();return true;}
+   if(ELECTRIC_IDS.has(id)){electricalImpact(g,id,delivery==='projectile'?src:tx-dir*rr*.38,delivery==='projectile'?sy:ty+rr*.32,tx,ty,rr,q,p,base,grand,dir,spikes,density);g.restore();return true;}
    switch(hit){
     case 'flame':plume(3);break;case 'inferno':plume(5);flame(g,tx,ty+rr*.85,rr*.65,rr*2.2*grow,p);break;
     case 'ice':spikes(3);break;case 'crystal':spikes(5);shard(g,tx,ty-rr*.18,rr*.85*grow,p);break;
@@ -263,7 +355,7 @@ export function drawSummonCombatV2(g,{element,sourceX,sourceY,targetX,targetY=12
    }
    const n=Math.round((grand?13:8)*c(density,0,1.5));for(let i=0;i<n;i++){let a=rnd(base+i*17),b=rnd(base+i*17+1),angle=a*Math.PI*2,dist=rr*(.35+q*(.7+b));particle(g,tx+Math.cos(angle)*dist,ty+Math.sin(angle)*dist*.8-q*rr*.34,Math.max(1,Math.round((1-q)*s*(.7+b))),p,travel);}
    if(q<.16){const len=fx(8)*(1-q/.16);seg(g,tx-len,ty,tx+len,ty,p.core,1);seg(g,tx,ty-len,tx,ty+len,p.core,1);}
-   if(counterContact)drawSmallCounterContact(g,counterContact,tx,ty,rr,p,dir,q);
+
  }
  g.restore();return true;
 }

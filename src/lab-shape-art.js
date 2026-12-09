@@ -23059,7 +23059,16 @@ const VFX = (()=>{
    ellipse(g,sx,sy,3*th,5*th,p.rim);ellipse(g,sx,sy,1.5*th,3*th,p.core);}
    g.restore();if(t>=.25)impact(g,main.x,main.y,(t-.25)/.75,id,mode,s,scale,false,shape);
   }
-  else if(shape==='wave'){let far=Math.max(...sc.ts.map(t=>t.x))+14,wx=lerp(sx,far,clamp(t/.78));if(t<.85)drawSprite(g,shape,id,mode,wx,146-24*scale,frame,s,scale);for(const a of sc.list){let at=.78*(a.x-sx)/(far-sx);if(t>=at)impact(g,sc.contact(a),a.y,(t-at)/Math.max(.12,1-at),id,mode,s,scale,a.ward,shape);}}
+  else if(shape==='wave'){
+   const far=Math.max(...sc.ts.map(target=>target.x))+14;
+   const travelEnd=sc.simultaneous?hit:.78;
+   const wx=lerp(sx,far,clamp(t/travelEnd));
+   if(t<.85)drawSprite(g,shape,id,mode,wx,146-24*scale,frame,s,scale);
+   for(const a of sc.list){
+    const at=sc.simultaneous?hit:.78*(a.x-sx)/(far-sx);
+    if(t>=at)impact(g,sc.contact(a),a.y,(t-at)/Math.max(.12,1-at),id,mode,s,scale,a.ward,shape);
+   }
+  }
   else if(shape==='storm'&&t>=.65){const q=(t-.65)/.35,expand=clamp(q*5),fade=clamp((1-q)*3),height=64*scale*expand,rad=24*scale*expand;
    g.save();g.globalAlpha=fade*s.alpha;
    // A tapered twisting funnel: connected broad ribbons with changing perspective, not static rings.
@@ -23069,7 +23078,7 @@ const VFX = (()=>{
   }
   else {if(t<hit){for(let i=0;i<Math.round(8*s.trail);i++){let f=clamp(travel-i*.025),px=lerp(sx,tx,f)-9*scale-hash(i,frame,s.seed)*9*scale,py=lerp(sy,ty,f)-(shape==='shot'?Math.sin(f*Math.PI)*s.curve:0)+(hash(i,5,s.seed)-.5)*14*scale;rect(g,px,py,i%4===0?2:1,1,i%3?p.mid:p.spark);}drawSprite(g,shape,id,mode,x,y,frame,s,scale,['axe','chakram'].includes(shape)?t*15*s.rotation:0);}if(sc.next&&t>=front)impact(g,sc.contact(main),main.y,(t-front)/(1-front),id,mode,s,scale,main.ward,shape);if(t>=hit)impact(g,tx,ty,(t-hit)/(1-hit),id,mode,s,scale,last.ward,shape);}
   if(o.debug){for(const a of sc.ts){rect(g,a.x-2,a.y,5,1,'#8af4b8');rect(g,a.x,a.y-2,1,5,'#8af4b8');}rect(g,sx-2,sy,5,1,'#ff99de');rect(g,sx,sy-2,1,5,'#ff99de');rect(g,x,y,2,2,'#fff');}
-  const contact=shape==='beam'?.25:shape==='wave'?.78*(main.x-sx)/(Math.max(...sc.ts.map(a=>a.x))+14-sx):hit;return {phase:t>=contact?'Impact / dissipation':t<.15?'Cast':'Travel',contact,front:sc.next?front:null,targets:sc.list.map(a=>a.slot+1),pivot:[Math.round(x),Math.round(y)]};
+  const contact=shape==='beam'?.25:shape==='wave'&&!sc.simultaneous?.78*(main.x-sx)/(Math.max(...sc.ts.map(a=>a.x))+14-sx):hit;return {phase:t>=contact?'Impact / dissipation':t<.15?'Cast':'Travel',contact,front:sc.next?front:null,targets:sc.list.map(a=>a.slot+1),pivot:[Math.round(x),Math.round(y)]};
  }
  function background(g,o){g.fillStyle='#211b32';g.fillRect(0,0,W,H);for(let x=4;x<320;x+=53){rect(g,x,13,5,132,'#332844');rect(g,x+5,20,2,116,'#4a385b');rect(g,x+9,29,37,104,'#161425');for(let y=42;y<133;y+=17){rect(g,x+8,y,39,2,'#52405c');for(let i=0;i<9;i++)rect(g,x+10+i*4,y-9+(i%3),3,8-i%3,['#473650','#63506a','#73534c','#364557'][i%4]);}}poly(g,[[136,20],[160,4],[184,20],[184,77],[136,77]],'#71658a');poly(g,[[140,23],[160,10],[180,23],[180,73],[140,73]],'#38466d');line(g,160,10,160,73,'#8d729f',2);line(g,140,43,180,43,'#8d729f',2);rect(g,0,145,320,35,'#27233a');for(let x=0;x<320;x+=32)line(g,x,146,x-20,180,'#39304b');rect(g,0,145,320,2,'#54435e');
   // Mock wizard, not production sprite.

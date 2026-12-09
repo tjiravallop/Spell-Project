@@ -7,6 +7,7 @@ import { ENEMIES, FLOOR21_START_ROOM, FLOOR30_BOSS_ROOM, FLOOR40_BOSS_ROOM, FLOO
 import { elementFamily, FUSION_COMPONENTS } from './words.js';
 import { middleSprites } from './middle-sprites.js';
 import { loadSpriteArt, spriteFrame } from './sprite-art.js';
+import { drawTowerAmbient, loadTowerBackground, towerBackgroundKey } from './tower-backgrounds.js';
 import { drawTowerFittings, towerArtPalette, towerEnemyArt } from './tower-enemy-art.js';
 import { drawNewTowerSprite, GEAR_RIFT_SPRITE_KINDS } from './tower-pixel-sprites.js';
 import { drawSummonArt, elementVariantFor, resolveSummonArt, SUMMON_ART } from './summon-art.js';
@@ -14,7 +15,7 @@ import { resolveCreatureOffset, resolveCreatureScale } from './summon-sizes.js';
 import { FUSION_SUMMON_PALETTES, SUMMON_BODY_PALETTES } from './summon-palettes.js';
 import { prepareSummonAuraV2, drawSummonAuraLayerV2 } from './summon-aura-v2.js';
 import { prepareSummonInvokeV2, drawSummonInvokeBodyV2, drawSummonInvokeLayerV2 } from './summon-invoke-v2.js';
-import { drawSummonAttackAnatomy, mapSummonAttackMark, prepareSummonAttackPose, summonAttackDelivery, summonAttackFxProgress } from './summon-attack-v2.js';
+import { ATTACK_PROFILES, drawSummonAttackAnatomy, mapSummonAttackMark, prepareSummonAttackPose, summonAttackDelivery, summonAttackFxProgress } from './summon-attack-v2.js';
 import { mapSummonIdleMark, prepareSummonIdlePose } from './summon-idle-v2.js';
 import { drawSummonReactionFx, mapSummonReactionMark, prepareSummonReactionPose, summonReactionKind } from './summon-reaction-v2.js';
 import { drawSummonCombatV2 } from './summon-combat-v2.js';
@@ -274,6 +275,8 @@ export function getSummonHudLayout(summon, options = {}) {
   };
 }
 
+let relicAtlas;
+
 export class Battlefield {
   constructor(canvas, settings, summonVisuals, bossVisuals = null) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
@@ -283,6 +286,10 @@ export class Battlefield {
     this.bossVisuals = bossVisuals;
     this.enemyArtV2 = summonVisuals?.enemyArtV2 !== false && bossVisuals?.enemyArtV2 !== false;
     this.spriteArt = loadSpriteArt();
+    if (!relicAtlas) {
+      relicAtlas = new Image();
+      relicAtlas.src = new URL('../assets/relic-sprites.png', import.meta.url).href;
+    }
     this.background = document.createElement('canvas'); this.background.width = 320; this.background.height = 180;
     const backgroundContext = this.background.getContext('2d');
     this.paintRoom(backgroundContext);
@@ -302,7 +309,10 @@ export class Battlefield {
   set(state, target) {
     this.state = state;
     this.target = target;
-    const floor = state ? getFloorInfo(state.room, state.rooms?.length).floor : 0;
+    const floorInfo = state ? getFloorInfo(state.room, state.rooms?.length) : null;
+    const floor = floorInfo?.floor ?? 0;
+    this.towerBackground = this.canvas.id === 'home-canvas' ? null : towerBackgroundKey(floorInfo, state?.rift);
+    this.towerBackdrop = loadTowerBackground(this.towerBackground);
     if (floor !== this.artFloor) {
       this.artFloor = floor;
       this.enemyPalette = towerArtPalette(floor, C);
@@ -334,7 +344,11 @@ export class Battlefield {
     for (let i = 0; i < combatEvents.length; i++) {
       const event = markBlackholeVfx(combatEvents[i], this.settings.reducedMotion);
       const next = combatEvents[i + 1];
-      if (['projectile', 'chain-lightning', 'magma-erupt', 'summon_strike', 'summon_counter', 'wall-slam', 'prism-shatter'].includes(event.type)
+      if (event.type === 'status' && event.status === 'burn' && event.tick
+        && next?.type === 'damage' && next.target === event.target) {
+        grouped.push({ ...next, statusTick: 'burn' });
+        i++;
+      } else if (['projectile', 'chain-lightning', 'magma-erupt', 'summon_strike', 'summon_counter', 'wall-slam', 'prism-shatter'].includes(event.type)
         && !event.blocked && next?.type === 'damage' && next.target === event.target) {
         grouped.push({ ...event, damage: next });
         i++;
@@ -357,6 +371,19 @@ export class Battlefield {
     for (let i = 0; i < grouped.length; i++) {
       if (consumed.has(i)) continue;
       const ev = grouped[i];
+      if (ev.waveRound !== undefined) {
+        let end = i + 1;
+        while (grouped[end]?.waveRound === ev.waveRound) end++;
+        const waveEvents = grouped.slice(i, end).map(effect => ({ ...effect }));
+        const waveHits = waveEvents.filter(effect => effect.type === 'projectile' && effect.form === 'wave');
+        if (waveHits.length) {
+          const leadHit = waveHits.find(hit => !hit.blocked);
+          for (const hit of waveHits) hit.waveFollowup = hit !== leadHit;
+          events.push({ ...waveHits[0], waveEvents, waveHits, blocked: waveHits.every(hit => hit.blocked) });
+          i = end - 1;
+          continue;
+        }
+      }
       if (ev.type === 'projectile' && ev.form === 'spear' && ev.spearPhase === 'front' && ev.spearGroup) {
         let backIdx = -1;
         for (let j = i + 1; j < grouped.length; j++) {
@@ -478,7 +505,9 @@ export class Battlefield {
     let hasEternityPhase2Event = false;
     let rebirthEvent = null;
     for (const ev of this.events) {
-      if ((ev.killed || ev.damage?.killed) && ev.target) killedInBatch.add(ev.target);
+      for (const effect of ev.waveEvents ?? [ev]) {
+        if ((effect.killed || effect.damage?.killed) && effect.target) killedInBatch.add(effect.target);
+      }
       if (ev.pierceHit && (ev.pierceHit.killed || ev.pierceHit.damage?.killed) && ev.pierceHit.target) killedInBatch.add(ev.pierceHit.target);
       if (ev.type === 'blast' && Array.isArray(ev.hits)) {
         for (const h of ev.hits) if (h.damage?.killed && h.damage.target) killedInBatch.add(h.damage.target);
@@ -534,171 +563,173 @@ export class Battlefield {
         eternityPhase: curEternityPhase,
         lastBrokenPillarId,
       });
-      const ev = this.events[i];
-      if (!ev) break;
+      const frame = this.events[i];
+      if (!frame) break;
       const start = this.eventStart(i);
       const contact = start + this.eventContactDelay(i);
-      if (ev.type === 'projectile' && ev.form === 'spear' && ev.pierceHit) {
-        const duration = this.eventEnds[i] - start;
-        const frontIdx = enemies.findIndex(enemy => enemy.id === ev.target);
-        const backIdx = enemies.findIndex(enemy => enemy.id === ev.pierceHit.target);
-        const frontBaseX = curPositions[frontIdx] ?? 180;
-        const backBaseX = curPositions[backIdx] ?? Math.min(290, frontBaseX + 36);
-        const frontMetrics = enemies[frontIdx] ? this.getEnemyVisualMetrics(enemies[frontIdx], frontBaseX, 146, 0) : null;
-        const backMetrics = enemies[backIdx] ? this.getEnemyVisualMetrics(enemies[backIdx], backBaseX, 146, 0) : null;
-        const frontWardCenter = frontMetrics ? frontMetrics.ward.centerX : frontBaseX;
-        const frontWardW = frontMetrics ? frontMetrics.ward.width : this.enemyWardWidth(enemies[frontIdx]);
-        const frontTargetX = ev.blocked && enemies[frontIdx]
-          ? frontWardCenter - frontWardW / 2 + 3
-          : (frontMetrics ? frontMetrics.chest.x : frontBaseX);
-        const backWardCenter = backMetrics ? backMetrics.ward.centerX : backBaseX;
-        const backWardW = backMetrics ? backMetrics.ward.width : this.enemyWardWidth(enemies[backIdx]);
-        const backTargetX = ev.pierceHit.blocked && enemies[backIdx]
-          ? backWardCenter - backWardW / 2 + 3
-          : (backMetrics ? backMetrics.chest.x : backBaseX);
-        const backContactFrac = this.settings.reducedMotion ? 0 : 0.72;
-        const frontRatio = Math.max(0.28, Math.min(0.84, (frontTargetX - 76) / Math.max(1, backTargetX - 76)));
-        const frontContactFrac = this.settings.reducedMotion ? 0 : backContactFrac * frontRatio;
-        ev.frontContactFrac = frontContactFrac;
-        ev.backContactFrac = backContactFrac;
-        const frontAt = start + duration * frontContactFrac;
-        const backAt = start + duration * backContactFrac;
-        if (ev.blocked && ev.target) {
-          curWards[ev.target] = Math.max(0, (curWards[ev.target] ?? 0) - 1);
-          ev.wardRemaining = curWards[ev.target];
+      for (const ev of frame.waveEvents ?? [frame]) {
+        if (ev.type === 'projectile' && ev.form === 'spear' && ev.pierceHit) {
+          const duration = this.eventEnds[i] - start;
+          const frontIdx = enemies.findIndex(enemy => enemy.id === ev.target);
+          const backIdx = enemies.findIndex(enemy => enemy.id === ev.pierceHit.target);
+          const frontBaseX = curPositions[frontIdx] ?? 180;
+          const backBaseX = curPositions[backIdx] ?? Math.min(290, frontBaseX + 36);
+          const frontMetrics = enemies[frontIdx] ? this.getEnemyVisualMetrics(enemies[frontIdx], frontBaseX, 146, 0) : null;
+          const backMetrics = enemies[backIdx] ? this.getEnemyVisualMetrics(enemies[backIdx], backBaseX, 146, 0) : null;
+          const frontWardCenter = frontMetrics ? frontMetrics.ward.centerX : frontBaseX;
+          const frontWardW = frontMetrics ? frontMetrics.ward.width : this.enemyWardWidth(enemies[frontIdx]);
+          const frontTargetX = ev.blocked && enemies[frontIdx]
+            ? frontWardCenter - frontWardW / 2 + 3
+            : (frontMetrics ? frontMetrics.chest.x : frontBaseX);
+          const backWardCenter = backMetrics ? backMetrics.ward.centerX : backBaseX;
+          const backWardW = backMetrics ? backMetrics.ward.width : this.enemyWardWidth(enemies[backIdx]);
+          const backTargetX = ev.pierceHit.blocked && enemies[backIdx]
+            ? backWardCenter - backWardW / 2 + 3
+            : (backMetrics ? backMetrics.chest.x : backBaseX);
+          const backContactFrac = this.settings.reducedMotion ? 0 : 0.72;
+          const frontRatio = Math.max(0.28, Math.min(0.84, (frontTargetX - 76) / Math.max(1, backTargetX - 76)));
+          const frontContactFrac = this.settings.reducedMotion ? 0 : backContactFrac * frontRatio;
+          ev.frontContactFrac = frontContactFrac;
+          ev.backContactFrac = backContactFrac;
+          const frontAt = start + duration * frontContactFrac;
+          const backAt = start + duration * backContactFrac;
+          if (ev.blocked && ev.target) {
+            curWards[ev.target] = Math.max(0, (curWards[ev.target] ?? 0) - 1);
+            ev.wardRemaining = curWards[ev.target];
+          }
+          if ((ev.killed || ev.damage?.killed) && ev.target && deathStartMs[ev.target] === undefined) {
+            curDead.add(ev.target);
+            deathStartMs[ev.target] = frontAt;
+            const ke = enemies.find(e => e.id === ev.target);
+            if (ke && NETHER_PILLAR_KINDS.includes(ke.kind)) lastBrokenPillarId = ev.target;
+          }
+          this.contacts.push({ event: { ...ev, pierceHit: undefined }, at: frontAt, index: i });
+          if (ev.pierceHit.dispel && ev.pierceHit.target) {
+            const dispelEv = ev.pierceHit.dispel;
+            curWards[ev.pierceHit.target] = Math.max(0, (curWards[ev.pierceHit.target] ?? 0) - (dispelEv.amount ?? 1));
+            dispelEv.wardRemaining = curWards[ev.pierceHit.target];
+            const dispelAt = start + duration * Math.max(frontContactFrac + 0.03, backContactFrac - 0.05);
+            this.contacts.push({ event: dispelEv, at: dispelAt, index: i });
+          }
+          if (ev.pierceHit.blocked && ev.pierceHit.target) {
+            curWards[ev.pierceHit.target] = Math.max(0, (curWards[ev.pierceHit.target] ?? 0) - 1);
+            ev.pierceHit.wardRemaining = curWards[ev.pierceHit.target];
+          }
+          if ((ev.pierceHit.killed || ev.pierceHit.damage?.killed) && ev.pierceHit.target && deathStartMs[ev.pierceHit.target] === undefined) {
+            curDead.add(ev.pierceHit.target);
+            deathStartMs[ev.pierceHit.target] = backAt;
+            const ke = enemies.find(e => e.id === ev.pierceHit.target);
+            if (ke && NETHER_PILLAR_KINDS.includes(ke.kind)) lastBrokenPillarId = ev.pierceHit.target;
+          }
+          this.contacts.push({ event: { ...ev.pierceHit, spearPierceSilentLaunch: true }, at: backAt, index: i });
+        } else {
+          if ((ev.killed || ev.damage?.killed) && ev.target && deathStartMs[ev.target] === undefined) {
+            curDead.add(ev.target);
+            deathStartMs[ev.target] = contact;
+            const killedEnemy = enemies.find(e => e.id === ev.target);
+            if (killedEnemy && NETHER_PILLAR_KINDS.includes(killedEnemy.kind)) lastBrokenPillarId = ev.target;
+          }
+          if (ev.type === 'boss-phase' && ev.sourceKind === 'nether_dread_lord' && ev.phase === 2) {
+            curNetherPhase = 2;
+            if (ev.mode === 'sacrifice' && Array.isArray(ev.sacrificedIds)) {
+              for (const id of ev.sacrificedIds) {
+                curDead.add(id);
+                if (deathStartMs[id] === undefined) deathStartMs[id] = start;
+              }
+            }
+          }
+          if (ev.type === 'boss-phase' && ev.sourceKind === 'eternity_overlord' && ev.phase === 2) {
+            curEternityPhase = 2;
+            if (Array.isArray(ev.absorbedIds)) {
+              for (const id of ev.absorbedIds) {
+                curDead.add(id);
+                if (deathStartMs[id] === undefined) deathStartMs[id] = start;
+              }
+            }
+          }
+          if (ev.type === 'boss-phase' && ev.sourceKind === 'eternity_reborn' && ev.phase === 3) {
+            curEternityPhase = 3;
+          }
+          if (ev.type === 'nether-purge' && ev.targetKind === 'nether_dread_lord') {
+            curNetherPurged = true;
+          }
+          if (ev.type === 'push') {
+            const idx = enemies.findIndex(enemy => enemy.id === ev.target);
+            if (idx >= 0) curPositions[idx] = this.enemyX(enemies[idx], ev.slot);
+          }
+          if (ev.type === 'swap') {
+            const source = enemies.findIndex(enemy => enemy.id === ev.source);
+            const target = enemies.findIndex(enemy => enemy.id === ev.target);
+            if (source >= 0) curPositions[source] = this.enemyX(enemies[source], ev.sourceSlot);
+            if (target >= 0) curPositions[target] = this.enemyX(enemies[target], ev.slot);
+          }
+          if (ev.type === 'magma-puddle') newPuddles.add(ev.slot);
+          if (ev.type === 'magma-erupt') oldPuddles.delete(ev.slot);
+          if (ev.type === 'blackhole-open') newBlackhole = ev;
+          if (ev.type === 'blast' && ev.element === 'blackhole') oldBlackhole = undefined;
+          if ((ev.type === 'dispel' || (ev.type === 'projectile' && ev.blocked)) && ev.target) {
+            const removed = ev.type === 'dispel' ? ev.amount : 1;
+            curWards[ev.target] = Math.max(0, (curWards[ev.target] ?? 0) - removed);
+            ev.wardRemaining = curWards[ev.target];
+          }
+          const contactAt = (this.rebirthPlan && i === this.rebirthPlan.index)
+            ? start + this.rebirthPlan.timing.collapseMs + this.rebirthPlan.timing.emptyMs
+            : contact;
+          this.contacts.push({ event: ev, at: contactAt, index: i });
         }
-        if ((ev.killed || ev.damage?.killed) && ev.target && deathStartMs[ev.target] === undefined) {
-          curDead.add(ev.target);
-          deathStartMs[ev.target] = frontAt;
-          const ke = enemies.find(e => e.id === ev.target);
-          if (ke && NETHER_PILLAR_KINDS.includes(ke.kind)) lastBrokenPillarId = ev.target;
-        }
-        this.contacts.push({ event: { ...ev, pierceHit: undefined }, at: frontAt, index: i });
-        if (ev.pierceHit.dispel && ev.pierceHit.target) {
-          const dispelEv = ev.pierceHit.dispel;
-          curWards[ev.pierceHit.target] = Math.max(0, (curWards[ev.pierceHit.target] ?? 0) - (dispelEv.amount ?? 1));
-          dispelEv.wardRemaining = curWards[ev.pierceHit.target];
-          const dispelAt = start + duration * Math.max(frontContactFrac + 0.03, backContactFrac - 0.05);
-          this.contacts.push({ event: dispelEv, at: dispelAt, index: i });
-        }
-        if (ev.pierceHit.blocked && ev.pierceHit.target) {
-          curWards[ev.pierceHit.target] = Math.max(0, (curWards[ev.pierceHit.target] ?? 0) - 1);
-          ev.pierceHit.wardRemaining = curWards[ev.pierceHit.target];
-        }
-        if ((ev.pierceHit.killed || ev.pierceHit.damage?.killed) && ev.pierceHit.target && deathStartMs[ev.pierceHit.target] === undefined) {
-          curDead.add(ev.pierceHit.target);
-          deathStartMs[ev.pierceHit.target] = backAt;
-          const ke = enemies.find(e => e.id === ev.pierceHit.target);
-          if (ke && NETHER_PILLAR_KINDS.includes(ke.kind)) lastBrokenPillarId = ev.pierceHit.target;
-        }
-        this.contacts.push({ event: { ...ev.pierceHit, spearPierceSilentLaunch: true }, at: backAt, index: i });
-      } else {
-        if ((ev.killed || ev.damage?.killed) && ev.target && deathStartMs[ev.target] === undefined) {
-          curDead.add(ev.target);
-          deathStartMs[ev.target] = contact;
-          const killedEnemy = enemies.find(e => e.id === ev.target);
-          if (killedEnemy && NETHER_PILLAR_KINDS.includes(killedEnemy.kind)) lastBrokenPillarId = ev.target;
-        }
-        if (ev.type === 'boss-phase' && ev.sourceKind === 'nether_dread_lord' && ev.phase === 2) {
-          curNetherPhase = 2;
-          if (ev.mode === 'sacrifice' && Array.isArray(ev.sacrificedIds)) {
-            for (const id of ev.sacrificedIds) {
-              curDead.add(id);
-              if (deathStartMs[id] === undefined) deathStartMs[id] = start;
+        if (ev.type === 'blast') {
+          const centerIndex = enemies.findIndex(enemy => enemy.id === ev.target);
+          const center = this.blastX(ev, enemies[centerIndex], curPositions[centerIndex] ?? 230);
+          const duration = this.eventEnds[i] - start;
+          for (const hit of ev.hits) {
+            const index = enemies.findIndex(enemy => enemy.id === hit.damage.target);
+            hit.x = curPositions[index] ?? center;
+            hit.labelLift = index % 2 === 1 ? 14 : 0;
+            hit.arrival = approvedSpellVfxContact(ev, this.blastArrival(hit.x, center));
+          }
+          ev.hits.sort((a, b) => a.arrival - b.arrival);
+          for (const { damage, statuses, arrival } of ev.hits) {
+            const at = frame.waveEvents ? contact : start + duration * arrival;
+            this.contacts.push({ event: damage, at, index: i });
+            for (const status of statuses) this.contacts.push({ event: status, at, index: i });
+            if (damage.killed) {
+              curDead.add(damage.target);
+              deathStartMs[damage.target] = at;
+              const ke = enemies.find(e => e.id === damage.target);
+              if (ke && NETHER_PILLAR_KINDS.includes(ke.kind)) lastBrokenPillarId = damage.target;
             }
           }
         }
-        if (ev.type === 'boss-phase' && ev.sourceKind === 'eternity_overlord' && ev.phase === 2) {
-          curEternityPhase = 2;
-          if (Array.isArray(ev.absorbedIds)) {
-            for (const id of ev.absorbedIds) {
-              curDead.add(id);
-              if (deathStartMs[id] === undefined) deathStartMs[id] = start;
-            }
-          }
+        if (ev.type === 'shield') curProtection = ev.protection ?? ev;
+        else if (ev.type === 'brace') curProtection = ev.protection;
+        else if (ev.type === 'attack' || ev.type === 'mirror-reflect' || ev.type === 'ember-thorns' || ev.type === 'storm-static' || ev.type === 'nether-curse' || ev.type === 'cosmic-echo') curProtection = ev.protection;
+        else if (ev.type === 'blast' && ev.protection) curProtection = ev.protection;
+        if (ev.type === 'summon_invoke') {
+          curSummon = {
+            creatureId: ev.creature,
+            name: ev.name || ev.creature,
+            element: ev.element,
+            isGrand: Boolean(ev.isGrand),
+            hp: ev.hp,
+            maxHp: ev.maxHp ?? ev.hp,
+            armor: ev.armor ?? 0,
+            ward: ev.ward ?? 0,
+            counter: ev.counter ?? 0,
+            strike: ev.strike ?? 0,
+            aoeIntercept: Boolean(ev.aoeIntercept),
+          };
+        } else if (ev.type === 'summon_hit' && curSummon) {
+          curSummon = {
+            ...curSummon,
+            hp: Math.max(0, ev.hpRemaining ?? (curSummon.hp - (ev.damage ?? 0))),
+          };
+        } else if (ev.type === 'ward_absorb' && ev.target === 'summon' && curSummon) {
+          curSummon = { ...curSummon, ward: Math.max(0, (curSummon.ward ?? 0) - 1) };
+        } else if (ev.type === 'summon_rebirth' && curSummon) {
+          curSummon = { ...curSummon, hp: ev.hp ?? Math.ceil((curSummon.maxHp ?? 1) / 2) };
+        } else if (['summon_break', 'summon_depart', 'phoenix_revive', 'cheat_death'].includes(ev.type)) {
+          curSummon = null;
         }
-        if (ev.type === 'boss-phase' && ev.sourceKind === 'eternity_reborn' && ev.phase === 3) {
-          curEternityPhase = 3;
-        }
-        if (ev.type === 'nether-purge' && ev.targetKind === 'nether_dread_lord') {
-          curNetherPurged = true;
-        }
-        if (ev.type === 'push') {
-          const idx = enemies.findIndex(enemy => enemy.id === ev.target);
-          if (idx >= 0) curPositions[idx] = this.enemyX(enemies[idx], ev.slot);
-        }
-        if (ev.type === 'swap') {
-          const source = enemies.findIndex(enemy => enemy.id === ev.source);
-          const target = enemies.findIndex(enemy => enemy.id === ev.target);
-          if (source >= 0) curPositions[source] = this.enemyX(enemies[source], ev.sourceSlot);
-          if (target >= 0) curPositions[target] = this.enemyX(enemies[target], ev.slot);
-        }
-        if (ev.type === 'magma-puddle') newPuddles.add(ev.slot);
-        if (ev.type === 'magma-erupt') oldPuddles.delete(ev.slot);
-        if (ev.type === 'blackhole-open') newBlackhole = ev;
-        if (ev.type === 'blast' && ev.element === 'blackhole') oldBlackhole = undefined;
-        if ((ev.type === 'dispel' || (ev.type === 'projectile' && ev.blocked)) && ev.target) {
-          const removed = ev.type === 'dispel' ? ev.amount : 1;
-          curWards[ev.target] = Math.max(0, (curWards[ev.target] ?? 0) - removed);
-          ev.wardRemaining = curWards[ev.target];
-        }
-        const contactAt = (this.rebirthPlan && i === this.rebirthPlan.index)
-          ? start + this.rebirthPlan.timing.collapseMs + this.rebirthPlan.timing.emptyMs
-          : contact;
-        this.contacts.push({ event: ev, at: contactAt, index: i });
-      }
-      if (ev.type === 'blast') {
-        const centerIndex = enemies.findIndex(enemy => enemy.id === ev.target);
-        const center = this.blastX(ev, enemies[centerIndex], curPositions[centerIndex] ?? 230);
-        const duration = this.eventEnds[i] - start;
-        for (const hit of ev.hits) {
-          const index = enemies.findIndex(enemy => enemy.id === hit.damage.target);
-          hit.x = curPositions[index] ?? center;
-          hit.labelLift = index % 2 === 1 ? 14 : 0;
-          hit.arrival = approvedSpellVfxContact(ev, this.blastArrival(hit.x, center));
-        }
-        ev.hits.sort((a, b) => a.arrival - b.arrival);
-        for (const { damage, statuses, arrival } of ev.hits) {
-          const at = start + duration * arrival;
-          this.contacts.push({ event: damage, at, index: i });
-          for (const status of statuses) this.contacts.push({ event: status, at, index: i });
-          if (damage.killed) {
-            curDead.add(damage.target);
-            deathStartMs[damage.target] = at;
-            const ke = enemies.find(e => e.id === damage.target);
-            if (ke && NETHER_PILLAR_KINDS.includes(ke.kind)) lastBrokenPillarId = damage.target;
-          }
-        }
-      }
-      if (ev.type === 'shield') curProtection = ev.protection ?? ev;
-      else if (ev.type === 'brace') curProtection = ev.protection;
-      else if (ev.type === 'attack' || ev.type === 'mirror-reflect' || ev.type === 'ember-thorns' || ev.type === 'storm-static' || ev.type === 'nether-curse' || ev.type === 'cosmic-echo') curProtection = ev.protection;
-      else if (ev.type === 'blast' && ev.protection) curProtection = ev.protection;
-      if (ev.type === 'summon_invoke') {
-        curSummon = {
-          creatureId: ev.creature,
-          name: ev.name || ev.creature,
-          element: ev.element,
-          isGrand: Boolean(ev.isGrand),
-          hp: ev.hp,
-          maxHp: ev.maxHp ?? ev.hp,
-          armor: ev.armor ?? 0,
-          ward: ev.ward ?? 0,
-          counter: ev.counter ?? 0,
-          strike: ev.strike ?? 0,
-          aoeIntercept: Boolean(ev.aoeIntercept),
-        };
-      } else if (ev.type === 'summon_hit' && curSummon) {
-        curSummon = {
-          ...curSummon,
-          hp: Math.max(0, ev.hpRemaining ?? (curSummon.hp - (ev.damage ?? 0))),
-        };
-      } else if (ev.type === 'ward_absorb' && ev.target === 'summon' && curSummon) {
-        curSummon = { ...curSummon, ward: Math.max(0, (curSummon.ward ?? 0) - 1) };
-      } else if (ev.type === 'summon_rebirth' && curSummon) {
-        curSummon = { ...curSummon, hp: ev.hp ?? Math.ceil((curSummon.maxHp ?? 1) / 2) };
-      } else if (['summon_break', 'summon_depart', 'phoenix_revive', 'cheat_death'].includes(ev.type)) {
-        curSummon = null;
       }
     }
     this.deathStartMs = deathStartMs;
@@ -1842,7 +1873,13 @@ export class Battlefield {
 
     g.save();
     if (shakeX || shakeY) g.translate(shakeX, shakeY);
-    g.drawImage(this.background, 0, 0);
+    const backdrop = this.towerBackdrop;
+    if (backdrop?.complete && backdrop.naturalWidth) {
+      g.drawImage(backdrop, 0, 0, 320, 180);
+      if (!this.settings.reducedMotion) drawTowerAmbient(g, this.towerBackground, now);
+    } else {
+      g.drawImage(this.background, 0, 0);
+    }
 
     if (!this.settings.reducedMotion && event?.type === 'attack' && event.ultimate && progress >= 0.58 && progress <= 0.88) {
       const strobe = Math.sin((progress - 0.58) * Math.PI * 3.4);
@@ -2090,12 +2127,14 @@ export class Battlefield {
       else if (['swap', 'push'].includes(event?.type) && event.target === enemy.id) moveSlot = event.slot;
       const movingX = moveSlot === undefined ? x : Math.round(x + (this.enemyX(enemy, moveSlot) - x) * (this.settings.reducedMotion ? 1 : progress));
       const blastHit = event?.type === 'blast' ? event.hits.find(hit => hit.damage.target === enemy.id) : null;
+      const waveHit = event?.waveHits?.find(hit => hit.target === enemy.id);
       const blastLanded = blastHit && (this.settings.reducedMotion || progress >= blastHit.arrival);
       const spearFrontLanded = event?.type === 'projectile' && Boolean(event.pierceHit) && event.target === enemy.id
         && (this.settings.reducedMotion || progress >= (event.frontContactFrac ?? 0.45));
       const spearBackLanded = event?.type === 'projectile' && Boolean(event.pierceHit) && event.pierceHit.target === enemy.id
         && (this.settings.reducedMotion || progress >= (event.backContactFrac ?? 0.72));
-      const landed = blastLanded
+      const waveLanded = impact && waveHit;
+      const landed = event?.waveHits ? (waveLanded ? waveHit.damage : null) : blastLanded
         ? blastHit.damage
         : spearFrontLanded
           ? event.damage
@@ -2142,12 +2181,13 @@ export class Battlefield {
       const spearFrontWardHit = spearFrontLanded && event.blocked;
       const spearBackWardHit = spearBackLanded && event.pierceHit.blocked;
       const wardHit = ward > 0 && (
-        spearFrontWardHit
+        (waveLanded && waveHit.blocked)
+        || spearFrontWardHit
         || spearBackWardHit
-        || (!event?.pierceHit && impact && event?.target === enemy.id
+        || (!event?.waveHits && !event?.pierceHit && impact && event?.target === enemy.id
           && (event.type === 'dispel' || (event.type === 'projectile' && event.blocked)))
       );
-      const wardHitRemaining = spearFrontWardHit
+      const wardHitRemaining = waveLanded ? waveHit.wardRemaining : spearFrontWardHit
         ? event.wardRemaining
         : spearBackWardHit
           ? event.pierceHit.wardRemaining
@@ -2216,7 +2256,8 @@ export class Battlefield {
                 ? { supporting: bossSupporting, charging, attacking, hurt, now }
                 : null;
       if (isF100V2 && enemy.kind === 'eternity_overlord' && councilGuardData && !gone) {
-        const hitPayload = event?.type === 'blast' ? blastHit?.damage : (event?.type === 'projectile' ? event.damage : event);
+        const hitPayload = event?.waveHits ? waveHit?.damage
+          : event?.type === 'blast' ? blastHit?.damage : (event?.type === 'projectile' ? event.damage : event);
         const councilHit = Boolean(impact && hitPayload && f100CouncilOpts && classifyCouncilEvent(hitPayload, f100CouncilOpts) === 'guard');
         drawEternityCouncil(g, 'guard', councilHit ? fraction : ((now / 1600) % 1), {
           ...councilGuardData,
@@ -2288,7 +2329,8 @@ export class Battlefield {
         });
       }
       if (isF100V2 && enemy.kind === 'eternity_overlord' && councilGuardData && !gone) {
-        const hitPayload = event?.type === 'blast' ? blastHit?.damage : (event?.type === 'projectile' ? event.damage : event);
+        const hitPayload = event?.waveHits ? waveHit?.damage
+          : event?.type === 'blast' ? blastHit?.damage : (event?.type === 'projectile' ? event.damage : event);
         const councilHit = Boolean(impact && hitPayload && f100CouncilOpts && classifyCouncilEvent(hitPayload, f100CouncilOpts) === 'guard');
         drawEternityCouncil(g, 'guard', councilHit ? fraction : ((now / 1600) % 1), {
           ...councilGuardData,
@@ -2493,7 +2535,39 @@ export class Battlefield {
         const projScale = vfxScale(event);
         const empowered = this.settings.reducedMotion ? [] : empoweredElements(event, activeBuffs, buffTurn);
 
-        if (isPiercingSpear) {
+        if (event.waveHits) {
+          const targets = event.waveHits.map(hit => {
+            const slot = this.state.enemies.findIndex(enemy => enemy.id === hit.target);
+            const enemy = this.state.enemies[slot];
+            const baseX = positions[slot] ?? x;
+            const metrics = this.getEnemyVisualMetrics(enemy, baseX, 146, 0);
+            const { x: hitX, y: hitY } = metrics?.chest ?? { x: baseX, y: startY };
+            const wardX = metrics?.ward.centerX ?? baseX;
+            const width = metrics?.ward.width ?? this.enemyWardWidth(enemy);
+            return {
+              x: hitX, y: hitY, slot, width, ward: hit.blocked, damage: hit.damage,
+              contactX: hit.blocked ? wardX - width / 2 + 3 : hitX,
+            };
+          });
+          const farX = Math.max(...targets.map(target => target.x));
+          const travel = Math.min(1, fraction / 0.65);
+          if (labShape) {
+            drawBattleShape(g, event, { x: startX, y: startY }, targets[0], fraction, null, targets);
+          } else if (!this.settings.reducedMotion) {
+            this.drawWaveVfx(startX, farX, color, secondColor, Boolean(event.elements?.[1]), travel, event.element, now, Boolean(event.grand), projScale);
+          }
+          if (empowered.length) drawEmpoweredRelease(g, empowered, startX, startX + (farX - startX) * travel, startY, travel);
+          if (impact) {
+            const sinceHit = this.settings.reducedMotion ? 0 : Math.max(0, (fraction - 0.65) / 0.35);
+            for (const target of targets) {
+              if (!target.damage) continue;
+              if (!labShape && !this.settings.reducedMotion && target.damage.amount > 0) {
+                this.drawHitBurstVfx(target.x, target.y, color, sinceHit, event.element, now, projScale);
+              }
+              this.drawDamagePopup(target.x, sinceHit, target.damage, color, target.slot % 2 ? 14 : 0, Math.max(20, target.y - 24));
+            }
+          }
+        } else if (isPiercingSpear) {
           const backIdx = this.state.enemies.findIndex(enemy => enemy.id === event.pierceHit.target);
           const backX = positions[backIdx] ?? Math.min(290, x + 36);
           const frontEnemy = this.state.enemies[eventTargetIndex];
@@ -2746,6 +2820,7 @@ export class Battlefield {
             ...event.summonImpact,
             element: event.summonImpact.element ?? elem, sourceX: Math.min(summonAnchor.x, dmgX - 1), sourceY: dmgY,
             targetX: dmgX, targetY: dmgY, progress: fraction, impactOnly: true,
+            gesture: ATTACK_PROFILES[event.summonImpact.creature]?.type,
             damaging: (event.actual ?? event.amount) > 0, reducedMotion: this.settings.reducedMotion,
           });
           this.drawDamagePopup(dmgX, this.settings.reducedMotion ? 0 : fraction, event, color, 0, popupY);
@@ -2767,7 +2842,9 @@ export class Battlefield {
             this.drawDamagePopup(dmgX, this.settings.reducedMotion ? 0 : Math.max(0, (fraction - 0.55) / 0.45), event, color, 0, popupY);
           }
         } else {
-          if (event.amount > 0 && !this.settings.reducedMotion) {
+          if (event.statusTick === 'burn' && event.amount > 0) {
+            this.drawStatusBurstVfx(dmgX, dmgY, 'burn', fraction);
+          } else if (event.amount > 0 && !this.settings.reducedMotion) {
             if (isDeathSpell) {
               const srcIdx = event.source && event.source !== 'player' ? this.state.enemies.findIndex(e => e.id === event.source) : -1;
               const srcEnemy = srcIdx >= 0 ? this.state.enemies[srcIdx] : null;
@@ -3245,23 +3322,34 @@ export class Battlefield {
       if (event.type === 'relic') {
         this.drawHealVfx(51, 134, fraction, now);
         const relic = RELIC_DRAFT_CATALOG.find(item => item.id === event.relicId);
-        const relicPopup = relic ? `${relic.icon} อาติแฟคชั้น ${relic.dropFloor}!` : '✦ ได้รับอาติแฟค!';
-        this.drawFloatingPopup(160, 74 - Math.round(fraction * 12), relicPopup, C[31], C[16]);
+        const relicPopup = relic?.name ?? 'ได้รับอาร์ติแฟกต์';
+        const lift = this.settings.reducedMotion ? 0 : Math.round(fraction * 12);
+        if (relic && relicAtlas?.complete && relicAtlas.naturalWidth === 320) {
+          const tileX = (relic.dropFloor / 10 - 1) * 32;
+          g.drawImage(relicAtlas, tileX, 0, 32, 32, 144, 32 - lift, 32, 32);
+        }
+        this.drawFloatingPopup(160, 77 - lift, relicPopup, C[31], C[16]);
       }
 
       if (event.type === 'status' || event.type === 'frozen') {
-        const isBurn = event.status === 'burn';
-        const isWet = event.status === 'wet';
-        const elem = isBurn ? 'fire' : isWet ? 'water' : 'ice';
-        const statusKind = isBurn ? 'burn' : isWet ? 'wet' : 'ice';
-        const statusEnemy = eventTargetIndex >= 0 ? this.state.enemies[eventTargetIndex] : null;
-        const statusMetrics = statusEnemy ? this.getEnemyVisualMetrics(statusEnemy, x, 146, 0) : null;
-        const sx = statusMetrics?.chest?.x ?? x;
-        const sy = statusMetrics?.chest?.y ?? 126;
-        const label = isBurn ? '🔥 ติดไฟ!' : isWet ? '💧 เปียกชุ่ม!' : '🧊 แช่แข็ง!';
-        this.drawElementalImpactFlash(sx, sy, elem, fraction);
-        this.drawStatusBurstVfx(sx, sy, statusKind, fraction);
-        this.drawFloatingPopup(sx, (statusMetrics ? Math.max(20, sy - 32) : 94) - Math.round(fraction * 10), label, ELEMENT_IMPACT[elem].core, ELEMENT_IMPACT[elem].primary);
+        const statusKind = event.type === 'frozen' ? 'freeze' : event.status;
+        const presentation = {
+          burn: ['fire', 'ติดเผาไหม้'],
+          wet: ['water', 'เปียกชุ่ม'],
+          chill: ['ice', 'หนาวสะสม'],
+          freeze: ['ice', event.type === 'frozen' ? 'ขยับไม่ได้' : 'แช่แข็ง'],
+        }[statusKind];
+        if (presentation) {
+          const [element, label] = presentation;
+          const statusEnemy = this.state.enemies[eventTargetIndex];
+          const chest = this.getEnemyVisualMetrics(statusEnemy, x, 146, 0)?.chest;
+          const sx = chest?.x ?? x;
+          const sy = chest?.y ?? 126;
+          this.drawStatusBurstVfx(sx, sy, statusKind, fraction);
+          const lift = this.settings.reducedMotion ? 0 : Math.round(fraction * 10);
+          const { core, primary } = ELEMENT_IMPACT[element];
+          this.drawFloatingPopup(sx, (chest ? Math.max(20, sy - 32) : 94) - lift, label, core, primary);
+        }
       }
 
       if (event.type === 'push' && !this.settings.reducedMotion) {
@@ -3553,7 +3641,9 @@ export class Battlefield {
       kind: counter ? 'counter' : event.relay ? 'relay' : 'strike',
       blocked: Boolean(event.blocked), damaging: event.amount > 0,
       reducedMotion: this.settings.reducedMotion,
-      delivery: pose?.delivery ?? 'projectile', gesture: pose?.profile.type ?? '',
+      delivery: pose?.delivery ?? summonAttackDelivery(activeSummon.creatureId),
+      gesture: pose?.profile.type ?? ATTACK_PROFILES[activeSummon.creatureId]?.type,
+      wardOffset: wardStopX === undefined ? 10 : 0,
     });
   }
 
@@ -5376,29 +5466,75 @@ export class Battlefield {
     }
   }
 
-  drawStatusBurstVfx(x, y, statusOrIce, fraction) {
-    const kind = statusOrIce === true ? 'ice' : statusOrIce === false ? 'burn' : statusOrIce;
-    if (kind === 'wet') {
-      const pal = ELEMENT_IMPACT.water;
-      this.pixelEllipse(x, y + 18, Math.round(10 + fraction * 10), Math.round(3 + fraction * 2), pal.secondary, false);
-      this.pixelCircle(x, y, Math.round(5 + fraction * 12), pal.primary, false);
-      for (let i = 0; i < 6; i++) {
-        const ang = (i * Math.PI) / 3 + fraction * 0.8;
-        const px = Math.round(x + Math.cos(ang) * (5 + fraction * 9));
-        const py = Math.round(y + Math.sin(ang) * (4 + fraction * 8) + fraction * 5);
-        this.pixelCircle(px, py, 2, pal.primary, true);
-        this.pixelDiamond(px, py - 1, 1, pal.core, pal.rim);
+  drawStatusBurstVfx(x, y, kind, fraction) {
+    const g = this.ctx;
+    const reduced = Boolean(this.settings.reducedMotion);
+    const t = reduced ? .25 : fraction;
+    const base = Math.min(145, y + 18);
+    const rect = (left, top, width, height, color) => {
+      g.fillStyle = color;
+      g.fillRect(Math.round(left), Math.round(top), width, height);
+    };
+    g.save();
+    g.globalAlpha *= reduced ? .88 : (1 - t) ** .8;
+
+    if (kind === 'burn') {
+      const { primary, secondary, rim, core } = ELEMENT_IMPACT.fire;
+      // Small tongues stay on the actor while ash and embers lift away.
+      for (const [index, dx] of [-12, -5, 4, 11].entries()) {
+        const lean = index % 2 === 0 ? -1 : 1;
+        const bottom = Math.min(base, y + 11 + (index % 3) * 3);
+        const height = Math.round((8 + (index % 3) * 4) * (1 - .62 * t));
+        for (let row = 0; row < height; row++) {
+          const width = Math.max(1, 5 - Math.floor(row / 2));
+          const left = x + dx + lean * Math.floor(row / 3) - Math.floor(width / 2);
+          rect(left, bottom - row, width, 1, row > height * .65 ? secondary : primary);
+          if (width >= 3) rect(left + 1, bottom - row, width - 2, 1, row < 3 ? core : rim);
+        }
       }
-      return;
+      if (!reduced) {
+        for (let i = 0; i < 9; i++) {
+          const drift = Math.sin(i * 2.4 + t * 4) * (2 + t * 5);
+          const emberX = x + (i - 4) * 3 + drift;
+          const emberY = y + 7 - (i % 3) * 5 - t * (11 + i * 1.7);
+          rect(emberX, emberY, i % 3 === 0 ? 2 : 1, i % 2 + 1, i % 3 === 1 ? rim : secondary);
+        }
+      }
+    } else if (kind === 'wet') {
+      const { secondary, primary, rim, core } = ELEMENT_IMPACT.water;
+      this.pixelEllipse(x, base, Math.round(9 + t * 12), 3, secondary, false);
+      for (let i = 0; i < 7; i++) {
+        const offset = i - 3;
+        const dx = x + offset * (3 + t * 3);
+        const dy = y - (3 - Math.abs(offset)) * 3 - 19 * t + 37 * t * t;
+        rect(dx, dy, 1, 3, rim);
+        rect(dx - 1, dy + 2, 3, 2, primary);
+        rect(dx, dy + 2, 1, 1, core);
+      }
+    } else if (kind === 'chill' || kind === 'freeze') {
+      const { secondary, primary, rim, core } = ELEMENT_IMPACT.ice;
+      if (kind === 'freeze') {
+        // Crystal facets grow up from the ground around the actor.
+        for (const [dx, fullHeight, lean] of [[-15, 23, -1], [-10, 34, 1], [11, 31, -1], [16, 19, 1]]) {
+          const height = Math.round(fullHeight * Math.min(1, .42 + t * 3));
+          for (let row = 0; row < height; row++) {
+            const width = Math.max(1, Math.round(7 * (1 - (row / height) ** 2)));
+            const left = x + dx + lean * Math.floor(row / 5) - Math.floor(width / 2);
+            rect(left, base - row, width, 1, secondary);
+            if (width > 2) rect(left + 1, base - row, width - 2, 1, primary);
+            rect(left + Math.floor(width / 2), base - row, 1, 1, row % 4 < 2 ? core : rim);
+          }
+        }
+      } else {
+        // Chill is a dusting of frost, leaving the large crystal silhouette for freeze.
+        for (let i = 0; i < 7; i++) {
+          const dx = x + Math.round(Math.cos(i * 2.4) * (9 + t * 7));
+          const dy = y + Math.sin(i * 2.4) * 9 + t * 8;
+          this.pixelDiamond(dx, dy, i % 3 === 0 ? 3 : 2, rim, core);
+        }
+      }
     }
-    const color = kind === 'ice' ? C[27] : C[30];
-    this.pixelCircle(x, y, Math.round(6 + fraction * 14), color, false);
-    for (let i = 0; i < 6; i++) {
-      const ang = (i * Math.PI) / 3 + fraction;
-      const px = Math.round(x + Math.cos(ang) * (6 + fraction * 10));
-      const py = Math.round(y + Math.sin(ang) * (6 + fraction * 10));
-      this.pixelDiamond(px, py, 2, color, C[9]);
-    }
+    g.restore();
   }
 
   drawDamagePopup(x, fraction, event, color, labelLift = 0, baseY = 96) {

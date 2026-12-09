@@ -4201,6 +4201,15 @@ function syncPlayerGearStats(player, prevMods, nextMods) {
   }
 }
 
+export function getSanctuaryGearCatalog(state) {
+  const floor = Math.max(5, resolveSanctuaryNumericFloor(state));
+  return GEAR_LIST.filter(gear =>
+    gear.unlockFloor <= floor && (
+      gear.rarity === 'common' || gear.rarity === 'rare' || (floor >= 50 && gear.rarity === 'special')
+    )
+  ).sort((a, b) => b.unlockFloor - a.unlockFloor);
+}
+
 export function getSanctuaryGearStock(state) {
   const floor = Math.max(5, resolveSanctuaryNumericFloor(state));
   const seedKey = `${state?.seed ?? 'seed'}:gear-shop:${state?.sanctuaryFloor ?? floor}`;

@@ -1721,3 +1721,13 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
     width: 100%;
   }
 }
+
+.cloud-save-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+#cloud-status {
+  overflow-wrap: anywhere;
+}

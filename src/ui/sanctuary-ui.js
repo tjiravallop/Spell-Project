@@ -56,8 +56,7 @@ import {
   getGearDuplicateReward,
   describeGearRefineBonus,
   summarizeActiveGearStats,
-  getSanctuaryGearStock,
-  getSanctuaryVaultGear,
+  getSanctuaryGearCatalog,
   buyGearItem,
   equipGearItem,
   unequipGearItem,
@@ -184,14 +183,8 @@ function renderShop(state) {
     raw: item,
   }));
   const ownedGearIds = new Set(getOwnedGear(player).map(e => e.id));
-  const baseStock = getSanctuaryGearStock(state);
-  const vaultGear = getSanctuaryVaultGear(state);
-  const combinedGear = [...baseStock];
-  if (vaultGear && !combinedGear.some(g => g.id === vaultGear.id)) {
-    combinedGear.push(vaultGear);
-  }
-  const gearEntries = combinedGear.map(gear => {
-    const isVaultShowcase = Boolean(vaultGear && gear.id === vaultGear.id && gear.rarity === 'special');
+  const gearEntries = getSanctuaryGearCatalog(state).map(gear => {
+    const isVaultShowcase = gear.rarity === 'special';
     return {
       key: `gear:${gear.id}`,
       kind: 'gear',

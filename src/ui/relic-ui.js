@@ -3,8 +3,10 @@ import { escape } from './dom.js';
 
 const byId = new Map(RELIC_DRAFT_CATALOG.map(relic => [relic.id, relic]));
 
+export const relicEmblemPosition = relic => (relic.dropFloor / 10 - 1) * 100 / 9;
+
 function relicItem(relic) {
-  const x = (relic.dropFloor / 10 - 1) * 100 / 9;
+  const x = relicEmblemPosition(relic);
   return `
     <div class="relic-entry-content">
       <span class="relic-emblem" aria-hidden="true" style="--relic-x:${x}%"></span>

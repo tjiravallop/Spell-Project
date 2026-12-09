@@ -72,7 +72,7 @@ function drawExact(g, o, t) {
   return composer.drawLegacy(g, o, t);
 }
 
-export function drawBattleShape(ctx, event, start, target, progress, back = null) {
+export function drawBattleShape(ctx, event, start, target, progress, back = null, sweepTargets = null) {
   const { VFX, VFXComposer, VFX_DATA, canvas, context } = art();
   const elements = [...new Set(event.elements?.length ? event.elements : [event.element])]
     .filter(id => Object.hasOwn(VFX_DATA.elements, id));
@@ -80,11 +80,12 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
   const neutralArt = usesNeutralArt(event);
   const element = neutralArt ? 'fire' : fused ?? elements[0] ?? event.element;
   const blend = elements.length > 1 && !fused ? elements : null;
-  const list = back ? [target, back] : [target];
+  const list = sweepTargets ?? (back ? [target, back] : [target]);
   const battleScene = { start, main:target, next:back, list, ts:list,
     contact: actor => actor.contactX ?? actor.x,
     hitAt: back ? event.backContactFrac ?? .72 : .65,
     frontAt: back ? event.frontContactFrac ?? .45 : null,
+    simultaneous: Boolean(sweepTargets),
   };
   const options = {
     shape:shapeFor(event), element, power:powerFor(event), palette:'spell', battleScene,
@@ -98,7 +99,7 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
   } else {
     drawExact(context, options, t);
   }
-  if (!(target.ward && !back && t >= battleScene.hitAt)) {
+  if (!(target.ward && !back && !sweepTargets && t >= battleScene.hitAt)) {
     if (neutralArt) neutralize(context, canvas.width, canvas.height);
     else VFXComposer.recolor(context, blend ?? [element]);
   }

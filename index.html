@@ -45,6 +45,17 @@
         <p id="early-loss-warning" class="muted">หากแพ้ก่อนถึงจุดพักชั้น 5 รอบจะจบ และการ์ดสะสมกับสูตรที่ค้นพบจะถูกล้าง</p>
         <div class="home-buttons"><button id="new-run" class="primary-button">เริ่มไต่หอคอย <span aria-hidden="true">↗</span></button><button id="continue-run" class="secondary-button" hidden>เล่นต่อ</button><button id="home-grimoire" class="secondary-button" type="button">หอจดหมายเหตุ 📜</button></div>
         <p id="collection-summary" class="muted"></p><p id="save-notice" class="save-notice" role="status"></p>
+        <section id="cloud-save" aria-label="เซฟบนคลาวด์" hidden>
+          <p id="cloud-status" class="save-notice" role="status"></p>
+          <p id="cloud-choices" class="muted" hidden></p>
+          <div class="cloud-save-buttons">
+            <button id="cloud-login" class="secondary-button" type="button">เชื่อมบัญชี Google</button>
+            <button id="cloud-use-local" class="secondary-button" type="button" hidden>สำรองเซฟในเครื่อง</button>
+            <button id="cloud-use-remote" class="secondary-button" type="button" hidden>ใช้เซฟบนคลาวด์</button>
+            <button id="cloud-retry" class="text-button" type="button" hidden>ลองอีกครั้ง</button>
+            <button id="cloud-logout" class="text-button" type="button" hidden>ออกจากบัญชี</button>
+          </div>
+        </section>
         <div class="home-facts"><span>100 ชั้น · 250 ห้องต่อสู้</span><span>บอสใหญ่ทุก 10 ชั้น</span><span>ต่อสู้แบบผลัดเทิร์น · ไม่จับเวลา</span></div>
       </div>
       <div class="home-illustration"><div class="art-label"><span>ห้องทดลองคำต้องห้าม</span><span>เปิดรับความผิดพลาด</span></div><canvas id="home-canvas" width="320" height="180" role="img" aria-label="ภาพพิกเซลนักเวทในห้องสมุดใต้ดิน เผชิญหน้าผู้ถือม่านและหยดหมึก"></canvas><div class="home-spell"><span class="mini-word">ลูก</span><span class="mini-word fire">ไฟ</span><span class="mini-word">คู่</span><span class="mini-word">น้ำแข็ง</span><p>ลูกเดียวผสานสองธาตุ</p></div></div>
