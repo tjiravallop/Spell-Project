@@ -1,3 +1,4 @@
+import { RELIC_TILE_SIZE } from './art/relic-sprites.js';
 import { blessingElements, drawBlessStatus, drawBuffApplication, drawCastGlyph, drawEmpoweredRelease, empoweredElements } from './player-cast-vfx.js';
 import { drawBlastImpact, usesBlastImpact } from './blast-impact-vfx.js';
 import { hasBattleShape, drawBattleShape, drawBattleShield, drawBattleWard } from './battle-shape-vfx.js';
@@ -3393,9 +3394,9 @@ export class Battlefield {
         const relic = RELIC_DRAFT_CATALOG.find(item => item.id === event.relicId);
         const relicPopup = relic?.name ?? 'ได้รับอาร์ติแฟกต์';
         const lift = this.settings.reducedMotion ? 0 : Math.round(fraction * 12);
-        if (relic && relicAtlas?.complete && relicAtlas.naturalWidth === 320) {
-          const tileX = (relic.dropFloor / 10 - 1) * 32;
-          g.drawImage(relicAtlas, tileX, 0, 32, 32, 144, 32 - lift, 32, 32);
+        if (relic && relicAtlas?.complete && relicAtlas.naturalWidth === RELIC_TILE_SIZE * RELIC_DRAFT_CATALOG.length) {
+          const tileX = (relic.dropFloor / 10 - 1) * RELIC_TILE_SIZE;
+          g.drawImage(relicAtlas, tileX, 0, RELIC_TILE_SIZE, RELIC_TILE_SIZE, 144, 32 - lift, 32, 32);
         }
         this.drawFloatingPopup(160, 77 - lift, relicPopup, C[31], C[16]);
       }

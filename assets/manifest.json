@@ -12,7 +12,7 @@
     ]
   },
   "assets": [
-    { "id": "relic-sprites", "files": ["assets/relic-sprites.png"], "source": "Original 32×32 pixel art for ten tower boss relics, ordered by drop floor", "size": [320, 32] },
+    { "id": "relic-sprites", "files": ["assets/relic-sprites.png"], "source": "48×48 HTML Canvas pixel art by drop floor, drawn in src/art/relic-sprites.js from the concepts in dev/relic-redraw", "size": [480, 48] },
     {
       "id": "tower-room-backgrounds",
       "files": [
@@ -81,6 +81,7 @@
         164
       ]
     },
+    { "id": "item-icons", "files": ["assets/item-icons.png"], "source": "178 individual 48×48 icons drawn on HTML Canvas from the item references in dev/item-redraw", "size": [768, 576] },
     { "id": "shop-sprites", "files": ["assets/shop-sprites.png"], "source": "Original 16×16 pixel sprites drawn for the sanctuary shop", "size": [128, 32] },
     {
       "id": "tower-pixel-sprites",
