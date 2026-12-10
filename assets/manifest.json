@@ -195,6 +195,11 @@
       "description": "original pixel masonry, shelves, books, candles, window, floor and summoning marks"
     },
     {
+      "id": "shop-counter",
+      "source": "assets/shop-counter.webp",
+      "description": "OpenAI ImageGen pixel artwork for the merchant counter behind the shop comparison UI."
+    },
+    {
       "id": "library-tower",
       "source": "assets/library-tower.png",
       "description": "Candlelit pixel library generated with OpenAI ImageGen for the battle screen, rendered on the 320 × 180 canvas."

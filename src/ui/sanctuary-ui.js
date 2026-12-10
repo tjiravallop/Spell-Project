@@ -166,8 +166,13 @@ function renderForge(state) {
 }
 
 let selectedShopItem = null;
+let shopShelfScroll = 0;
+let shopDialogScroll = 0;
+const shopViewport = globalThis.matchMedia?.('(max-width: 700px)');
 let shopCategory = 'all';
 let selectedArmoryGearId = null;
+let armoryDetailOpen = false;
+const armoryViewport = globalThis.matchMedia?.('(max-width: 680px)');
 let armorySlotFilter = 'all';
 let armoryFeedback = '';
 
@@ -229,30 +234,30 @@ function renderShop(state) {
       raw: soldItem,
     };
   }
-  if (!current) current = visible[0] ?? null;
-  selectedShopItem = current?.key ?? null;
 
-  const scroll = list.scrollTop;
+  $('shop-detail-content').hidden = !current;
   list.innerHTML = visible.map(candidate => {
     const tag = candidate.kind === 'gear'
       ? (candidate.owned ? 'มีแล้ว' : `${candidate.cost} ทอง`)
       : `${candidate.cost} ทอง`;
     const rarityCls = candidate.kind === 'gear' ? `gear-rarity-${candidate.raw.rarity}` : '';
-    return `<button id="shop-choice-${candidate.key.replace(':', '-')}" class="shop-choice ${rarityCls}" type="button" data-shop-choice="${escape(candidate.key)}" aria-pressed="${candidate.key === selectedShopItem}"><span class="shop-choice-icon item-sprite" aria-hidden="true" style="${itemSpriteStyle(candidate.raw)}"></span><span class="shop-choice-text"><span>${escape(candidate.name)}</span>${candidate.subtitle ? `<em class="shop-choice-sub">${escape(candidate.subtitle)}</em>` : ''}</span><small>${tag}</small></button>`;
+    return `<button id="shop-choice-${candidate.key.replace(':', '-')}" class="shop-choice ${rarityCls}" type="button" data-shop-choice="${escape(candidate.key)}" aria-controls="shop-detail-content" aria-pressed="${candidate.key === current?.key}"><span class="shop-shelf-display" aria-hidden="true"><span class="shop-choice-icon item-sprite" style="${itemSpriteStyle(candidate.raw)}"></span></span><span class="shop-choice-text"><span>${escape(candidate.name)}</span><small>${tag}</small></span></button>`;
   }).join('');
-  list.scrollTop = scroll;
+  list.scrollTop = shopShelfScroll;
 
   for (const button of $('shop-categories').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.shopCategory === shopCategory));
   }
   $('shop-empty').hidden = visible.length > 0;
   $('shop-empty').textContent = allEntries.length ? 'ไม่พบสินค้า ลองเปลี่ยนคำค้นหรือหมวดสินค้า' : 'สินค้าหมดแล้ว';
-  $('shop-detail-content').hidden = !current;
+  const buy = $('shop-buy-btn');
+  buy.dataset.shopItem = current?.key ?? '';
   if (!current) return;
 
   $('shop-item-icon').style.cssText = itemSpriteStyle(current.raw);
-  const compareEl = $('shop-item-compare');
-  const buy = $('shop-buy-btn');
+  const compareEl = $('shop-current-gear');
+  $('shop-item-slot').hidden = current.kind !== 'gear';
+  $('shop-selected-label').hidden = current.kind !== 'gear';
 
   if (current.kind === 'gear') {
     const gear = current.raw;
@@ -261,13 +266,18 @@ function renderShop(state) {
     const equippedMap = getEquippedGearEntries(player);
     const equippedSlot = equippedMap[gear.slot];
     $('shop-item-name').textContent = gear.name;
-    $('shop-item-description').textContent = `${GEAR_SLOT_LABELS[gear.slot]} · ${GEAR_RARITY_LABELS[gear.rarity]} · ${gear.style} — ${gear.summary}`;
-    if (compareEl) {
-      compareEl.hidden = false;
-      compareEl.textContent = equippedSlot
-        ? `ช่อง${GEAR_SLOT_LABELS[gear.slot]}ปัจจุบัน: ${equippedSlot.def.name}${equippedSlot.refine ? ` +${equippedSlot.refine}` : ''} (${equippedSlot.def.summary})`
-        : `ช่อง${GEAR_SLOT_LABELS[gear.slot]}ยังว่าง — ซื้อแล้วสวมใส่ทันที`;
-    }
+    $('shop-item-description').textContent = gear.summary;
+    $('shop-item-slot').textContent = `${GEAR_SLOT_LABELS[gear.slot]} · ${GEAR_RARITY_LABELS[gear.rarity]}`;
+    compareEl.hidden = equippedSlot?.def.id === gear.id;
+    $('shop-current-icon').hidden = !equippedSlot;
+    $('shop-current-icon').style.cssText = equippedSlot ? itemSpriteStyle(equippedSlot.def) : '';
+    $('shop-current-name').textContent = equippedSlot
+      ? `${equippedSlot.def.name}${equippedSlot.refine ? ` +${equippedSlot.refine}` : ''}` : 'ช่องนี้ว่าง';
+    $('shop-current-summary').textContent = equippedSlot?.def.summary ?? 'ซื้อแล้วสวมใส่ทันที';
+    const currentRefine = $('shop-current-refine');
+    currentRefine.hidden = !equippedSlot?.refine;
+    currentRefine.textContent = equippedSlot?.refine ? describeGearRefineBonus(equippedSlot.def, equippedSlot.refine) : '';
+
     $('shop-item-stock').textContent = owned
       ? 'มีอยู่ในคลังอุปกรณ์แล้ว'
       : current.isVaultShowcase
@@ -287,7 +297,7 @@ function renderShop(state) {
   const shortfall = item.cost - player.gold;
   $('shop-item-name').textContent = item.name;
   $('shop-item-description').textContent = item.description;
-  if (compareEl) compareEl.hidden = true;
+  compareEl.hidden = true;
   $('shop-item-stock').textContent = sold ? 'ซื้อครบแล้ว' : item.oneTime ? 'จำกัด 1 ชิ้น' : 'ซื้อซ้ำได้';
   $('shop-item-destination').hidden = sold;
   $('shop-item-destination').textContent = hasSpace
@@ -325,6 +335,9 @@ function renderArmory(state) {
       ?? filteredVault[0]?.id ?? owned[0]?.id ?? null;
   }
 
+  panel.toggleAttribute('data-detail-open', armoryDetailOpen && Boolean(selectedArmoryGearId));
+  const detailVisible = !armoryViewport?.matches || armoryDetailOpen;
+
   const slotsEl = $('armory-slots');
   if (slotsEl) {
     slotsEl.innerHTML = GEAR_SLOTS.map(slot => {
@@ -344,13 +357,13 @@ function renderArmory(state) {
         </article>`;
       }
       const { def, refine } = entry;
-      const selected = selectedArmoryGearId === def.id;
+      const selected = detailVisible && selectedArmoryGearId === def.id;
       return `<article class="armory-slot-card is-filled gear-rarity-${def.rarity} ${selected ? 'is-selected' : ''}" data-armory-slot="${slot}">
         <div class="armory-slot-head">
           <span class="armory-slot-label">${slotLabel}</span>
           <span class="armory-slot-state">${GEAR_RARITY_LABELS[def.rarity]}${refine > 0 ? ` · +${refine}` : ''}</span>
         </div>
-        <button id="armory-equipped-${slot}" type="button" class="armory-slot-select" data-armory-select="${def.id}" aria-pressed="${selected}">
+        <button id="armory-equipped-${slot}" type="button" class="armory-slot-select" data-armory-select="${def.id}" aria-controls="armory-workbench" aria-pressed="${selected}">
           <span class="armory-slot-icon item-sprite" aria-hidden="true" style="${sprite}"></span>
           <span class="armory-slot-info"><strong>${escape(def.name)}${refine > 0 ? ` +${refine}` : ''}</strong></span>
         </button>
@@ -371,12 +384,13 @@ function renderArmory(state) {
     : 'ยังไม่มีอุปกรณ์ในคลัง · แวะร้านค้าหมวด “อุปกรณ์” เพื่อซื้อชิ้นแรก';
 
   const vaultList = $('armory-vault-list');
+  const vaultScroll = vaultList.scrollTop;
   vaultList.innerHTML = filteredVault.map(entry => {
     const def = getGearById(entry.id);
     if (!def) return '';
     const isEq = equipped[def.slot] === def.id;
-    const isSel = selectedArmoryGearId === def.id;
-    return `<button id="armory-vault-${def.id}" type="button" class="armory-vault-item gear-rarity-${def.rarity} ${isEq ? 'is-equipped' : ''}" data-armory-select="${def.id}" aria-pressed="${isSel}">
+    const isSel = detailVisible && selectedArmoryGearId === def.id;
+    return `<button id="armory-vault-${def.id}" type="button" class="armory-vault-item gear-rarity-${def.rarity} ${isEq ? 'is-equipped' : ''}" data-armory-select="${def.id}" aria-controls="armory-workbench" aria-pressed="${isSel}">
       <span class="armory-vault-icon item-sprite" aria-hidden="true" style="${itemSpriteStyle(def)}"></span>
       <span class="armory-vault-body">
         <strong>${escape(def.name)}</strong>
@@ -386,6 +400,7 @@ function renderArmory(state) {
     </button>`;
   }).join('');
 
+  vaultList.scrollTop = vaultScroll;
   const selectedEntry = owned.find(e => e.id === selectedArmoryGearId) ?? null;
   const selectedDef = selectedEntry ? getGearById(selectedEntry.id) : null;
   $('armory-detail-empty').hidden = Boolean(selectedDef);
@@ -831,11 +846,14 @@ export function bindSanctuaryEvents(ctx) {
       if (activePanel === 'sanctuary-rift-panel') renderRiftPanel(ctx.getState());
       if (activePanel === 'sanctuary-map-panel') renderTowerMap($('sanctuary-floor-map'), ctx.getState());
       if (activePanel === 'sanctuary-armory-panel') {
+        armoryDetailOpen = false;
         armoryFeedback = '';
         renderArmory(ctx.getState());
       }
       if (activePanel === 'sanctuary-shop-panel') {
         selectedShopItem = null;
+        shopShelfScroll = 0;
+        shopDialogScroll = 0;
         $('shop-receipt').textContent = '';
         renderShop(ctx.getState());
       }
@@ -846,9 +864,20 @@ export function bindSanctuaryEvents(ctx) {
     });
   }
 
+  $('shop-back-to-catalog').addEventListener('click', () => {
+    const previous = selectedShopItem;
+    selectedShopItem = null;
+    $('shop-receipt').textContent = '';
+    renderShop(ctx.getState());
+    sanctuaryMenu.scrollTop = shopDialogScroll;
+    const item = Array.from($('sanctuary-shop-list').querySelectorAll('[data-shop-choice]'))
+      .find(button => button.dataset.shopChoice === previous);
+    (item ?? $('shop-search')).focus({ preventScroll: Boolean(item) });
+  });
+
   $('shop-search').addEventListener('input', () => {
     selectedShopItem = null;
-    $('sanctuary-shop-list').scrollTop = 0;
+    shopShelfScroll = 0;
     $('shop-receipt').textContent = '';
     renderShop(ctx.getState());
   });
@@ -857,22 +886,28 @@ export function bindSanctuaryEvents(ctx) {
     if (!button || button.dataset.shopCategory === shopCategory) return;
     shopCategory = button.dataset.shopCategory;
     selectedShopItem = null;
-    $('sanctuary-shop-list').scrollTop = 0;
+    shopShelfScroll = 0;
     $('shop-receipt').textContent = '';
     renderShop(ctx.getState());
   });
   $('sanctuary-shop-list').addEventListener('click', event => {
     const button = event.target.closest('[data-shop-choice]');
     if (!button || button.dataset.shopChoice === selectedShopItem) return;
+    shopShelfScroll = $('sanctuary-shop-list').scrollTop;
+    shopDialogScroll = sanctuaryMenu.scrollTop;
     selectedShopItem = button.dataset.shopChoice;
     $('shop-receipt').textContent = '';
-    preserveFocus(() => renderShop(ctx.getState()));
+    renderShop(ctx.getState());
+    if (shopViewport?.matches) sanctuaryMenu.scrollTop = 0;
+    $('shop-item-name').focus({ preventScroll: true });
     ctx.audio.play('place');
   });
   $('shop-buy-btn').addEventListener('click', event => {
     const button = event.currentTarget;
     const state = ctx.getState();
-    if (button.disabled || !selectedShopItem || state?.phase !== 'sanctuary') return;
+    const itemKey = button.dataset.shopItem;
+    if (button.disabled || !itemKey || state?.phase !== 'sanctuary') return;
+    selectedShopItem = itemKey;
     const receipt = $('shop-receipt');
     if (selectedShopItem.startsWith('gear:')) {
       const gearId = selectedShopItem.slice(5);
@@ -915,11 +950,16 @@ export function bindSanctuaryEvents(ctx) {
     }
   });
 
+  armoryViewport?.addEventListener('change', () => {
+    if (sanctuaryMenu.open && !$('sanctuary-armory-panel').hidden) renderArmory(ctx.getState());
+  });
   $('sanctuary-armory-panel')?.addEventListener('click', event => {
     const state = ctx.getState();
     if (!state || state.phase !== 'sanctuary') return;
 
     if (event.target.closest('#armory-back-to-vault')) {
+      armoryDetailOpen = false;
+      renderArmory(state);
       ($(`armory-vault-${selectedArmoryGearId}`) ?? $('armory-vault-title')).focus();
       return;
     }
@@ -927,6 +967,7 @@ export function bindSanctuaryEvents(ctx) {
     const filterBtn = event.target.closest('[data-armory-filter], [data-armory-browse]');
     if (filterBtn) {
       armorySlotFilter = filterBtn.dataset.armoryFilter ?? filterBtn.dataset.armoryBrowse;
+      armoryDetailOpen = false;
       $('armory-vault-list').scrollTop = 0;
       renderArmory(state);
       if (filterBtn.dataset.armoryBrowse) $('armory-vault-title').focus();
@@ -936,11 +977,12 @@ export function bindSanctuaryEvents(ctx) {
     const selectBtn = event.target.closest('[data-armory-select]');
     if (selectBtn) {
       selectedArmoryGearId = selectBtn.dataset.armorySelect;
+      armoryDetailOpen = true;
       armoryFeedback = '';
       preserveFocus(() => renderArmory(state));
-      if (getComputedStyle($('armory-back-to-vault')).display !== 'none') {
+      if (armoryViewport?.matches) {
         $('armory-item-name').focus({ preventScroll: true });
-        $('armory-workbench').scrollIntoView({ block: 'start' });
+        sanctuaryMenu.scrollTop = 0;
       }
       ctx.audio.play('place');
       return;
@@ -1015,9 +1057,11 @@ export function bindSanctuaryEvents(ctx) {
         ctx.persist();
         ctx.audio.play('coin');
         selectedArmoryGearId = null;
+        armoryDetailOpen = false;
         armoryFeedback = `ขายคืน “${def?.name ?? res.gearId}” รับ +${res.goldGained} ทอง`;
         renderSanctuary(ctx);
         ctx.updateInventoryBadge();
+        if (armoryViewport?.matches) $('armory-vault-title').focus();
       } catch (error) {
         armoryFeedback = error.message;
         renderArmory(state);
@@ -1035,9 +1079,11 @@ export function bindSanctuaryEvents(ctx) {
         ctx.persist();
         ctx.audio.play('forge');
         selectedArmoryGearId = null;
+        armoryDetailOpen = false;
         armoryFeedback = `ย่อย “${def?.name ?? res.gearId}” ได้รับ ${matName} ×${res.count} เก็บเข้าคลังสำรองแล้ว`;
         renderSanctuary(ctx);
         ctx.updateInventoryBadge();
+        if (armoryViewport?.matches) $('armory-vault-title').focus();
       } catch (error) {
         armoryFeedback = error.message;
         renderArmory(state);

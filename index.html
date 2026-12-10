@@ -256,26 +256,9 @@
         </div>
         <section class="sanctuary-shop-panel" id="sanctuary-shop-panel" hidden>
           <div class="shop-banner">
-            <div class="shopkeeper" aria-hidden="true"></div>
             <div class="shop-wallet"><div class="shop-money"><span class="shop-coin item-sprite" aria-hidden="true"></span><span id="sanctuary-shop-gold" class="rpg-gold-badge">0 ทอง</span></div><p id="shop-capacity"></p></div>
           </div>
-          <div class="shop-detail">
-            <div id="shop-detail-content">
-              <div class="shop-display" aria-hidden="true"><span id="shop-item-icon" class="item-sprite"></span></div>
-              <div class="shop-detail-body">
-                <h3 id="shop-item-name" tabindex="-1"></h3>
-                <p id="shop-item-description"></p>
-                <p id="shop-item-compare" class="shop-item-compare" hidden></p>
-                <div class="shop-item-meta"><span id="shop-item-stock"></span><span id="shop-item-destination"></span></div>
-                <button id="shop-buy-btn" class="primary-button" type="button">ซื้อ</button>
-              </div>
-            </div>
-            <p id="shop-receipt" role="status" aria-atomic="true"></p>
-          </div>
           <div class="shop-catalog">
-            <div class="forge-library-heading">
-              <h3>ชั้นวางสินค้า</h3>
-            </div>
             <label class="shop-search">ค้นหาสินค้า<input id="shop-search" type="search" placeholder="ชื่อสินค้า" autocomplete="off"></label>
             <div id="shop-categories" class="shop-categories" aria-label="หมวดสินค้า">
               <button type="button" data-shop-category="all" aria-pressed="true">ทั้งหมด</button>
@@ -288,6 +271,34 @@
             <div id="sanctuary-shop-list" class="sanctuary-shop-list" aria-label="สินค้า"></div>
             <p id="shop-empty" class="muted" hidden></p>
           </div>
+          <section class="shop-detail" aria-labelledby="shop-item-name">
+            <div id="shop-detail-content" hidden>
+              <div class="shop-counter-bar">
+                <button id="shop-back-to-catalog" class="text-button" type="button">← กลับชั้นวาง</button>
+              </div>
+              <div class="shop-detail-body">
+                <div class="shop-counter-pair">
+                  <div id="shop-current-gear" class="shop-counter-item" hidden>
+                    <p class="shop-counter-label">ที่สวมอยู่</p>
+                    <div class="shop-item-stand" aria-hidden="true"><span id="shop-current-icon" class="item-sprite"></span></div>
+                    <h4 id="shop-current-name"></h4>
+                    <p id="shop-current-summary"></p>
+                    <p id="shop-current-refine" hidden></p>
+                  </div>
+                  <div class="shop-counter-item is-selected">
+                    <p id="shop-selected-label" class="shop-counter-label" hidden>ชิ้นที่เลือก</p>
+                    <div class="shop-item-stand" aria-hidden="true"><span id="shop-item-icon" class="item-sprite"></span></div>
+                    <h3 id="shop-item-name" tabindex="-1"></h3>
+                    <p id="shop-item-description"></p>
+                    <p id="shop-item-slot" hidden></p>
+                  </div>
+                </div>
+                <div class="shop-item-meta"><span id="shop-item-stock"></span><span id="shop-item-destination"></span></div>
+                <button id="shop-buy-btn" class="primary-button" type="button">ซื้อ</button>
+              </div>
+            </div>
+            <p id="shop-receipt" role="status" aria-atomic="true"></p>
+          </section>
         </section>
 
         <section class="sanctuary-armory-panel" id="sanctuary-armory-panel" hidden>
@@ -299,6 +310,7 @@
             <span id="armory-gold" class="rpg-gold-badge">0 ทอง</span>
           </div>
           <div id="armory-slots" class="armory-slots" aria-label="ช่องสวมใส่อุปกรณ์"></div>
+          <p id="armory-result" class="forge-result" role="status" aria-atomic="true"></p>
 
           <div class="armory-workspace">
             <div class="armory-vault">
@@ -317,7 +329,6 @@
             </div>
 
             <div id="armory-workbench" class="armory-workbench">
-              <p id="armory-result" class="forge-result" role="status" aria-atomic="true"></p>
               <p id="armory-detail-empty" class="muted">เลือกอุปกรณ์เพื่อดูผลและค่าตีบวก</p>
               <div id="armory-detail-body" hidden>
                 <button id="armory-back-to-vault" class="secondary-button small-button" type="button">กลับไปรายการอุปกรณ์</button>

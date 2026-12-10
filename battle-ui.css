@@ -2688,23 +2688,6 @@ body.reduced-motion .forge-stage.is-striking :is(.forge-hammer, .forge-sparks, .
 
 .shop-detail:has(#shop-detail-content[hidden]):has(#shop-receipt:empty) { display: none; }
 .sanctuary-shop-panel:has(#shop-detail-content[hidden]):has(#shop-receipt:empty) { grid-template-columns: minmax(0, 1fr); }
-.shop-display {
-  display: grid;
-  place-items: center;
-  min-height: 132px;
-  background: linear-gradient(180deg, #1d192d, #39273c);
-  border-bottom: 1px solid var(--forge-line);
-}
-#shop-item-icon {
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  border: 1px solid #967395;
-  border-radius: 6px;
-  background: #281d37;
-  font-size: 33px;
-}
 .shop-detail-body { display: grid; gap: 10px; padding: 14px; }
 .shop-detail-body h3 { margin: 0; font-size: 17px; color: #fff0dc; }
 #shop-item-description { margin: 0; color: var(--forge-muted); font-size: 13px; }
@@ -2768,8 +2751,6 @@ body.reduced-motion .forge-stage.is-striking :is(.forge-hammer, .forge-sparks, .
 #shop-empty { margin: 6px 2px; font-size: 13px; }
 
 @media (max-width: 660px) {
-  .shop-display { min-height: 84px; }
-  #shop-item-icon { width: 55px; height: 55px; font-size: 27px; }
   .shop-detail-body { gap: 7px; padding: 9px 11px; }
   .shop-catalog { gap: 6px; padding-block: 0; }
   .sanctuary-shop-list { max-block-size: min(33dvh, 224px); }

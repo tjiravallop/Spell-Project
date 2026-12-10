@@ -1481,15 +1481,6 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
   font-size: 11px;
   color: var(--muted);
 }
-.shop-item-compare {
-  margin: 0;
-  padding: 6px 8px;
-  border-left: 2px solid var(--gold);
-  background: rgba(16, 25, 27, 0.55);
-  color: var(--accent);
-  font-size: 12px;
-  line-height: 1.45;
-}
 .sanctuary-armory-panel {
   --armory-line: #51443d;
   --armory-mute: #c5b8a5;
@@ -1665,7 +1656,11 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
 #sanctuary-armory-panel [hidden] { display: none; }
 
 @media (max-width: 680px) {
-  .armory-workspace { grid-template-columns: minmax(0, 1fr); }
+  .armory-workspace { grid-template-columns: minmax(0, 1fr); order: 1; }
+  .armory-slots { order: 2; }
+  #sanctuary-armory-panel:not([data-detail-open]) .armory-workbench,
+  #sanctuary-armory-panel[data-detail-open] :is(.armory-vault, .armory-slots) { display: none; }
+  #armory-slot-filters button { min-height: 44px; }
   .armory-slots { grid-template-columns: minmax(0, 1fr); }
   .armory-slot-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .armory-slot-card.is-filled { grid-template-rows: auto 1fr; }
@@ -1673,8 +1668,7 @@ body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation
   .armory-slot-head:has(+ [data-armory-browse]) { grid-column: auto; border-bottom: 0; }
   .armory-slot-select[data-armory-browse] { min-height: 44px; }
   .armory-slot-foot { padding: 0 6px; }
-  .armory-vault-list { max-height: 280px; }
-  .armory-workbench { scroll-margin-top: 70px; }
+  .armory-vault-list { max-height: min(56dvh, 460px); }
   #armory-back-to-vault { display: block; justify-self: start; min-height: 44px; }
 }
 @media (max-width: 370px) {
