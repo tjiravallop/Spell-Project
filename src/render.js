@@ -9,6 +9,7 @@ import { elementFamily, FUSION_COMPONENTS } from './words.js';
 import { middleSprites } from './middle-sprites.js';
 import { loadSpriteArt, spriteFrame } from './sprite-art.js';
 import { drawGearRiftActor, gearRiftActorWard, loadGearRiftActors } from './gear-rift-art.js';
+import { drawReviewedEnemyArt, loadReviewedEnemyArt, reviewedEnemyWard } from './enemy-review-art.js';
 import { drawRiftAtmosphere, getRiftBackground, loadRiftBackground } from './rift-backgrounds.js';
 import { drawTowerAmbient, loadTowerBackground, towerBackgroundKey } from './tower-backgrounds.js';
 import { drawTowerFittings, towerArtPalette, towerEnemyArt } from './tower-enemy-art.js';
@@ -293,6 +294,7 @@ export class Battlefield {
     this.bossVisuals = bossVisuals;
     this.enemyArtV2 = summonVisuals?.enemyArtV2 !== false && bossVisuals?.enemyArtV2 !== false;
     this.spriteArt = loadSpriteArt();
+    if (this.enemyArtV2) loadReviewedEnemyArt();
     loadCombatVfx();
     if (!relicAtlas) {
       relicAtlas = new Image();
@@ -1038,6 +1040,10 @@ export class Battlefield {
     const snapCtx = this._actorSnapCanvas.getContext?.('2d');
     if (!snapCtx || typeof snapCtx.getImageData !== 'function') return null;
     snapCtx.clearRect(0, 0, 320, 180);
+    if (this.enemyArtV2 && drawReviewedEnemyArt(snapCtx, kind, x, baseline, { reducedMotion: true })) {
+      const img = snapCtx.getImageData(0, 0, 320, 180);
+      return { width: img.width, height: img.height, data: img.data, x: 0, y: 0 };
+    }
     const bounds = bossV2.opaqueBounds;
     const v2Scale = resolveBossScale(kind, bossV2, this.bossVisuals);
     const offset = resolveBossOffset(kind, this.bossVisuals);
@@ -1154,6 +1160,9 @@ export class Battlefield {
       g.fillStyle = C[4]; g.fillRect(x - width / 2, baseline - 3, width, 3);
       return;
     }
+    if (this.enemyArtV2 && drawReviewedEnemyArt(g, originalKind, x, baseline, {
+      pose, frame, progress, reducedMotion: this.settings.reducedMotion,
+    })) return;
     if (bossV2) {
       const bounds = bossV2.opaqueBounds;
       const artKind = bossV2 === ETERNITY_AVATAR_ART ? 'eternity_avatar' : originalKind;
@@ -2413,9 +2422,11 @@ export class Battlefield {
         const isLargeBoss = LARGE_BOSS_KINDS.has(enemy.kind);
         const bossArt = enemy.kind === 'elite' && this.spriteArt.elite?.complete && this.spriteArt.elite.naturalWidth
           ? spriteFrame('elite', pose, frame, artProgress, this.settings.reducedMotion) : null;
-        const wardX = v2Metrics ? v2Metrics.ward.centerX : bossArt ? Math.round(spriteX - bossArt.pivot[0] + bossArt.wardCenter[0]) : x;
+        const reviewedWard = this.enemyArtV2 ? reviewedEnemyWard(enemy.kind) : null;
+        const wardX = reviewedWard ? spriteX : v2Metrics ? v2Metrics.ward.centerX
+          : bossArt ? Math.round(spriteX - bossArt.pivot[0] + bossArt.wardCenter[0]) : x;
         const v2Profile = !v2Metrics && !bossArt && this.enemyArtV2 ? getEnemyV2Profile(enemy.kind) : null;
-        const fittedWard = this.gearRiftWard(enemy) ?? (v2Profile ? getEnemyV2Ward(enemy.kind) : null);
+        const fittedWard = reviewedWard ?? this.gearRiftWard(enemy) ?? (v2Profile ? getEnemyV2Ward(enemy.kind) : null);
         const top = fittedWard ? 146 - fittedWard.height
           : v2Metrics ? Math.max(6, v2Metrics.ward.top - 4)
           : bossArt ? Math.round(146 - bossArt.pivot[1] + bossArt.wardCenter[1] - 30)
@@ -5935,7 +5946,8 @@ export class Battlefield {
   }
 
   enemyWardWidth(enemy) {
-    const fittedWard = this.gearRiftWard(enemy) ?? (this.enemyArtV2 && getEnemyV2Ward(enemy?.kind));
+    const fittedWard = (this.enemyArtV2 && reviewedEnemyWard(enemy?.kind))
+      || this.gearRiftWard(enemy) || (this.enemyArtV2 && getEnemyV2Ward(enemy?.kind));
     if (fittedWard) return fittedWard.width;
     if (enemy?.kind === 'elite') return 50;
     return LARGE_BOSS_KINDS.has(enemy?.kind) ? 58 : 42;
