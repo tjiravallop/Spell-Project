@@ -439,6 +439,8 @@ export const isAscensionActive = state => state?.phase === 'battle'
   && state.legendaryTurns?.ascension === state.turn - 1;
 export const isAscensionUpgradesActive = state => isAscensionActive(state)
   || (state?.phase === 'battle' && Boolean(state.permanentAscension));
+export const getBattleCardUpgradeLevel = (state, wordId) =>
+  isAscensionUpgradesActive(state) ? MAX_CARD_UPGRADE : getCardUpgradeLevel(state, wordId);
 export const isBattleWordSpent = (state, id) => {
   if (id === 'death') return Boolean(state?.deathSpent);
   if (id === 'timestop') {
@@ -880,8 +882,8 @@ export function getCardSecondaryEffect(wordId, level = CARD_SECONDARY_UNLOCK_LEV
       ...base,
       id: 'akki_searing_inferno',
       badge: `♨ เผา +${burn}${pierce ? ` · เจาะ +${pierce}` : ''}${execPct ? ' · ซ้ำ +20%' : ''}`,
-      label: `เพลิงอัคคีผลาญชีวิต เผา +${burn} · ตัดฮีล 2 เทิร์น${pierce ? ` · เจาะ +${pierce}` : ''}${execPct ? ' & แรง +20% เป้าติดเผา/ตัดฮีล' : ''}`,
-      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): อัคคีติดเผาไหม้ +${burn} และขยายเวลาตัดฮีลเป็น 2 เทิร์น${pierce ? ` พร้อมเจาะเกราะ +${pierce}` : ''}${execPct ? ' และแรงขึ้น +20% หากเป้าติดเผาหรือถูกตัดฮีลอยู่แล้ว' : ''}`,
+      label: `เพลิงอัคคีผลาญชีวิต เผา +${burn} · ตัดฮีลถึงจบอีก 2 เทิร์นถัดไป${pierce ? ` · เจาะ +${pierce}` : ''}${execPct ? ' & แรง +20% เป้าติดเผา/ตัดฮีล' : ''}`,
+      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): อัคคีติดเผาไหม้ +${burn} และตัดฮีลตั้งแต่เทิร์นที่ร่ายจนจบอีก 2 เทิร์นถัดไป${pierce ? ` พร้อมเจาะเกราะ +${pierce}` : ''}${execPct ? ' และแรงขึ้น +20% หากเป้าติดเผาหรือถูกตัดฮีลอยู่แล้ว' : ''}`,
       akkiBurnBonus: burn,
       akkiHealCutExtend: 1,
       pierceBonus: pierce,
@@ -1291,7 +1293,7 @@ export function getCardSecondaryEffect(wordId, level = CARD_SECONDARY_UNLOCK_LEV
       id: 'chillgale_blizzard_gust',
       badge: `❄ หนาว +${chill} · ชน +${slam}${splashChill ? ' · ลามหนาว 4' : ''}${extraSteps ? ' · ผลัก 2/ชนแช่แข็ง' : ''}`,
       label: `พายุหิมะพัดกระหน่ำ หนาว +${chill} & กระแทก +${slam}${splashChill ? ' · ลามหนาวข้างเคียง 4' : ''}${collideFreeze ? ' · ผลัก 2 ช่อง & ชนแช่แข็ง' : ''}`,
-      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): เพิ่มหนาวถาวร +${chill} และกระแทกชนแรงขึ้น +${slam}${splashChill ? ' · กระจายหนาวถาวร +4 ใส่ศัตรูช่องข้างเคียง' : ''}${collideFreeze ? ' · ผลักไกล 2 ช่อง และหากตัวที่ชนกันติดหนาวอยู่แล้วจะถูกแช่แข็งทันที' : ''}`,
+      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): เพิ่มหนาว +${chill} สำหรับการโจมตีถัดไป และคงหนาว 4 สำหรับการโจมตีอีกครั้ง และกระแทกชนแรงขึ้น +${slam}${splashChill ? ' · กระจายหนาว +4 ใส่ศัตรูช่องข้างเคียงสำหรับการโจมตี 2 ครั้งถัดไป' : ''}${collideFreeze ? ' · ผลักไกล 2 ช่อง และหากตัวที่ชนกันติดหนาวอยู่แล้วจะถูกแช่แข็งทันที' : ''}`,
       chillgaleChillBonus: chill,
       chillgaleSlamBonus: slam,
       chillgaleSplashChill: splashChill,
@@ -1403,7 +1405,7 @@ export function getCardSecondaryEffect(wordId, level = CARD_SECONDARY_UNLOCK_LEV
       id: 'chakram_executioner',
       badge: `❂ เจาะ +${pierce} · แรง +${dmgPct}%${shred ? ' · เกราะ −2' : ''}${killMana ? ' · สังหารชิ่ง/+3 MP' : ''}`,
       label: `คมจักรผ่าเกราะ เจาะ +${pierce} & แรง +${dmgPct}%${shred ? ' · ลดเกราะ -2' : ''}${killCleave ? ' · สังหารคืน 3 MP & ชิ่งเฉือนข้างเคียง' : ''}`,
-      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): กรงจักรเจาะเกราะเพิ่ม +${pierce} และแรงขึ้น +${dmgPct}%${shred ? ' · ทำลายเกราะถาวร -2' : ''}${killCleave ? ' · หากสังหารเป้าหมายได้ คืน +3 มานาและชิ่งเฉือนศัตรูข้างเคียงครึ่งแรง' : ''}`,
+      description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): กรงจักรเจาะเกราะเพิ่ม +${pierce} และแรงขึ้น +${dmgPct}%${shred ? ' · ทำลายเกราะถาวร -2' : ''}${killCleave ? ' · หากสังหารเป้าหมายได้ คืน +3 มานาและชิ่งเฉือนศัตรูข้างเคียงครึ่งแรง (ม่านกันได้)' : ''}`,
       pierceBonus: pierce,
       damagePctBonus: dmgPct,
       chakramArmorShred: shred,
@@ -1642,7 +1644,7 @@ export function getCardSecondaryEffect(wordId, level = CARD_SECONDARY_UNLOCK_LEV
         id: 'dragon_drake_sovereign',
         badge: `🐲 สะท้อน ${reflectPct}%${roarDebuff ? ' · คำรามลดโจมตี 6' : ''}${trueDmg ? ' · หมัดมหาวินาศดาเมจแท้ 100%' : ''}`,
         label: `ราชันมังกรโบราณ เกล็ดสะท้อน ${reflectPct}%${roarDebuff ? ' & คำรามข่มขวัญลดโจมตี 6' : ''}${trueDmg ? ' & หมัดประสานเป็นดาเมจแท้ข้ามเกราะและม่าน' : ''}`,
-        description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): เกล็ดมังกรสะท้อนความเสียหาย ${reflectPct}% คืนผู้โจมตี${roarDebuff ? ' · เมื่อลงสนาม คำรามลดพลังโจมตีศัตรูทุกคน -6 หน่วย 2 เทิร์น' : ''}${trueDmg ? ' · หมัดประสานเทิร์น 2 แปลงเป็นดาเมจแท้ 100% ข้ามม่านและเกราะทั้งหมด' : ''}`,
+        description: `ปลดล็อกที่ +7 (+9/+10 แรงขึ้น): เกล็ดมังกรสะท้อน ${reflectPct}% ของ HP ที่เสียจริงคืนผู้โจมตี (เกราะลดได้และม่านกันได้)${roarDebuff ? ' · เมื่อลงสนาม คำรามลดพลังโจมตีศัตรูทุกคน -6 หน่วย 2 เทิร์น' : ''}${trueDmg ? ' · หมัดประสานเทิร์น 2 แปลงเป็นดาเมจแท้ 100% ข้ามม่านและเกราะทั้งหมด' : ''}`,
         dragonReflectPct: reflectPct,
         dragonRoarDebuff: roarDebuff,
         dragonTrueDamage: trueDmg,

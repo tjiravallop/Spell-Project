@@ -210,16 +210,16 @@ test('Card details structure provides cost, target, duration, condition and stat
 
   const dSeal = getCardDetails('seal', 0);
   assert.equal(dSeal.cost, '+2 มานา');
-  assert.equal(dSeal.condition, 'ต่อท้ายลูกธาตุ (+2 มานา)');
+  assert.equal(dSeal.condition, 'ต่อท้ายเวทโจมตีธาตุ รวมรูปทรงผสมระเบิดลูกและลูกระเบิด (+2 มานา)');
 
   const dDispel = getCardDetails('dispel', 0);
   assert.equal(dDispel.cost, '+2 มานา');
-  assert.equal(dDispel.condition, 'ต่อท้ายลูกธาตุ (+2 มานา)');
+  assert.equal(dDispel.condition, 'ต่อท้ายเวทโจมตีธาตุ รวมรูปทรงผสมระเบิดลูกและลูกระเบิด (+2 มานา)');
 
   const dBrace = getCardDetails('brace', 0);
   assert.equal(dBrace.cost, '4 มานา');
   assert.equal(dBrace.target, 'ผู้ร่าย (ตัวเอง)');
-  assert.equal(dBrace.condition, 'ต่อท้าย “โล่” เท่านั้น (รวม 4 มานา)');
+  assert.match(dBrace.condition, /โล่.*คำเสริม.*4 มานา/);
 
   const dSummon = getCardDetails('summon', 0);
   assert.equal(dSummon.cost, '3 มานา + ค่าสัตว์ + ค่าธาตุ');

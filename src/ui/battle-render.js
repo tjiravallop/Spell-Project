@@ -1,7 +1,7 @@
 import { WORDS, BATTLE_LIMITED_WORDS, CREATURE_WORDS, elementFamily, fireShieldLayers, SECOND_TIER_ELEMENTS, FUSED_ELEMENTS, ELEMENT_VULNERABILITY, ELEMENT_SECONDARY_VULNERABILITY, ELEMENT_LABELS, ELEMENT_GLYPHS, ELEMENT_ICONS } from '../words.js';
 import {
   getHandLimit,
-  getCardUpgradeLevel,
+  getBattleCardUpgradeLevel,
   battleSpellCost,
   isAscensionActive,
   getMaxMana,
@@ -46,7 +46,7 @@ import { getSummonHudLayout } from '../render.js';
 import { resolveContextBossArt } from '../boss-art-v2.js';
 import { resolveBossLayer } from '../boss-sizes.js';
 import { ENEMY_TRAITS } from '../enemy-traits.js';
-import { canFormCardsInHand, canFormPhraseInHand, describeFormulaEffect } from '../combos.js';
+import { canFormCardsInHand, canFormPhraseInHand, describeFormulaEffect, getFormulaCategory } from '../combos.js';
 import {
   $,
   escape,
@@ -293,7 +293,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     const action = intent(enemy, state.turn, state.enemies, state.room, Boolean(state.rift?.instability));
     const after = forecast?.ok ? forecast.summary.enemyHp[enemy.id] : null;
     const finalHp = forecast?.ok ? forecast.summary.finalEnemyHp[enemy.id] : null;
-    const status = forecast?.ok ? forecast.summary.enemyStatus[enemy.id] : enemy;
+    const status = forecast?.summary?.enemyStatus?.[enemy.id] ?? enemy;
     const projectedAction = after === null ? action : forecast.summary.enemyActions?.[enemy.id] ?? { type: 'dead' };
     const badges = [];
     const enemyAffinity = enemy.affinity ?? base.affinity ?? null;
@@ -310,9 +310,11 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     // Show slot number from Floor 11+ so slot-targeted intents (ฮีล #N, ม่าน #N, เข้าช่อง N) are legible at a glance
     if (state.room >= FLOOR11_START_ROOM) badges.push(`<span class="enemy-badge">#${enemy.slot + 1}</span>`);
     const projectedArmor = forecast?.ok ? forecast.summary.enemyArmorAfterTurn?.[enemy.id] ?? enemy.armor : enemy.armor;
-    const armorText = projectedArmor < enemy.armor ? `${enemy.armor} → ${projectedArmor}` : enemy.armor;
-    if (enemy.armor > 0 || enemy.permanentArmorShred) badges.push(`<span class="enemy-badge badge-armor badge-armor-value" title="เกราะลดความเสียหายต่อการโจมตีหนึ่งครั้ง${enemy.permanentArmorShred ? ` · ถูกทุบถาวร ${enemy.permanentArmorShred} หน่วยในศึกนี้` : ''}">🛡 เกราะ ${armorText}</span>`);
-    if (enemy.ward > 0) badges.push(`<span class="enemy-badge badge-ward" data-ward-layers title="ม่านกันกระสุน 1 ลูกต่อชั้น ลำแสงทะลุม่านได้">🔮 ม่าน ${enemy.ward}</span>`);
+    const armorText = projectedArmor !== enemy.armor ? `${enemy.armor} → ${projectedArmor}` : enemy.armor;
+    if (enemy.armor > 0 || projectedArmor > 0 || enemy.permanentArmorShred) badges.push(`<span class="enemy-badge badge-armor badge-armor-value" title="เกราะลดความเสียหายต่อการโจมตีหนึ่งครั้ง${enemy.permanentArmorShred ? ` · ถูกทุบถาวร ${enemy.permanentArmorShred} หน่วยในศึกนี้` : ''}">🛡 เกราะ ${armorText}</span>`);
+    const projectedWard = forecast?.summary?.enemyWardAfterTurn?.[enemy.id] ?? status.ward ?? enemy.ward;
+    const wardText = projectedWard !== enemy.ward ? `${enemy.ward} → ${projectedWard}` : enemy.ward;
+    if (enemy.ward > 0 || projectedWard > 0) badges.push(`<span class="enemy-badge badge-ward" data-ward-layers title="ม่านกันกระสุน 1 ลูกต่อชั้น ลำแสงทะลุม่านได้">🔮 ม่าน ${wardText}</span>`);
     const exposedPct = RIFT_EXPOSED_BONUS;
     const exposedHint = (isRiftBossExposed(enemy.kind, state.turn) || enemy.netherExposedTurn === state.turn)
       ? `เปิดช่อง · รับดาเมจเวทเพิ่ม ${exposedPct}%`
@@ -372,7 +374,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
       bossHint = 'เสาดูดวิญญาณ · เทิร์นคี่ฟื้นบอส +180 HP (ผนึกหยุดได้/อัคคีลดครึ่ง) · ลดดาเมจบอส −25%';
       badges.push(`<span class="enemy-badge badge-chill" title="${bossHint}">ฮีลบอส +180</span>`);
     } else if (enemy.kind === 'nether_curse_pillar') {
-      bossHint = 'เสาคำสาปต้องห้าม · เทิร์นคี่กางม่านบอส +1 · คงคำสาปร่ายซ้ำ −70% & ย้อนศร −8 HP · ลดดาเมจบอส −25%';
+      bossHint = `เสาคำสาปต้องห้าม · เทิร์นคี่กางม่านบอส +1 · คงคำสาปร่ายซ้ำ −${ENEMIES.nether_dread_lord.repeatReduction}% & ย้อนศร −8 HP · ลดดาเมจบอส −25%`;
       badges.push(`<span class="enemy-badge badge-ward" title="${bossHint}">คำสาปห้ามซ้ำ −8</span>`);
     } else if (enemy.kind === 'nether_doom_pillar') {
       bossHint = 'เสาพิพากษานรกานต์ · เสริมดาเมจบอส +18 ตลอดเวลา · บท 3 ชาร์จลำแสง 88 ดาเมจ · ลดดาเมจบอส −25%';
@@ -390,7 +392,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
         badges.push(`<span class="enemy-badge badge-burn" title="${bossHint}">ปลดผนึก · สูบชีพ 150</span>`);
       }
       badges.push(`<span class="enemy-badge ${isPurged ? 'badge-push' : 'badge-chill'}" title="${isPurged ? 'ถูกชำระด้วยไฟ/สายฟ้า · ปิดสูบชีพ & เกราะ −2' : 'โจมตีด้วยธาตุไฟหรือสายฟ้าเพื่อชำระมลทิน (−2 เกราะ & ปิดสูบเลือด)'}">${isPurged ? 'ชำระมลทินแล้ว' : 'ไฟ·สายฟ้าชำระ −2 เกราะ'}</span>`);
-    } else if (state.room === FLOOR100_BOSS_ROOM && enemy.kind === 'eternity_overlord') {
+    } else if (!state.rift && state.room === FLOOR100_BOSS_ROOM && enemy.kind === 'eternity_overlord') {
       if (state.eternityPhase === 2) {
         const isShattered = (status.eternityShatterUntil ?? enemy.eternityShatterUntil ?? 0) >= state.turn;
         const absorbed = enemy.eternityAbsorbed ?? 0;
@@ -407,7 +409,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
           : `เฟส 1 · สภาถูกโค่นหมดแล้ว · เข้าเฟส 2 เมื่อเหลือ ${ETERNITY_PHASE_HP[1].toLocaleString('en-US')} HP โดยไม่เสียพลังกลืนสภา`;
         badges.push(`<span class="enemy-badge ${eternityGuarded > 0 ? 'badge-armor' : 'badge-push'}" title="${bossHint}">${eternityGuarded > 0 ? `เฟส 1 · สภา −${eternityGuarded * 15}% / +${eternityGuarded * 10}` : 'เฟส 1 · ไร้สภา'}</span>`);
       }
-    } else if (enemy.kind === 'eternity_reborn') {
+    } else if (!state.rift && enemy.kind === 'eternity_reborn') {
       const isShattered = (status.eternityShatterUntil ?? enemy.eternityShatterUntil ?? 0) >= state.turn;
       bossHint = isShattered
         ? 'เฟส 3 ร่างจุตินิรันดร์ · ผลึกแตกแล้ว! (−3 เกราะ & หยุดย้อนเวลาฟื้น +400 HP ในบท 2) · ม่านสะท้อน 10'
@@ -418,8 +420,8 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
       const isGrounded = (status.groundedUntil ?? enemy.groundedUntil ?? 0) >= state.turn;
       bossHint = isGrounded
         ? 'ลงกราวด์แล้ว · ประจุพายุไม่ช็อตคืนจนจบเทิร์นนี้'
-        : 'ประจุพายุสะท้อน 4 ดาเมจเมื่อยังมีเกราะ (ใช้ธาตุดินลงกราวด์หรือเจาะเกราะ) · บท 4 มหาพายุ AoE & เปิดช่อง +35%';
-      badges.push(`<span class="enemy-badge ${isGrounded ? 'badge-armor' : 'badge-ward'}" title="${bossHint}">${isGrounded ? 'ลงกราวด์แล้ว' : 'ประจุพายุ 4'}</span>`);
+        : 'ประจุพายุสะท้อน 5 ดาเมจเมื่อยังมีเกราะ (ใช้ธาตุดินลงกราวด์หรือเจาะเกราะ) · บท 4 มหาพายุ AoE & เปิดช่อง +35%';
+      badges.push(`<span class="enemy-badge ${isGrounded ? 'badge-armor' : 'badge-ward'}" title="${bossHint}">${isGrounded ? 'ลงกราวด์แล้ว' : 'ประจุพายุ 5'}</span>`);
     } else if (enemy.kind === 'void_rift_tentacle') {
       bossHint = 'หนวดมิติคุ้มกันเลเวียธาน · ตราบใดที่หนวดยังอยู่ เลเวียธานเป็นอมตะ! · สูบมานา −1 MP';
       badges.push(`<span class="enemy-badge badge-ward" title="${bossHint}">คุ้มกันบอส · −1 MP</span>`);
@@ -464,8 +466,11 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     if (status.burn > 0) badges.push(`<span class="enemy-badge badge-burn">🔥 เผา ${status.burn}</span>`);
     if (status.wetUntil >= state.turn) badges.push('<span class="enemy-badge badge-chill">เปียก</span>');
     if (status.obscured) badges.push('<span class="enemy-badge badge-ward">เล็ง −4</span>');
-    if (state.magmaPuddles?.includes(enemy.slot)) badges.push('<span class="enemy-badge badge-burn">แอ่งแมกม่า</span>');
-    if (status.groundedUntil >= state.turn && enemy.kind !== 'thunder_drake_emperor') badges.push('<span class="enemy-badge badge-armor">ลงกราวด์</span>');
+    const projectedSlot = status.slot ?? enemy.slot;
+    if (state.magmaPuddles?.includes(projectedSlot) || forecast?.summary?.magmaPuddlesAfterTurn?.includes(projectedSlot)) {
+      badges.push('<span class="enemy-badge badge-burn">แอ่งแมกม่า</span>');
+    }
+    if (status.groundedUntil >= state.turn && !['thunder_drake_emperor', 'storm_sovereign_drake'].includes(enemy.kind)) badges.push('<span class="enemy-badge badge-armor">ลงกราวด์</span>');
     if (status.healCutUntil >= state.turn) badges.push('<span class="enemy-badge badge-burn">ฮีล ½</span>');
     if (status.lastingChill) badges.push('<span class="enemy-badge badge-chill">หนาว 2 ครั้ง</span>');
     if (status.sealed) badges.push('<span class="enemy-badge badge-ward badge-sealed">ผนึก</span>');
@@ -512,15 +517,20 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
   }
   $('enemy-list').innerHTML = cardHtml.join('');
 
-  const summonPanel = $('summon-panel');
-  const summonHtml = state.player?.summon?.hp > 0
-    ? renderSummonCardHtml(state.player.summon, battlefield?.summonVisuals) : '<div class="hud-empty">ยังไม่มีผู้พิทักษ์</div>';
-  if ($('battle-view')?.classList.contains('hud-v3') && summonPanel) summonPanel.innerHTML = summonHtml;
-  else if (state.player?.summon && state.player.summon.hp > 0) {
-    const list = $('enemy-list');
-    list.innerHTML = renderSummonCardHtml(state.player.summon, battlefield?.summonVisuals) + list.innerHTML;
-    positionSummonCard(list);
+  const summonHost = getSummonCardHost();
+  const summonHtml = renderSummonCardHtml(state.player?.summon, battlefield?.summonVisuals);
+  if (summonHost.id === 'summon-panel') {
+    summonHost.innerHTML = summonHtml || EMPTY_SUMMON_PANEL;
+  } else if (summonHtml) {
+    summonHost.insertAdjacentHTML('afterbegin', summonHtml);
+    positionSummonCard(summonHost);
   }
+}
+
+export const EMPTY_SUMMON_PANEL = '<div class="hud-empty">ยังไม่มีผู้พิทักษ์</div>';
+
+export function getSummonCardHost() {
+  return ($('battle-view')?.classList.contains('hud-v3') && $('summon-panel')) || $('enemy-list');
 }
 
 export function positionSummonCard(list = $('enemy-list')) {
@@ -677,12 +687,6 @@ export function renderSlots({ state, words, selectedSlot, busy, castFxState }, p
 
 export function getKnownCastableInHand(state, accountDiscovered) {
   const knownKeys = new Set([...accountDiscovered, ...(state?.stats?.discovered ?? []), ...state.player.hand.filter(id => BATTLE_LIMITED_WORDS.includes(id))]);
-  const categoryFor = spell => {
-    if (spell.type === 'summon') return { category: 'อัญเชิญ', kindClass: 'combo-summon', catRank: 1 };
-    if (spell.form === 'heal' || spell.healing > 0) return { category: 'ฟื้นฟู', kindClass: 'combo-heal', catRank: 3 };
-    if (spell.type === 'self') return { category: 'โล่', kindClass: 'combo-shield', catRank: 2 };
-    return { category: 'โจมตี', kindClass: 'combo-attack', catRank: 0 };
-  };
   const castable = [];
   const shortMana = [];
   let cardsOnlyCount = 0;
@@ -702,7 +706,7 @@ export function getKnownCastableInHand(state, accountDiscovered) {
             phrase: cardsMatch.ids,
             expression: cardsMatch.expression,
             cost,
-            ...categoryFor(cardsMatch.spell),
+            ...getFormulaCategory(cardsMatch.spell),
           });
         }
       }
@@ -714,7 +718,7 @@ export function getKnownCastableInHand(state, accountDiscovered) {
       phrase: recipe.ids,
       expression: recipe.expression,
       cost: recipe.cost,
-      ...categoryFor(recipe.spell),
+      ...getFormulaCategory(recipe.spell),
       effectDesc,
     });
   }
@@ -852,7 +856,7 @@ export function renderWordBank({ state, words, busy, settings }) {
       const layerNum = extraCopies - i;
       const isAvailSheet = layerNum < available;
       return hudV3
-        ? `<canvas class="arcane-art card-stack-sheet stack-layer-${layerNum} ${isAvailSheet ? 'sheet-avail' : 'sheet-used'}" data-word="${id}" data-rarity="${word.rarity ?? 'common'}" data-level="${getCardUpgradeLevel(state, id)}" aria-hidden="true"></canvas>`
+        ? `<canvas class="arcane-art card-stack-sheet stack-layer-${layerNum} ${isAvailSheet ? 'sheet-avail' : 'sheet-used'}" data-word="${id}" data-rarity="${word.rarity ?? 'common'}" data-level="${getBattleCardUpgradeLevel(state, id)}" aria-hidden="true"></canvas>`
         : `<span class="card-stack-sheet stack-layer-${layerNum} ${isAvailSheet ? 'sheet-avail' : 'sheet-used'}" aria-hidden="true"><span class="sheet-inner"><span class="sheet-corner"><span class="corner-icon">${icon(id)}</span><span class="corner-name">${word.label}</span></span></span></span>`;
     }).join('');
     const copyPips = Array.from({ length: count }, (_, i) => `<i class="copy-pip ${i < available ? 'avail' : 'used'}"></i>`).join('');
@@ -860,7 +864,7 @@ export function renderWordBank({ state, words, busy, settings }) {
     const offset = totalTypes > 1 ? idx - mid : 0;
     const fanAngle = (offset * 1.6).toFixed(2);
     const fanLift = (Math.abs(offset) * 2.5).toFixed(1);
-    const art = `<canvas class="arcane-art" data-word="${id}" data-rarity="${word.rarity ?? 'common'}" data-level="${getCardUpgradeLevel(state, id)}" aria-hidden="true"></canvas>`;
+    const art = `<canvas class="arcane-art" data-word="${id}" data-rarity="${word.rarity ?? 'common'}" data-level="${getBattleCardUpgradeLevel(state, id)}" aria-hidden="true"></canvas>`;
     const face = playingCardFace(state, id, { headerRight: countBadge, battle: true, showInspector: false });
     if (hudV3) {
       return `<div class="word-item lab-card-shell playing-card word-${id} ${rarityClass(word)} ${meta.roleClass} ${count > 1 ? 'has-stack' : ''} ${available <= 0 ? 'depleted' : ''} ${inUse > 0 && available > 0 ? 'partially-used' : ''}" data-copies="${Math.min(4, Math.max(1, available))}" data-total-copies="${count}" style="--fan-angle:${fanAngle}deg;--fan-lift:${fanLift}px">${stackSheets}<button id="word-${id}" class="word-add hud-card" data-word="${id}" data-drag-word="${id}" aria-label="เพิ่ม ${word.label} ลงช่องคาถา · พร้อมใช้ ${available} จาก ${count}" ${busy || overflow > 0 || available <= 0 ? 'disabled' : ''}>${art}${face}</button><button type="button" class="lab-card-info" data-card-detail="${id}" aria-label="ดูรายละเอียดการ์ด ${word.label}" title="ดูรายละเอียด"><span>i</span></button><button class="drag-handle" data-drag-word="${id}" tabindex="-1" aria-label="ลากคำ ${word.label}" ${busy || overflow > 0 || available <= 0 ? 'disabled' : ''}></button></div>`;
@@ -972,15 +976,20 @@ export function renderForecast({ state, words, busy }, parsed, forecast, knownSp
   const buffDetail = s.buffApplied
     ? `บัพธาตุ ${s.buffApplied.families.map(f => ELEMENT_LABELS[f] ?? f).join('+')} +${s.buffApplied.pct}%${s.buffApplied.pierce ? ` เจาะ+${s.buffApplied.pierce}` : ''} (${s.buffApplied.turns} เทิร์น)`
     : '';
+  const permanentAscension = state.permanentAscension || state.permanentAscensionFree;
+  const manaDetail = s.ascended && isAscensionActive(state)
+    ? 'จุติ · การ์ด +10 · ใช้ 0 มานา'
+    : [
+        permanentAscension ? 'จุติถาวร' : '',
+        state.permanentAscension ? 'การ์ด +10' : '',
+        `ใช้ ${s.cost} มานา${state.permanentAscensionFree && s.cost > 0 ? ' (ลด 50%)' : ''}`,
+      ].filter(Boolean).join(' · ');
   const details = [
-    (s.ascended && isAscensionActive(state))
-      ? 'จุติ · การ์ด +10 · ใช้ 0 มานา'
-      : state.permanentAscensionFree
-        ? `จุติถาวร · การ์ด +10 · ใช้ ${s.cost} มานา (ลด 50%)`
-        : `ใช้ ${s.cost} มานา`,
+    manaDetail,
     s.lightPenalty ? `เบา · พลัง −${s.lightPenalty}%${s.lightPierce ? ` · เจาะเกราะ +${s.lightPierce}` : ''}` : '',
     s.manaRestored ? `เติมมานา +${s.manaRestored}` : '',
     s.manaRefunded ? `คืนมานา +${s.manaRefunded}` : '',
+    s.manaDrained ? `ถูกสูบมานา −${s.manaDrained}` : '',
     `มานาเหลือ ${s.manaAfterCast}`,
     buffDetail,
     s.wards ? `ทำลายม่าน ${s.wards} ชั้น` : '',

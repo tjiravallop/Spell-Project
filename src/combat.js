@@ -76,6 +76,8 @@ export const WORD_BASE_COST = Object.freeze({
   axe: 1,
   chakram: WORDS.chakram.cost,
   beam: 2,
+  light: -1,
+  delay: WORDS.delay.cost,
   wave: 3,
   storm: WORDS.storm.cost,
   blackhole: WORDS.blackhole.cost,
@@ -144,6 +146,14 @@ export function estimateWordCost(wordIds, library = Object.keys(WORDS)) {
   const parsed = parseSpell(ids, library);
   if (parsed.ok) return parsed.cost;
   return Math.max(1, ids.reduce((sum, id) => sum + (WORD_BASE_COST[id] ?? 1), 0));
+}
+
+export function openingBlock(player, turn, guard, gear = computeGearModifiers(player), relics = getEquippedRelics(player)) {
+  return (guard ? 3 + (relics.includes('worldloom_50') ? 3 : 0) : 0)
+    + (relics.includes('gaia_emblem_80') ? 3 : 0)
+    + gear.turnStartBlock
+    + (player.hand.length >= 3 ? gear.highHandBlock : 0)
+    + (turn % 3 === 1 ? gear.periodicBarrierEvery3Turns : 0);
 }
 
 export function simulateTurn(original, spellInput, targetId, secondTargetId = targetId, options = {}) {
@@ -482,12 +492,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   let netherCurseTriggered = false;
   let prismShatterTriggered = false;
   let lightningWetManaRefunded = false;
-  let block = (guard ? 3 + (hasWorldloom ? 3 : 0) : 0)
-    + secondaryShieldBonus
-    + (hasGaiaEmblem ? 3 : 0)
-    + gear.turnStartBlock
-    + (gear.highHandBlock > 0 && player.hand.length >= 3 ? gear.highHandBlock : 0)
-    + (gear.periodicBarrierEvery3Turns > 0 && turn % 3 === 1 ? gear.periodicBarrierEvery3Turns : 0);
+  let block = openingBlock(player, turn, guard, gear, equippedRelics) + secondaryShieldBonus;
   let gearWariWardStripped = false;
   let gearManaOverflowBlocked = 0;
   let gearBarrageBlockSoFar = 0;
@@ -772,7 +777,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         enemy.chill += 2 + Math.floor((upgrades.hail ?? 0) / 2) + secondaryHailDryChillBonus;
         if (secondaryHailDryApplyWet) enemy.wetUntil = turn + 1;
       }
-      if (secondaryHailFreezeArmorShred > 0 && (hailFroze || enemy.freeze > 0 || enemy.chill >= 6)) {
+      if (secondaryHailFreezeArmorShred > 0 && (hailFroze || enemy.freeze > 0)) {
         applyEarthArmorShred(enemy, secondaryHailFreezeArmorShred);
       }
       if (secondaryHailAllChill > 0) {
@@ -941,13 +946,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (elements.includes('akki') && secondaryAkkiExecutePct > 0 && wasBurnOrHealCut) {
       finalStrength = Math.round(finalStrength * (100 + secondaryAkkiExecutePct) / 100);
     }
-    if (elements.includes('hail') && secondaryHailFreezeDmgPct > 0 && (wasWet || enemy.freeze > 0 || enemy.chill >= 6)) {
+    if (elements.includes('hail') && secondaryHailFreezeDmgPct > 0 && (wasWet || enemy.freeze > 0)) {
       finalStrength = Math.round(finalStrength * (100 + secondaryHailFreezeDmgPct) / 100);
     }
     if (effectiveElements.includes('frostvolt') && wasChilledBeforeHit && gear.frostvoltChilledDmgPct > 0) {
       finalStrength = Math.round(finalStrength * (100 + gear.frostvoltChilledDmgPct) / 100);
     }
-    const conductivity = families.includes('lightning') && (wasWet || families.includes('water')) ? 2 : 0;
+    const conductivity = (families.includes('lightning') || effectiveElements.includes('plasma')) && (wasWet || families.includes('water')) ? 2 : 0;
     const effectivePierce = spell.form === 'axe' ? Math.max(enemy.armor, pierce) : pierce;
     const dmgRes = damage(enemy, finalStrength + conductivity, elements.length > 1 ? elements : (elements[0] ?? spell.form), effectivePierce, spell.form);
     if (spell?.barrage && gear.barrageHitBlock > 0 && gearBarrageBlockSoFar < 10) {
@@ -1095,8 +1100,15 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         if (secondaryChakramKillCleaveHalf) {
           for (const adj of live()) {
             if (Math.abs(adj.slot - enemy.slot) === 1) {
-              damage(adj, Math.round(strength * 0.5), elements[0] ?? 'chakram', pierce, 'chakram');
-              summary.sequence.push(`คมจักรชิ่งเฉือนช่อง ${adj.slot + 1}`);
+              if (adj.ward > 0) {
+                adj.ward--;
+                summary.wards++;
+                events.push({ type: 'projectile', form: 'chakram', element: elements[0], target: adj.id, blocked: true });
+                summary.sequence.push(`ม่านช่อง ${adj.slot + 1} กันคมจักรชิ่ง`);
+              } else {
+                damage(adj, Math.round(strength * 0.5), elements[0] ?? 'chakram', pierce, 'chakram');
+                summary.sequence.push(`คมจักรชิ่งเฉือนช่อง ${adj.slot + 1}`);
+              }
             }
           }
         }
@@ -1916,6 +1928,18 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
   }
 
+  function pushMonsoon(exclude = new Set()) {
+    for (const target of live().reverse()) {
+      if (!exclude.has(target.id)) pushEnemy(target, 1, { sourceElement: 'monsoon' });
+    }
+  }
+
+  function flushMonsoon(sweep) {
+    if (!sweep.monsoonPush) return;
+    pushMonsoon(sweep.monsoonPush);
+    for (const pull of sweep.monsoonPulls ?? []) pull();
+  }
+
   function elementAfterHit(enemy, elements, strength, pierce, sweep, slot, pushCardEmpowers = false) {
     const fusedReaction = elements.length > 1 ? getFusedElementFromComponents(elements[0], elements[1]) : null;
     const effectiveElements = fusedReaction ? [...elements, fusedReaction] : elements;
@@ -1930,8 +1954,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       });
     }
     if (effectiveElements.includes('monsoon')) {
-      for (const target of live()) {
-        if (target.id !== enemy.id || !pushCardEmpowers) pushEnemy(target, 1, { sourceElement: 'monsoon' });
+      if (sweep?.batchMovement) {
+        sweep.monsoonPush ??= new Set();
+        if (pushCardEmpowers) sweep.monsoonPush.add(enemy.id);
+      } else {
+        pushMonsoon(pushCardEmpowers ? new Set([enemy.id]) : undefined);
       }
     }
     if (effectiveElements.includes('magnet')) pullNeighborsToward(enemy);
@@ -1945,6 +1972,41 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       chainLightning(enemy, 0, pierce, sweep, 'lightning', spell.form, conduitBonus);
     }
     return Boolean(gustElement);
+  }
+
+  function applySeal(enemy, hadWard) {
+    if (spell.seal && enemy.hp > 0) {
+      const plannedAction = intent(enemy, turn, enemies, state.room, Boolean(state.rift?.instability));
+      const isSupportOrWarded = hadWard || enemy.ward > 0 || ['heal', 'ward-grant', 'ward-grant-all', 'swap'].includes(plannedAction.type);
+      enemy.sealed = true;
+      if (secondarySealChillBonus > 0) enemy.chill += secondarySealChillBonus;
+      events.push({ type: 'seal', target: enemy.id });
+      summary.sequence.push(`ผนึกท่าสนับสนุนช่อง ${enemy.slot + 1}`);
+      if (secondarySealSplashAdjacent) {
+        for (const adj of live()) {
+          if (Math.abs(adj.slot - enemy.slot) === 1) {
+            adj.sealed = true;
+            if (secondarySealChillBonus > 0) adj.chill += secondarySealChillBonus;
+            events.push({ type: 'seal', target: adj.id });
+          }
+        }
+      }
+      if (secondarySealPunishDmg > 0 && isSupportOrWarded) {
+        damage(enemy, secondarySealPunishDmg, 'seal', enemy.armor);
+        summary.sequence.push(`ตราผนึกสะท้อนอาคม +${secondarySealPunishDmg} ดาเมจแท้`);
+        if (!sealPunishManaRefunded) {
+          sealPunishManaRefunded = true;
+          const refund = Math.min(getMaxMana(player) - player.mana, 1);
+          if (refund > 0) {
+            player.mana += refund;
+            summary.manaRefunded = (summary.manaRefunded ?? 0) + refund;
+            summary.manaAfterCast = player.mana;
+            events.push({ type: 'mana-refund', amount: refund });
+            summary.sequence.push(`ผนึกอาคมคืน +${refund} มานา`);
+          }
+        }
+      }
+    }
   }
 
   function impact(enemy, elements = spell.elements, sweep, targetScale = 1, projectileMeta = null) {
@@ -2051,6 +2113,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             : `ม่านดาราจักรสะท้อน 0 (กันได้ ${reflected.absorbed})`
         );
       }
+      if (hadWardBeforeDispel && secondarySealPunishDmg > 0) applySeal(enemy, true);
       return;
     }
     const center = enemy.slot;
@@ -2068,38 +2131,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
     const pushCardEmpowers = Boolean(spell.push && (spell.form !== 'storm' || enemy.id === targetId));
     const gust = elementAfterHit(enemy, elements, strength, pierce, sweep, center, pushCardEmpowers);
-    if (spell.seal && enemy.hp > 0) {
-      const plannedAction = intent(enemy, turn, enemies, state.room, Boolean(state.rift?.instability));
-      const isSupportOrWarded = hadWardBeforeDispel || enemy.ward > 0 || plannedAction.type !== 'attack';
-      enemy.sealed = true;
-      if (secondarySealChillBonus > 0) enemy.chill += secondarySealChillBonus;
-      events.push({ type: 'seal', target: enemy.id });
-      summary.sequence.push(`ผนึกท่าสนับสนุนช่อง ${enemy.slot + 1}`);
-      if (secondarySealSplashAdjacent) {
-        for (const adj of live()) {
-          if (Math.abs(adj.slot - enemy.slot) === 1) {
-            adj.sealed = true;
-            if (secondarySealChillBonus > 0) adj.chill += secondarySealChillBonus;
-            events.push({ type: 'seal', target: adj.id });
-          }
-        }
-      }
-      if (secondarySealPunishDmg > 0 && isSupportOrWarded) {
-        damage(enemy, secondarySealPunishDmg, 'seal', enemy.armor);
-        summary.sequence.push(`ตราผนึกสะท้อนอาคม +${secondarySealPunishDmg} ดาเมจแท้`);
-        if (!sealPunishManaRefunded) {
-          sealPunishManaRefunded = true;
-          const refund = Math.min(getMaxMana(player) - player.mana, 1);
-          if (refund > 0) {
-            player.mana += refund;
-            summary.manaRefunded = (summary.manaRefunded ?? 0) + refund;
-            summary.manaAfterCast = player.mana;
-            events.push({ type: 'mana-refund', amount: refund });
-            summary.sequence.push(`ผนึกอาคมคืน +${refund} มานา`);
-          }
-        }
-      }
-    }
+    applySeal(enemy, hadWardBeforeDispel);
     if (spell.shellBlast) {
       const targets = live().filter(candidate => Math.abs(candidate.slot - center) <= 1);
       const shellRatio = Math.max(0.6, blastSplashFactor);
@@ -2155,7 +2187,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       const steps = elements.includes('monsoon') ? 2 : 1;
       pushEnemy(enemy, 1, { fromPushCard: true, steps });
     }
-    if (spell.pull) pushEnemy(enemy, -1, { fromPullCard: true, steps: 1 + secondaryPullExtraSteps, allowCollision: true });
+    if (spell.pull && (spell.form !== 'storm' || enemy.id === targetId)) {
+      const pull = () => pushEnemy(enemy, -1, { fromPullCard: true, steps: 1 + secondaryPullExtraSteps, allowCollision: true });
+      if (sweep?.monsoonPush) (sweep.monsoonPulls ??= []).push(pull);
+      else pull();
+    }
     reactToAttack(enemy, elements);
     return { strength, pierce };
   }
@@ -2262,7 +2298,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   }
 
   function castShield(activationTurn) {
-    const baseLayerCap = (spell.layerHp ?? 6) + shieldUpgradeBonus + (spell.delayed ? (upgrades.delay ?? 0) : 0);
+    const baseLayerCap = Math.ceil(((spell.layerHp ?? 6) + shieldUpgradeBonus) * (spell.concentrated ? 1.5 : 1)) + (spell.delayed ? (upgrades.delay ?? 0) : 0);
     const defenseScaleBonus = Math.min(180, getTowerSpellBonus(state.room));
     const riftDefenseBonus = inRift ? Math.ceil(baseLayerCap * defenseScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.04) : 0;
     const layerCap = baseLayerCap + riftDefenseBonus + (hasWorldloom ? 3 : 0);
@@ -2292,7 +2328,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const delayedHeal = unlockedSecondaryEffects.find(eff => eff.id === 'delayed_mend')?.delayedHeal ?? 0;
     const healedBefore = summary.healed;
     if (spell.healing || secondaryHealBonus > 0 || delayedHeal > 0) {
-      const rawHeal = (spell.healing ?? 0) + healUpgradeBonus + secondaryHealBonus;
+      const rawHeal = (spell.healing ? spell.healing + healUpgradeBonus : 0) + secondaryHealBonus;
       const riftHealBonus = inRift && rawHeal > 0 ? Math.ceil(rawHeal * defenseScaleBonus / 100) + Math.floor((player.maxHp ?? 36) * 0.04) : 0;
       heal(rawHeal + riftHealBonus + delayedHeal, Boolean(spell.delayed), 'shield-heal');
     }
@@ -2371,6 +2407,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (!removed) return false;
     enemy.ward -= removed;
     enemy.summonWardBreakUntil = turn + 1;
+    summary.wards += removed;
     events.push({ type: 'dispel', target: enemy.id, amount: removed });
     return true;
   }
@@ -2378,7 +2415,6 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   function summonHit(unit, enemy, strength, element, pierce = 0, bypassWard = false, kind = 'strike') {
     if (strength <= 0 || enemy.hp <= 0) return { amount: 0 };
     if (!bypassWard && !gear.summonBypassWard && stripSummonTargetWard(enemy, 1)) {
-      summary.wards++;
       return { amount: 0, blocked: true };
     }
     const before = enemy.hp;
@@ -2394,18 +2430,54 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   function summonReaction(enemy, unit, castElements, strength) {
     if (!unit.element || enemy.hp <= 0) return;
     const element = castElements.find(id => id && id !== unit.element);
-    const fusion = getFusedElementFromComponents(unit.element, element);
-    if (!fusion) return;
-    const wet = enemy.wetUntil >= turn;
+    const matchingFusion = getFusedElementFromComponents(unit.element, element);
+    const intrinsicFusion = Object.hasOwn(FUSED_ELEMENTS, unit.element) ? unit.element : null;
+    for (const fusion of new Set([intrinsicFusion, matchingFusion].filter(Boolean))) {
+      applySummonFusion(enemy, unit, fusion, strength);
+    }
+  }
+
+  function summonElementPierce(element) {
+    if (element === 'asani') return 4;
+    return getElementComponents(element).includes('lightning') ? 2 : 0;
+  }
+
+  function applySummonFusion(enemy, unit, fusion, strength, kind = 'strike') {
+    if (!enemy || enemy.hp <= 0) return;
+    const parts = getElementComponents(fusion);
+    if (parts.includes('fire') && fusion !== 'mist') {
+      newBurn.set(enemy.id, (newBurn.get(enemy.id) ?? 0) + 3);
+      events.push({ type: 'status', status: 'burn', target: enemy.id, source: 'summon' });
+    }
     if (fusion === 'scald' || fusion === 'permafrost') applyEarthArmorShred(enemy, 2);
+    else if (parts.includes('earth')) applyEarthArmorShred(enemy, 1);
+    if (fusion === 'magma') leaveMagma(enemy.slot);
+    if (fusion === 'mist') enemy.obscured = true;
+    if (fusion === 'shockstream' && !wet) {
+      enemy.wetUntil = turn + 1;
+      events.push({ type: 'status', status: 'wet', target: enemy.id, source: 'summon' });
+    }
+    if (parts.includes('ice') && fusion !== 'hail') {
+      enemy.chill += 2;
+      events.push({ type: 'status', status: 'chill', target: enemy.id, source: 'summon' });
+    }
+    if (fusion === 'scald') summonStuns.add(enemy.id);
+    if (fusion === 'monsoon') {
+      pushMonsoon();
+      heal(4, false, 'water');
+    } else if (fusion === 'magnet') pullNeighborsToward(enemy);
+    else if (parts.includes('wind')) pushEnemy(enemy, 1, { sourceElement: fusion });
+
+    const wet = enemy.wetUntil >= turn;
     if (fusion === 'hail' || fusion === 'frostvolt') {
-      if (wet || enemy.chill > 0 || fusion === 'hail') {
+      if (wet || (fusion === 'frostvolt' && enemy.chill > 2)) {
         enemy.freeze = Math.max(enemy.freeze ?? 0, 1);
         delete enemy.wetUntil;
         events.push({ type: 'status', status: 'freeze', target: enemy.id, source: 'summon' });
         onEnemyFrozen(enemy);
       }
-    } else {
+    }
+    if (enemy.freeze === 0 || fusion !== 'hail') {
       const before = live().map(target => ({ target, wetUntil: target.wetUntil ?? 0, chill: target.chill ?? 0 }));
       const start = events.length;
       applyMoisture(enemy, [fusion]);
@@ -2419,9 +2491,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         }
       }
     }
-    if (['shockstream', 'frostvolt', 'thunderstorm'].includes(fusion)) {
-      const neighbor = live().find(other => other.id !== enemy.id && Math.abs(other.slot - enemy.slot) === 1);
-      if (neighbor) summonHit(unit, neighbor, Math.ceil(strength / 2), fusion, 2);
+    if (parts.includes('lightning')) {
+      const neighbor = live().find(other => other.id !== enemy.id && (fusion === 'shockstream'
+        ? other.wetUntil >= turn : Math.abs(other.slot - enemy.slot) === 1));
+      if (neighbor) {
+        events.push({ type: 'chain-lightning', source: enemy.id, target: neighbor.id, element: fusion });
+        summonHit(unit, neighbor, Math.ceil(strength / 2), fusion, 2, false, kind);
+      }
     }
     summary.sequence.push(`ผสานธาตุ ${WORDS[fusion].label}`);
   }
@@ -2437,11 +2513,14 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const dragonTrueDamage = Boolean(effect?.dragonTrueDamage || (id === 'dragon' && gear.dragonTrueStrike));
     const creatureGear = gear.summonCreatureBonus[id] ?? {};
     let strength = unit.strike;
-    let pierce = (unit.element === 'asani' ? 4 : unit.element === 'lightning' ? 2 : 0)
+    let pierce = summonElementPierce(unit.element)
       + (effect?.pierceBonus ?? 0)
       + (creatureGear.pierce ?? 0);
     if (id === 'dog' || id === 'frog') pierce += 2;
-    const targetDebuffed = Boolean(enemy.burn || enemy.chill || enemy.freeze || enemy.obscured || enemy.sealed || enemy.wetUntil >= turn);
+    const targetDebuffed = Boolean(enemy.burn || newBurn.has(enemy.id) || enemy.chill || enemy.freeze || enemy.obscured
+      || enemy.sealed || enemy.permanentArmorShred > 0 || summonStuns.has(enemy.id)
+      || ['wetUntil', 'healCutUntil', 'groundedUntil', 'magmaArmorUntil', 'abyssalShockUntil', 'netherPurgeUntil',
+        'netherExposedTurn', 'eternityShatterUntil', 'earthArmorUntil'].some(key => enemy[key] >= turn));
     if (id === 'cat' && targetDebuffed) {
       strength = Math.ceil(strength * 1.5);
     }
@@ -2485,7 +2564,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (titan || id === 'eagle' || id === 'hydra') {
         const splash = live().filter(other => other.id !== enemy.id && (titan || Math.abs(other.slot - enemy.slot) === 1));
         for (const other of splash) {
-          const sp = summonHit(unit, other, Math.round(strength * 0.35), element, pierce);
+          const sp = summonHit(unit, other, Math.round(strength * 0.35), element, titan ? other.armor : pierce);
           totalStrikeDealt += sp.amount ?? 0;
         }
       }
@@ -2590,12 +2669,14 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const endurance = 1 + Math.max(0, summonInTower - 5) * 0.025 + endgameFloors * rarityHpRate;
     let baseHp = (cStats.baseHp + globalHpBonus + creatureHpBonus + (creatureEffect?.creatureBonusHp ?? 0)) * endurance;
 
-    if (elem === 'earth' || elem === 'magma') {
+    if (getElementComponents(elem).includes('earth') && elem !== 'pathaphi') {
       baseHp = Math.round(baseHp * 1.20);
     } else if (elem === 'pathaphi') {
       baseHp = Math.round(baseHp * 1.35);
     }
-    const maxHp = Math.round(baseHp * (spell.grand ? 1.5 : 1));
+    const grandSummonLv = spell.grand ? (upgrades.grand ?? 0) : 0;
+    const grandSummonScale = 1.5 + grandSummonLv * 0.03 + secondaryGrandSelfBonus / 100;
+    const maxHp = Math.round(baseHp * (spell.grand ? grandSummonScale : 1));
 
     const globalDmgMult = 1 + summonLv * 0.02;
     const creatureDmgBonus = creatureLv * cStats.growthDmg + (creatureEffect?.creatureBonusDmg ?? 0);
@@ -2613,8 +2694,8 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       baseCounter = Math.round(baseCounter * 1.40);
     }
 
-    const counter = spell.grand ? Math.round(baseCounter * 1.5) : baseCounter;
-    const strike = spell.grand ? Math.round(baseStrike * 1.5) : baseStrike;
+    const counter = spell.grand ? Math.round(baseCounter * grandSummonScale) : baseCounter;
+    const strike = spell.grand ? Math.round(baseStrike * grandSummonScale) : baseStrike;
 
     let armor = (cStats.armor ?? 0) + gear.summonAllArmor + (isEarthSummon ? gear.earthSummonArmor : 0) + (creatureGear.armor ?? 0);
     if (elem === 'pathaphi') armor += 2;
@@ -2666,6 +2747,12 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (cover > 0) grantSummonShield(cover, turn + 2);
     }
 
+    if (secondaryHealBonus > 0) heal(secondaryHealBonus, false, 'bonus');
+    if (secondaryShieldBonus > 0) {
+      events.push({ type: 'shield', amount: secondaryShieldBonus, secondary: true, shieldKind: 'bonus', protection: protection() });
+      summary.sequence.push(`เกราะเสริมจากการ์ด +${secondaryShieldBonus}`);
+    }
+
     const summonUnit = {
       creatureId: spell.creature,
       name: cStats.name,
@@ -2697,7 +2784,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       aoeIntercept: Boolean(cStats.aoeIntercept),
       isGrand: Boolean(spell.grand),
     });
-    summary.sequence.push(`อัญเชิญ ${cStats.name}${spell.element ? `ธาตุ${ELEMENT_LABELS[spell.element] || spell.element}` : ''} (${maxHp} HP) ยืนแนวหน้า`);
+    summary.sequence.push(`อัญเชิญ ${cStats.name}${spell.element ? `ธาตุ${ELEMENT_LABELS[spell.element] ?? WORDS[spell.element]?.label ?? spell.element}` : ''} (${maxHp} HP) ยืนแนวหน้า`);
   } else if (BATTLE_LIMITED_WORDS.includes(spell.form)) {
     state.legendaryTurns ??= {};
     state.legendaryTurns[spell.form] = turn;
@@ -2735,11 +2822,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         events.push({ type: 'dispel', target: enemy.id, amount: stripped });
       }
       const bossDmg = Math.round((100 + (upgrades.death ?? 0) * 25 + gear.deathBossDmgBonus) * secondaryDeathBossMult);
+      const before = enemy.hp;
       damage(enemy, bossDmg, 'death', enemy.armor);
+      const dealt = before - enemy.hp;
       if (enemy.hp > 0 && secondaryDeathBossShred > 0) {
         applyEarthArmorShred(enemy, secondaryDeathBossShred);
       }
-      summary.sequence.push(`คำพิพากษาใส่บอส · ${bossDmg} ดาเมจแท้ทะลุเกราะและม่าน!`);
+      summary.sequence.push(`คำพิพากษาใส่บอส · ${dealt} ดาเมจแท้ทะลุเกราะและม่าน!`);
     } else {
       damage(enemy, enemy.hp, 'death', enemy.armor);
       if (secondaryDeathKillDraw > 0) {
@@ -2957,7 +3046,8 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     const isBlessCast = spell.form === 'bless';
     const buffCardLv = isBlessCast ? (upgrades.bless ?? 0) : (upgrades.empower ?? 0);
     const lvBonus = isBlessCast ? buffCardLv * 4 : buffCardLv * 3;
-    const finalPct = spell.buffPct + lvBonus;
+    const modifierLv = phraseUpgradeSum(id => ['grand', 'large', 'pair'].includes(id));
+    const finalPct = spell.buffPct + lvBonus + modifierLv * 2;
     const totalTurns = spell.buffTurns + secondaryBuffExtraTurns;
     const finalPierce = (spell.buffPierce ?? 0) + secondaryBuffExtraPierce;
     const families = [...new Set(spell.elements.flatMap(id => getElementComponents(id)))];
@@ -2972,7 +3062,8 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       };
     }
     const towerBonus = Math.min(180, getTowerSpellBonus(state.room));
-    const baseTempoBlock = isBlessCast ? (14 + 3 * buffCardLv) : (8 + 2 * buffCardLv);
+    const baseTempoBlock = (isBlessCast ? 14 + 3 * buffCardLv : 8 + 2 * buffCardLv)
+      + modifierLv + secondaryGrandSelfBonus + secondaryLargeSelfBonus + secondaryPairSelfBonus;
     const riftMaxHpBlock = isBlessCast && (inRift || Boolean(state.isRift))
       ? Math.floor((player.maxHp ?? 36) * 0.04)
       : 0;
@@ -3136,7 +3227,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       for (const [round, elements] of sweeps.entries()) {
         if (player.hp <= 0 || !live().length) break;
         const secondWarded = round === 1 && lateGrand && spell.wavePair ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) : null;
-        const sweep = { chained: false };
+        const roundWarded = spell.barrage && warded ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) : null;
+        const sweep = { chained: false, batchMovement: true };
+        let roundIgnition = null;
         const roundBaseScale = (spell.barrage && secondaryBarrageFinaleDouble && round === sweeps.length - 1) ? 0.9 : 0.6;
         const pairWaveMult = round === 1 && spell.wavePair && gear.pairSecondHitPct > 0 ? (100 + gear.pairSecondHitPct) / 100 : 1;
         const rampWaveMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + round * gear.barrageRampPctPerHit) / 100 : 1;
@@ -3144,9 +3237,15 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const firstEvent = events.length;
         for (const enemy of live()) {
           const trigger = strikeForBlast(enemy, elements, sweep, roundScale);
+          if (trigger && (!roundIgnition || enemy.id === targetId)) roundIgnition = trigger;
           if (secondWarded && trigger && (!secondGrandTrigger || enemy.id === targetId)) {
             secondGrandTrigger = { trigger, warded: secondWarded };
           }
+        }
+        flushMonsoon(sweep);
+        if (roundWarded) {
+          if (spell.waveBlast) expandedBlast(roundIgnition, roundWarded, 'wave');
+          if (lateGrand) expandedBlast(roundIgnition, roundWarded, 'grand');
         }
         // Keep each sweep's effects in combat order while giving it one animation beat.
         for (let i = firstEvent; i < events.length; i++) events[i].waveRound = round;
@@ -3168,19 +3267,24 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const rampStormMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + round * gear.barrageRampPctPerHit) / 100 : 1;
         const finaleMult = ((spell.barrage && secondaryBarrageFinaleDouble && round === stormRounds - 1) ? 1.5 : 1) * rampStormMult;
         const neighbors = live().filter(enemy => Math.abs(enemy.slot - center.slot) === 1);
-        const sweep = { chained: false, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
+        const sweep = { chained: false, batchMovement: true, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
         const roundTrigger = strikeForBlast(center, spell.elements, sweep, finaleMult);
         if (roundTrigger) stormHitSet.add(center.id);
         if (round === 0) first = roundTrigger;
         for (const enemy of neighbors) {
           if (impact(enemy, spell.elements, sweep, stormSideScale * finaleMult)) stormHitSet.add(enemy.id);
         }
+        flushMonsoon(sweep);
+        if (spell.barrage && warded) {
+          if (spell.stormBlast) expandedBlast(roundTrigger, sweep.warded, 'blast');
+          if (lateGrand) expandedBlast(roundTrigger, sweep.warded, 'grand');
+        }
       }
       if (spell.stormPair) {
         const center = initialCenter;
         const neighbors = live().filter(enemy => Math.abs(enemy.slot - center.slot) === 1);
         const secondWarded = lateGrand ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) : null;
-        const secondSweep = { chained: false, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
+        const secondSweep = { chained: false, batchMovement: true, warded: new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) };
         const pairStormMult = gear.pairSecondHitPct > 0 ? (100 + gear.pairSecondHitPct) / 100 : 1;
         const secondCenter = impact(center, spell.elements, secondSweep, 0.6 * pairStormMult);
         if (secondCenter) stormHitSet.add(center.id);
@@ -3193,6 +3297,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         for (const enemy of neighbors) {
           if (impact(enemy, spell.elements, secondSweep, stormSideScale * 0.6 * pairStormMult)) stormHitSet.add(enemy.id);
         }
+        flushMonsoon(secondSweep);
       }
       if (secondaryStormMultiManaRefund > 0 && stormHitSet.size >= 2 && !stormMultiManaRefunded) {
         stormMultiManaRefunded = true;
@@ -3205,10 +3310,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           summary.sequence.push(`ตาพายุโดนหลายเป้าคืน +${refund} มานา`);
         }
       }
-      if (spell.stormBlast && first) {
-        if (spell.devastation) expandedBlast({ ...first, strength: first.strength / 2 }, warded, 'blast');
-        else expandedBlast(first, warded, 'blast');
-      }
+      if (spell.stormBlast && !spell.barrage) expandedBlast(first, warded, 'blast');
     } else if (spell.form === 'spear') {
       const spearBackFactor = spell.barrage ? 0.35 : Math.max(secondarySpearBackPct || 50, gear.spearBackRatioPct || 0) / 100;
       const totalShots = spell.shots ?? 1;
@@ -3261,13 +3363,15 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
     } else {
       const first = enemyById(targetId);
-      strikeForBlast(first);
+      const firstTrigger = strikeForBlast(first);
+      if (spell.barrage && lateGrand) expandedBlast(firstTrigger, warded, 'grand');
       const totalShots = spell.shots ?? 1;
       for (let shotIndex = 1; shotIndex < totalShots; shotIndex++) {
         if (player.hp <= 0) break;
         const secondWarded = shotIndex === 1 && totalShots === 2 && lateGrand
           ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id))
           : null;
+        const roundWarded = spell.barrage && lateGrand ? new Set(live().filter(enemy => enemy.ward > 0).map(enemy => enemy.id)) : null;
         const intended = enemyById(shotIndex === 1 && totalShots === 2 ? secondTargetId : targetId);
         const replacement = intended && intended.hp > 0
           ? intended
@@ -3280,11 +3384,12 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const rampMult = spell.barrage && gear.barrageRampPctPerHit > 0 ? (100 + shotIndex * gear.barrageRampPctPerHit) / 100 : 1;
         const finaleScale = ((spell.barrage && secondaryBarrageFinaleDouble && shotIndex === totalShots - 1) ? 1.5 : 1) * pairMult * rampMult;
         const nextTrigger = strikeForBlast(replacement, shotElements, undefined, finaleScale);
+        if (spell.barrage && lateGrand) expandedBlast(nextTrigger, roundWarded, 'grand');
         if (secondWarded && nextTrigger) secondGrandTrigger = { trigger: nextTrigger, warded: secondWarded };
       }
     }
-    if (spell.waveBlast) expandedBlast(ignition, warded, 'wave');
-    if (lateGrand) expandedBlast(ignition, warded, 'grand');
+    if (spell.waveBlast && !spell.barrage) expandedBlast(ignition, warded, 'wave');
+    if (lateGrand && !spell.barrage) expandedBlast(ignition, warded, 'grand');
     if (secondGrandTrigger) expandedBlast(secondGrandTrigger.trigger, secondGrandTrigger.warded, 'grand');
     if (spell.devastation) {
       if (!ignition) {
@@ -3490,7 +3595,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       : intent(enemy, turn, enemies, state.room, Boolean(state.rift?.instability));
     summary.enemyActions[enemy.id] = action;
     if (action.type === 'attack') {
-      enemy.chill = enemy.lastingChill ? 4 : 0;
+      enemy.chill = enemy.lastingChill ? Math.min(4, enemy.chill) : 0;
       delete enemy.lastingChill;
       delete enemy.obscured;
       const attackerBase = ENEMIES[enemy.kind];
@@ -3533,11 +3638,11 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         if (gear.summonWetBonusPct > 0 && targetEnemy.wetUntil >= turn) counterDmg = Math.ceil(counterDmg * (100 + gear.summonWetBonusPct) / 100);
         const effect = summonEffect(id);
         const cGear = gear.summonCreatureBonus[id] ?? {};
-        const pierce = (sUnit.element === 'lightning' ? 2 : sUnit.element === 'asani' ? 4 : 0)
+        const pierce = summonElementPierce(sUnit.element)
           + (id === 'boar' ? 4 : id === 'skeleton' ? 3 : 0)
           + (effect?.pierceBonus ?? 0)
           + (cGear.pierce ?? 0);
-        const counterEvent = { type: 'summon_counter', source: 'summon', target: targetEnemy.id, element: sUnit.element };
+        const counterEvent = { type: 'summon_counter', source: 'summon', target: targetEnemy.id, creature: sUnit.creatureId, element: sUnit.element };
         events.push(counterEvent);
         const result = summonHit(sUnit, targetEnemy, counterDmg, sUnit.element, pierce, id === 'eagle', 'counter');
         Object.assign(counterEvent, result);
@@ -3588,48 +3693,58 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             heal(effect.phoenixCleanseHeal, false, 'summon-phoenix');
           }
 
-        const elem = sUnit.element;
-        if (elem === 'fire') {
-          newBurn.set(targetEnemy.id, (newBurn.get(targetEnemy.id) ?? 0) + 3);
-        } else if (elem === 'akki') {
-          newBurn.set(targetEnemy.id, (newBurn.get(targetEnemy.id) ?? 0) + 5);
-          targetEnemy.healCutUntil = turn + 2;
-        } else if (elem === 'ice') {
-          targetEnemy.chill += 4;
-          if (targetEnemy.wetUntil >= turn) {
-            targetEnemy.freeze = Math.max(targetEnemy.freeze || 0, 1);
-            delete targetEnemy.wetUntil;
-            summary.sequence.push(`❄️ ไอเย็นปะทะเป้าเปียก แช่แข็ง ${ENEMIES[targetEnemy.kind]?.name || targetEnemy.kind} 1 เทิร์น!`);
-          }
-        } else if (elem === 'heman') {
-          targetEnemy.chill += 6;
-          targetEnemy.lastingChill = true;
-          if (targetEnemy.chill >= 6 || targetEnemy.wetUntil >= turn) {
-            targetEnemy.freeze = Math.max(targetEnemy.freeze || 0, 1);
-            summary.sequence.push(`❄️ มหาเหมันต์แช่แข็ง ${ENEMIES[targetEnemy.kind]?.name || targetEnemy.kind} 1 เทิร์น!`);
-          }
-        } else if (elem === 'lightning') {
-          if (targetEnemy.wetUntil >= turn) {
-            chainLightning(targetEnemy, counterDmg + 2, 2);
-          }
-        } else if (elem === 'asani') {
-          chainLightning(targetEnemy, counterDmg, 2);
-        } else if (elem === 'earth') {
-          applyEarthArmorShred(targetEnemy, 1);
-        } else if (elem === 'pathaphi') {
-          applyEarthArmorShred(targetEnemy, 3);
-          if (targetEnemy.armor <= 0) damage(targetEnemy, 8, 'true');
-        } else if (elem === 'water') {
-          targetEnemy.wetUntil = Math.max(targetEnemy.wetUntil ?? 0, turn + 2);
-          heal(2, false, 'water');
-        } else if (elem === 'wari') {
-          targetEnemy.wetUntil = Math.max(targetEnemy.wetUntil ?? 0, turn + 3);
-          heal(5, false, 'water');
-          if (targetEnemy.ward > 0) targetEnemy.ward--;
-        } else if (elem === 'wind') {
-          pushEnemy(targetEnemy, 1, { sourceElement: 'wind' });
+          const elem = sUnit.element;
+          const alreadyChilled = targetEnemy.chill >= 6;
+          const wet = targetEnemy.wetUntil >= turn;
+          if (elem === 'fire') {
+            newBurn.set(targetEnemy.id, (newBurn.get(targetEnemy.id) ?? 0) + 3);
+            events.push({ type: 'status', status: 'burn', target: targetEnemy.id, source: 'summon' });
+          } else if (elem === 'akki') {
+            newBurn.set(targetEnemy.id, (newBurn.get(targetEnemy.id) ?? 0) + 5);
+            events.push({ type: 'status', status: 'burn', target: targetEnemy.id, source: 'summon' });
+            targetEnemy.healCutUntil = turn + 2;
+          } else if (elem === 'ice') {
+            targetEnemy.chill += 4;
+            if (wet) {
+              targetEnemy.freeze = Math.max(targetEnemy.freeze || 0, 1);
+              delete targetEnemy.wetUntil;
+              events.push({ type: 'status', status: 'freeze', target: targetEnemy.id, source: 'summon' });
+              summary.sequence.push(`❄️ ไอเย็นปะทะเป้าเปียก แช่แข็ง ${ENEMIES[targetEnemy.kind]?.name || targetEnemy.kind} 1 เทิร์น!`);
+            } else events.push({ type: 'status', status: 'chill', target: targetEnemy.id, source: 'summon' });
+          } else if (elem === 'heman') {
+            targetEnemy.chill += 6;
+            targetEnemy.lastingChill = true;
+            if (alreadyChilled || wet) {
+              targetEnemy.freeze = Math.max(targetEnemy.freeze || 0, 1);
+              events.push({ type: 'status', status: 'freeze', target: targetEnemy.id, source: 'summon' });
+              summary.sequence.push(`❄️ มหาเหมันต์แช่แข็ง ${ENEMIES[targetEnemy.kind]?.name || targetEnemy.kind} 1 เทิร์น!`);
+            } else events.push({ type: 'status', status: 'chill', target: targetEnemy.id, source: 'summon' });
+          } else if (elem === 'lightning') {
+            if (targetEnemy.wetUntil >= turn) {
+              chainLightning(targetEnemy, counterDmg + 2, 2, undefined, 'lightning');
+            }
+          } else if (elem === 'asani') {
+            chainLightning(targetEnemy, counterDmg, 2);
+          } else if (elem === 'earth') {
+            applyEarthArmorShred(targetEnemy, 1);
+          } else if (elem === 'pathaphi') {
+            applyEarthArmorShred(targetEnemy, 3);
+            if (targetEnemy.armor <= 0) damage(targetEnemy, 8, 'true');
+          } else if (elem === 'water') {
+            targetEnemy.wetUntil = Math.max(targetEnemy.wetUntil ?? 0, turn + 2);
+            events.push({ type: 'status', status: 'wet', target: targetEnemy.id, source: 'summon' });
+            heal(2, false, 'water');
+          } else if (elem === 'wari') {
+            targetEnemy.wetUntil = Math.max(targetEnemy.wetUntil ?? 0, turn + 3);
+            events.push({ type: 'status', status: 'wet', target: targetEnemy.id, source: 'summon' });
+            heal(5, false, 'water');
+            stripSummonTargetWard(targetEnemy, 1);
+          } else if (elem === 'wind') {
+            pushEnemy(targetEnemy, 1, { sourceElement: 'wind' });
           } else if (elem === 'vayu') {
             pushEnemy(targetEnemy, 2, { sourceElement: 'vayu' });
+          } else if (Object.hasOwn(FUSED_ELEMENTS, elem)) {
+            applySummonFusion(targetEnemy, sUnit, elem, counterDmg, 'counter');
           }
         }
         if (totalCounterDealt > 0) {
@@ -3684,7 +3799,14 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           }
         }
         const breakImpact = { summonImpact: { kind: 'counter', grand: Boolean(sUnit.isGrand), element: elem } };
-        if (elem === 'fire') {
+        if (Object.hasOwn(FUSED_ELEMENTS, elem)) {
+          const target = attackerEnemy?.hp > 0 ? attackerEnemy : live()[0];
+          if (target) {
+            const strength = Math.max(4, sUnit.counter);
+            summonHit(sUnit, target, strength, elem, summonElementPierce(elem), false, 'counter');
+            applySummonFusion(target, sUnit, elem, strength, 'counter');
+          }
+        } else if (elem === 'fire') {
           const mainDmg = sUnit.creatureId === 'golem' ? 10 : 8;
           const splashDmg = sUnit.creatureId === 'golem' ? 5 : 4;
           if (attackerEnemy && attackerEnemy.hp > 0) damage(attackerEnemy, mainDmg, 'fire', 0, null, breakImpact);
@@ -3757,7 +3879,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         const taken = Math.min(unit.hp, incoming);
         const overflow = incoming - taken;
         unit.hp -= taken;
-        events.push({ type: 'summon_hit', source: enemy.id, target: 'summon', damage: taken, hpRemaining: unit.hp });
+        events.push({ type: 'summon_hit', source: enemy.id, target: 'summon', creature: unit.creatureId, damage: taken, hpRemaining: unit.hp });
         if (taken > 0 && !unit.countered && enemy.hp > 0) {
           unit.countered = true;
           triggerSummonCounter(unit, enemy);
@@ -3802,7 +3924,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           if (random(state) < dodgeChance) {
             hitSummon = false;
             summon.hasDodged = true;
-            events.push({ type: 'dodge', target: 'summon', source: enemy.id });
+            events.push({ type: 'dodge', target: 'summon', source: enemy.id, creature: summon.creatureId });
             summary.sequence.push(`💨 ${summon.name} พลิ้วกายหลบการโจมตีของ ${attackerBase?.name || enemy.kind} ได้อย่างสมบูรณ์แบบ!`);
           }
         }
@@ -3816,7 +3938,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
 
         if (hitSummon) {
           let summonDmg = incomingAttackAmt;
-          if (summon.element === 'ice') summonDmg = Math.max(1, summonDmg - 1);
+          if (summon.element !== 'heman' && getElementComponents(summon.element).includes('ice')) summonDmg = Math.max(1, summonDmg - 1);
           if (summon.element === 'heman') summonDmg = Math.max(1, summonDmg - 2);
           const cGearDef = gear.summonCreatureBonus[summon.creatureId] ?? {};
           const innateReduction = (summon.creatureId === 'croc' ? 2 : summon.creatureId === 'lion' ? 3 : 0)
@@ -3835,8 +3957,12 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           const dragonPct = summon.creatureId === 'dragon'
             ? Math.max(effect?.dragonReflectPct ?? 0, gear.dragonReflectPct)
             : (effect?.dragonReflectPct ?? 0);
-          const reflect = effect?.golemReflectDmg ?? Math.floor(incomingAttackAmt * dragonPct / 100);
-          summonHit(summon, enemy, reflect, 'physical', enemy.armor, true, 'counter');
+          if (effect?.golemReflectDmg) {
+            summonHit(summon, enemy, effect.golemReflectDmg, 'physical', enemy.armor, true, 'counter');
+          } else if (dragonPct > 0) {
+            const lostHp = Math.min(summon.hp, summonDmg);
+            summonHit(summon, enemy, Math.floor(lostHp * dragonPct / 100), 'physical', 0, false, 'counter');
+          }
           hurtSummon(summon, summonDmg, false);
           absorbed = incomingAttackAmt;
         } else {
@@ -3872,7 +3998,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           let interceptIncoming = gear.aoeInterceptDamageReductionPct > 0
             ? Math.max(1, Math.round(incomingAttackAmt * (100 - gear.aoeInterceptDamageReductionPct) / 100))
             : incomingAttackAmt;
-          if (summon.element === 'ice') interceptIncoming = Math.max(1, interceptIncoming - 1);
+          if (summon.element !== 'heman' && getElementComponents(summon.element).includes('ice')) interceptIncoming = Math.max(1, interceptIncoming - 1);
           if (summon.element === 'heman') interceptIncoming = Math.max(1, interceptIncoming - 2);
           const cGearDef = gear.summonCreatureBonus[summon.creatureId] ?? {};
           const innateReduction = (summon.creatureId === 'croc' ? 2 : summon.creatureId === 'lion' ? 3 : 0)
@@ -4012,11 +4138,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           summary.sequence.push(`👑 Sovereign Soul Aegis (+10 อัญเชิญ)! ดวงจิตสิ่งอัญเชิญสละชีพรับความตายแทนผู้เล่น! (ฟื้นคืนสติที่ 1 HP)`);
         }
       }
+      const summonAbsorbed = hitSummonFrontline ? Math.max(0, absorbed - playerShieldAbsorbed) : 0;
+      summary.blocked += summonAbsorbed;
       const attackEvent = {
         type: 'attack',
         source: enemy.id,
         sourceKind: enemy.kind,
-        ...(hitSummonFrontline ? { target: 'summon', summonAbsorbed: Math.max(0, absorbed - playerShieldAbsorbed) } : {}),
+        ...(hitSummonFrontline ? { target: 'summon', summonAbsorbed } : {}),
         playerAbsorbed: playerShieldAbsorbed,
         amount: actual,
         absorbed,
@@ -4095,7 +4223,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             applyEarthArmorShred(enemy, 2);
             damage(enemy, counterDmg, 'pathaphi');
           }
-          if (effect === 'wari') enemy.chill += 2;
+          if (effect === 'wari') {
+            enemy.chill += 2;
+            heal(4 + elemRank + gear.waterHealBonus + gear.wariHealBonus + gear.healBonus, false, 'water');
+          }
           if (effect === 'magma') leaveMagma(enemy.slot);
           if (effect === 'dust') applyEarthArmorShred(enemy, 1);
           if (effect === 'permafrost' || effect === 'scald') applyEarthArmorShred(enemy, 2);
@@ -4103,7 +4234,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           if (['wind', 'vayu', 'dust', 'heatwave', 'chillgale'].includes(effect)) pushEnemy(enemy, 1, { sourceElement: effect });
           if (effect === 'monsoon') {
             heal(4, false, 'water');
-            for (const target of live()) pushEnemy(target, 1, { sourceElement: 'monsoon' });
+            pushMonsoon();
           }
           if (effect === 'magnet') pullNeighborsToward(enemy);
           if (effect === 'shockstream') shockWetEnemies(enemy);
@@ -4226,6 +4357,8 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
   }
   summary.enemyArmorAfterTurn = Object.fromEntries(enemies.map(enemy => [enemy.id, enemy.armor]));
+  summary.enemyWardAfterTurn = Object.fromEntries(enemies.map(enemy => [enemy.id, enemy.ward]));
+  summary.magmaPuddlesAfterTurn = [...nextMagmaPuddles];
 
   summary.finalEnemyHp = Object.fromEntries(enemies.map(enemy => [enemy.id, enemy.hp]));
   state.stats.turns++;

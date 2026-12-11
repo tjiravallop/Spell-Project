@@ -19,8 +19,7 @@ import { cardFilterControls, applyCardFilters } from './card-filters.js';
 export function renderRewards(state, reveal) {
   $('reward-emblem').innerHTML = icon('book');
   const fInfo = getFloorInfo(state.room, state.rooms.length);
-  $('reward-subtitle').textContent = `ชนะบอสประจำชั้นที่ ${fInfo.floor} ครั้งแรก · เลือกการ์ดคำแบบสุ่ม 1 ใบ${fInfo.floor === 3 ? ' ก่อนเข้าสู่ชั้นที่ 4 (ชั้นพัก)' : fInfo.floor === 5 ? ' เพื่อเปิดผนึกเข้าสู่ด่าน 6–8' : fInfo.floor === 8 ? ' ก่อนเข้าสู่ชั้นที่ 9 (ชั้นพัก)' : fInfo.floor === 13 ? ' ก่อนเข้าสู่ชั้นที่ 14 (ชั้นพัก)' : fInfo.floor === 15 ? ' เพื่อเปิดผนึกเข้าสู่ด่าน 16–18' : fInfo.floor === 18 ? ' ก่อนเข้าสู่ชั้นที่ 19 (ชั้นพัก)' : ''}`;
-  if (fInfo.floor >= 21) $('reward-subtitle').textContent = `ผ่านชั้น ${fInfo.floor} · เลือกการ์ดคำ 1 ใบ`;
+  $('reward-subtitle').textContent = `ผ่านชั้น ${fInfo.floor} · เลือกการ์ดคำ 1 ใบ`;
   const storyBox = $('reward-story');
   const rewardStory = getBossRewardStory(state);
   $('reward-story-details').hidden = !rewardStory;

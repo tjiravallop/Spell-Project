@@ -4140,7 +4140,7 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   assert.equal(hailDryRes.summary.enemyStatus['enemy-0'].chill, 14);
   assert.ok(hailDryRes.state.enemies[0].wetUntil >= 2);
 
-  // 38. monsoon +10: +30 base dmg (48), pushes all (collision 6+10+12=28 true dmg), heals 14 + 12 + 8% MaxHP (8) = 34, chill +3 (+8 stagger) = 11 on pushed, +2 MP refund on collision
+  // 38. monsoon +10 moves the back of the line first and heals 34 HP.
   const monState = battle(['armored', 'armored']);
   monState.enemies[0].slot = 0;
   monState.enemies[1].slot = 1;
@@ -4149,13 +4149,14 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   monState.player.hp = 50;
   monState.player.cardUpgrades = { monsoon: 10 };
   const monRes = cast(monState, 'shot monsoon', 'enemy-0');
-  // enemy-0: (48 - 3 = 45) + 28 collision = 73 -> 77 HP; enemy-1: 28 collision -> 122 HP (then slides 1->2); both wet & chill +11; healed 34; +2 MP refund
-  assert.equal(monRes.summary.enemyHp['enemy-0'], 77);
-  assert.equal(monRes.summary.enemyHp['enemy-1'], 122);
+  // Both enemies move into free slots, so only the spell hit deals damage.
+  assert.equal(monRes.summary.enemyHp['enemy-0'], 105);
+  assert.equal(monRes.summary.enemyHp['enemy-1'], 150);
   assert.equal(monRes.summary.healed, 34);
-  assert.equal(monRes.summary.enemyStatus['enemy-0'].chill, 11);
-  assert.equal(monRes.summary.enemyStatus['enemy-1'].chill, 11);
-  assert.equal(monRes.summary.manaRefunded, 2);
+  assert.equal(monRes.summary.enemyStatus['enemy-0'].chill, 3);
+  assert.equal(monRes.summary.enemyStatus['enemy-1'].chill, 3);
+  assert.equal(monRes.summary.manaRefunded ?? 0, 0);
+  assert.deepEqual(monRes.events.filter(event => event.type === 'push').map(event => event.slot), [2, 1]);
 
   // 39. shockstream +10: +30 base dmg (48), pierce 2+6=8, shocks wet enemies for 10+20+18=48 (including already-wet primary!), +1 MP per wet shocked (up to 3)
   const shockState = battle(['armored', 'armored', 'armored']);

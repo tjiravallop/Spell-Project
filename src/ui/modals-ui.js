@@ -18,14 +18,12 @@ import {
   getCardSecondaryTier,
   getCardSecondaryEffect,
   describeCardUpgradeEffect,
-  isAscensionActive,
+  isAscensionUpgradesActive,
+  getBattleCardUpgradeLevel,
+  getSanctuaryCheckpoints,
+  isSanctuaryFloorUnlocked,
+  battleSpellCost,
   nextExpForLevel,
-  isSanctuaryUnlocked,
-  isSanctuary9Unlocked,
-  isSanctuaryPost10Unlocked,
-  isSanctuary14Unlocked,
-  isSanctuary19Unlocked,
-  isSanctuaryPost20Unlocked,
   GEAR_SLOTS,
   GEAR_SLOT_LABELS,
   GEAR_SLOT_ICONS,
@@ -35,7 +33,7 @@ import {
 } from '../run.js';
 import { icon } from '../icons.js';
 import { MASTER_FORMULAS, canFormPhraseInHand, describeFormulaEffect } from '../combos.js';
-import { $, escape, rarityBadge, rarityClass } from './dom.js';
+import { $, escape, rarityBadge, rarityClass, restLocationLabel } from './dom.js';
 import { renderItemBelt, renderRoomTrack } from './battle-render.js';
 import { cardFilterControls, applyCardFilters } from './card-filters.js';
 import { cardPortrait } from './card-art.js';
@@ -99,7 +97,8 @@ export function createModalsController(ctx) {
     else if (grimoireTab === 'defense') filtered = MASTER_FORMULAS.filter(f => f.group === 'defense');
     else if (grimoireTab === 'summon') filtered = MASTER_FORMULAS.filter(f => f.group === 'summon');
 
-    const inBattle = screen === 'battle' && state?.phase === 'battle' && !busy && state.player.hand.length <= getHandLimit(state.player);
+    const battleActive = screen === 'battle' && state?.phase === 'battle';
+    const inBattle = battleActive && !busy && state.player.hand.length <= getHandLimit(state.player);
     $('grimoire-castable-label').hidden = !inBattle;
     const word = $('grimoire-word-filter').value;
     if (word) filtered = filtered.filter(f => f.phrase.includes(word));
@@ -127,8 +126,9 @@ export function createModalsController(ctx) {
       const discovered = ctx.accountDiscovered.has(f.key);
       const playableNow = castableOnly || inBattle && discovered && Boolean(canFormPhraseInHand(state, f.phrase));
       if (discovered) {
+        const cost = battleActive ? battleSpellCost(state, { ids: f.phrase, spell: f.spell, cost: f.cost }) : f.cost;
         const chips = f.phrase.map(id => `<span class="grimoire-word-pill word-${id}">${icon(id)}<span>${WORDS[id]?.label ?? id}</span></span>`).join('<span class="grimoire-word-arrow" aria-hidden="true">+</span>');
-        return `<article class="grimoire-card is-discovered ${f.kindClass} ${playableNow ? 'is-playable' : ''}"><div class="grimoire-card-head"><span class="grimoire-cat">${f.category}</span><strong class="grimoire-title">${escape(f.expression)}</strong><span class="grimoire-cost">${f.cost} มานา</span></div><div class="grimoire-words">${chips}</div><div class="grimoire-card-foot"><p class="grimoire-desc">${escape(describeFormulaEffect(f))}</p>${playableNow ? `<button type="button" class="secondary-button small-button grimoire-use-btn" data-grimoire-combo="${f.key}">วางลงแท่นร่าย</button>` : ''}</div></article>`;
+        return `<article class="grimoire-card is-discovered ${f.kindClass} ${playableNow ? 'is-playable' : ''}"><div class="grimoire-card-head"><span class="grimoire-cat">${f.category}</span><strong class="grimoire-title">${escape(f.expression)}</strong><span class="grimoire-cost">${cost} มานา</span></div><div class="grimoire-words">${chips}</div><div class="grimoire-card-foot"><p class="grimoire-desc">${escape(describeFormulaEffect(f))}</p>${playableNow ? `<button type="button" class="secondary-button small-button grimoire-use-btn" data-grimoire-combo="${f.key}">วางลงแท่นร่าย</button>` : ''}</div></article>`;
       }
       const maskedChips = f.phrase.map(() => `<span class="grimoire-word-pill is-locked">??</span>`).join('<span class="grimoire-word-arrow" aria-hidden="true">+</span>');
       return `<article class="grimoire-card is-locked ${f.kindClass}"><div class="grimoire-card-head"><span class="grimoire-cat">${f.category}</span><strong class="grimoire-title">สูตรที่ยังไม่ค้นพบ (${f.phrase.length} คำ)</strong><span class="grimoire-cost">${f.cost} มานา</span></div><div class="grimoire-words">${maskedChips}</div><div class="grimoire-card-foot"><p class="grimoire-desc">ต้องเรียงคำ ${f.phrase.length} ใบและกด “ร่ายคาถา” ให้สำเร็จเพื่อบันทึกสูตรนี้</p></div></article>`;
@@ -163,13 +163,10 @@ export function createModalsController(ctx) {
     p.stash ??= [];
     p.blessings ??= [];
     const nextExp = nextExpForLevel(p.level);
-    const sanctOk = isSanctuaryUnlocked(state);
-    const sanctParts = ['ชั้น 4'];
-    if (isSanctuary9Unlocked(state)) sanctParts.push('9');
-    if (isSanctuaryPost10Unlocked(state)) sanctParts.push('หลังบอส 10');
-    if (isSanctuary14Unlocked(state)) sanctParts.push('14');
-    if (isSanctuary19Unlocked(state)) sanctParts.push('19');
-    if (isSanctuaryPost20Unlocked(state)) sanctParts.push('หลังบอส 20');
+    const sanctParts = getSanctuaryCheckpoints(state)
+      .filter(checkpoint => isSanctuaryFloorUnlocked(state, checkpoint))
+      .map(restLocationLabel);
+    const sanctOk = sanctParts.length > 0;
     const sanctListText = sanctParts.join(', ');
     const clearedCount = (state.clearedRooms ?? []).length;
 
@@ -482,10 +479,10 @@ export function createModalsController(ctx) {
     const pState = state ?? ctx.getState?.() ?? null;
     const word = WORDS[wordId];
     if (!word) return;
-    const level = pState ? getCardUpgradeLevel(pState, wordId) : 0;
+    const level = pState ? getBattleCardUpgradeLevel(pState, wordId) : 0;
     const details = getCardDetails(wordId, level);
     const secInfo = getCardSecondaryEffect(wordId, Math.max(CARD_SECONDARY_UNLOCK_LEVEL, level));
-    const hasSec = pState && (hasCardSecondaryUpgrade(pState, wordId) || (isAscensionActive?.(pState) && pState.phase === 'battle'));
+    const hasSec = pState && (hasCardSecondaryUpgrade(pState, wordId) || isAscensionUpgradesActive(pState));
     const secUnlocked = level >= CARD_SECONDARY_UNLOCK_LEVEL || hasSec;
 
     content.innerHTML = `

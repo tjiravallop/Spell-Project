@@ -216,24 +216,23 @@ export const DEFENSE_CANDIDATES = Object.freeze([
   ['shield'],
 ]);
 
+export function getFormulaCategory(spell) {
+  if (spell.form === 'summon') return { category: 'อัญเชิญ', group: 'summon', kindClass: 'combo-summon', catRank: 1 };
+  if (['empower', 'bless', 'ascension', 'timestop'].includes(spell.form)) return { category: 'บัพ', group: 'defense', kindClass: 'combo-shield', catRank: 4 };
+  if (spell.form === 'fill' && spell.resource === 'mana') return { category: 'มานา', group: 'defense', kindClass: 'combo-heal', catRank: 5 };
+  if (spell.form === 'heal' || spell.healing > 0) return { category: 'ฟื้นฟู', group: 'defense', kindClass: 'combo-heal', catRank: 3 };
+  if (spell.type === 'self' && spell.form !== 'detonate') return { category: 'โล่', group: 'defense', kindClass: 'combo-shield', catRank: 2 };
+  return { category: 'โจมตี', group: 'attack', kindClass: 'combo-attack', catRank: 0 };
+}
+
 export const MASTER_FORMULAS = Object.freeze(
   Array.from(getSpellCatalog(), ([key, parsed]) => {
-    const isSummon = parsed.spell?.form === 'summon';
-    const isBuff = ['empower', 'bless', 'ascension', 'timestop'].includes(parsed.spell?.form);
-    const isManaFill = parsed.spell?.form === 'fill' && parsed.spell?.resource === 'mana';
-    const isHeal = parsed.spell?.form === 'heal' || (parsed.spell?.healing ?? 0) > 0;
-    const isDefense = parsed.spell?.type === 'self';
-    const category = isSummon ? 'อัญเชิญ' : isBuff ? 'บัพ' : isManaFill ? 'มานา' : isHeal ? 'ฟื้นฟู' : isDefense ? 'โล่' : 'โจมตี';
-    const group = isSummon ? 'summon' : (isDefense || isHeal ? 'defense' : 'attack');
-    const kindClass = isSummon ? 'combo-summon' : (isHeal || isManaFill ? 'combo-heal' : isDefense ? 'combo-shield' : 'combo-attack');
     return Object.freeze({
       key,
       phrase: parsed.ids,
       expression: parsed.expression,
       cost: parsed.cost,
-      category,
-      group,
-      kindClass,
+      ...getFormulaCategory(parsed.spell),
       spell: parsed.spell,
     });
   }).sort((a, b) => a.phrase.length - b.phrase.length)
@@ -271,19 +270,12 @@ export function computePlayableCombos(state, words = [], discoveredKeys = []) {
   ]);
   const buildEntry = (phrase, parsed) => {
     const key = phrase.join(' ');
-    const isBuff = ['empower', 'bless', 'ascension', 'timestop'].includes(parsed.spell.form);
-    const isManaFill = parsed.spell.form === 'fill' && parsed.spell.resource === 'mana';
-    const isHeal = parsed.spell.form === 'heal' || parsed.spell.healing > 0;
-    const isDefense = parsed.spell.type === 'self';
-    const category = isBuff ? 'บัพ' : isManaFill ? 'มานา' : isHeal ? 'ฟื้นฟู' : isDefense ? 'โล่' : 'โจมตี';
-    const kindClass = isHeal || isManaFill ? 'combo-heal' : isDefense ? 'combo-shield' : 'combo-attack';
     return {
       key,
       phrase,
       expression: parsed.expression,
       cost: parsed.cost,
-      category,
-      kindClass,
+      ...getFormulaCategory(parsed.spell),
       discovered: discoveredSet.has(key),
     };
   };
@@ -331,7 +323,7 @@ export function describeFormulaEffect(formula) {
     const hp = sp.grand ? Math.round((cStats?.baseHp ?? 15) * 1.5) : (cStats?.baseHp ?? 15);
     const counter = sp.grand ? Math.round((cStats?.baseCounter ?? 4) * 1.5) : (cStats?.baseCounter ?? 4);
     const strike = sp.grand ? Math.round((cStats?.baseStrike ?? 12) * 1.5) : (cStats?.baseStrike ?? 12);
-    return `อัญเชิญ ${cName} (ธาตุ${elemName} · ${hp} HP) ยืนแนวหน้ารับดาเมจเดี่ยวแทนผู้เล่น · สวนกลับ ${counter} · เทิร์นหน้าออกหมัดประสาน ${strike} แล้วสลายตัว`;
+    return `อัญเชิญ ${cName} (ธาตุ${elemName} · ${hp} HP) ยืนแนวหน้ารับดาเมจเดี่ยวแทนผู้เล่น · สวนกลับ ${counter} · เทิร์นหน้าออกหมัดประสาน ${strike} แล้วสลายตัว${Object.hasOwn(FUSED_ELEMENTS, sp.element) ? ` · สวนกลับ ตีตาม และแตกสลายใช้ผลธาตุ${elemName}` : ''}`;
   }
   if (sp.form === 'detonate') return `ระเบิดโล่${WORDS[sp.element].label}ที่มีอยู่ โจมตีศัตรูทุกตัว`;
   if (sp.delayed) return `รอดถึงต้นเทิร์นถัดไปเพื่อกางโล่ ${sp.layerHp} หน่วย 1 ชั้น · อยู่สองเทิร์นหลังเริ่มกาง`;
@@ -348,13 +340,13 @@ export function describeFormulaEffect(formula) {
     return `บัพพลังเวทธาตุ${names} +${sp.buffPct}%${sp.buffPierce ? ` และเจาะเกราะ +${sp.buffPierce}` : ''} นาน ${sp.buffTurns} เทิร์น`;
   }
   if (sp.type === 'self') {
-    const parts = [`สร้างโล่ ${sp.layers * (sp.layerHp ?? 6)} หน่วย (${sp.layers} ชั้น)`];
+    const parts = [`สร้างโล่ ${sp.layers * Math.ceil((sp.layerHp ?? 6) * (sp.concentrated ? 1.5 : 1))} หน่วย (${sp.layers} ชั้น)`];
     if (sp.healing > 0) parts.push(`ฟื้น +${sp.healing} HP`);
     if (sp.nextHealing) parts.push(`ฟื้นอีก ${sp.nextHealing} HP ต้นเทิร์นถัดไปถ้ารอด`);
     if (sp.shieldRenewal) parts.push(`เติมโล่ ${sp.shieldRenewal} ต้นเทิร์นถัดไปถ้าโล่ยังอยู่`);
     if (sp.layerEffects) {
       const names = sp.layerEffects.map(elements => elements.map(id => WORDS[id].label).join(' + '));
-      parts.push(names.length === 1 ? `ผสาน ${names[0]} ไว้ในโล่ชั้นเดียว` : `โล่ชั้นแรก ${names[0]} · ชั้นสอง ${names[1]}`);
+      parts.push(names.length === 1 ? `ผสาน ${names[0]} ไว้ในโล่ชั้นเดียว${sp.concentrated ? ' · ความจุ ×1.5' : ''}` : `โล่ชั้นแรก ${names[0]} · ชั้นสอง ${names[1]}`);
     }
     if (sp.layerEffects || ELEMENTS.includes(sp.effect)) parts.push('ตอบโต้ศัตรูทุกครั้งที่ตีโดนชั้นโล่ธาตุ');
     if (sp.effect === 'veil') parts.push('ม่านแตกกันส่วนล้นเพิ่มได้อีก 8');
@@ -371,15 +363,15 @@ export function describeFormulaEffect(formula) {
   const formMap = {
     shot: sp.shellBlast ? 'ยิงกระสุนหัวระเบิด' : 'ยิงกระสุน',
     spear: 'หอกแทงทะลุ 2 ช่อง (เป้าหน้า 80% + ตัวหลังติดกัน 50%)',
-    axe: 'ขวานจามเป้าเดียวด้วยพลัง 80% · ข้ามเกราะ · ม่านกันได้',
-    chakram: 'กรงจักรเจาะเป้าเดี่ยวรุนแรง 180% (ไม่กระจายออกนอก)',
+    axe: 'ขวานจามเป้าเดียวด้วยพลัง 90% · ข้ามเกราะ · ม่านกันได้',
+    chakram: 'กรงจักรเจาะเป้าเดี่ยวรุนแรง 155% (ไม่กระจายออกนอก)',
     beam: 'ลำแสงทะลุแถวและม่าน',
-    wave: 'คลื่นกวาดศัตรูทุกตัว',
+    wave: 'คลื่นกวาดศัตรูทุกตัวด้วยพลัง 60% ต่อระลอก',
     blast: sp.blastShot
       ? `ระเบิดตรงเป้า (รัศมี ${sp.grand ? 2 : 1} ช่อง) ก่อนยิงกระสุนเสริม 60%`
       : `ระเบิดตรงเป้า · ช่องอื่นในรัศมี ${sp.grand ? 2 : 1} ช่องรับครึ่งพลัง · ม่านกันแยกเป้า`,
-    storm: sp.elements.length ? 'พลังธาตุ 150% ใส่เป้าหลัก และ 75% ใส่ช่องข้าง' : 'พลัง 12 ใส่เป้าหลัก และ 6 ใส่ช่องข้าง',
-    meteor: 'อุกกาบาตสุ่มตก 3 ครั้ง · เป้าหลัก 24 / กระจายช่องข้าง 12 (ข้ามม่าน)',
+    storm: sp.elements?.length ? 'พลังธาตุ 150% ใส่เป้าหลัก และ 75% ใส่ช่องข้าง' : 'พลัง 12 ใส่เป้าหลัก และ 6 ใส่ช่องข้าง',
+    meteor: `อุกกาบาตสุ่มตก ${3 * (sp.shots ?? 1)} ลูก (ชุดละ 3) · ต่อลูก เป้าหลัก 24 / กระจายช่องข้าง 12 · ข้ามม่าน`,
     blackhole: 'หลุมดำดูดศัตรูรวมจุดกลาง (ชนกันกระแทก 100 ทับซ้อนได้) · ยุบตัวเทิร์นหน้า 300 / 150 (ข้ามม่านและเกราะ)',
   };
   const parts = [formMap[sp.form] ?? 'โจมตีเวท'];
@@ -388,12 +380,11 @@ export function describeFormulaEffect(formula) {
     if (['earth', 'water', 'wind'].includes(id) || Object.hasOwn(SECOND_TIER_ELEMENTS, id) || Object.hasOwn(FUSED_ELEMENTS, id)) parts.push(WORDS[id].description);
   }
   if (sp.form === 'storm' && sp.elements?.length === 2) parts.push('เฉลี่ยพลังสองธาตุและใช้ผลทั้งคู่');
-  else if (sp.elements?.length === 2) parts.push(`ผสาน ${sp.elements.map(id => WORDS[id].label).join(' + ')} ในการโจมตีครั้งเดียว`);
+  else if (sp.elements?.length === 2) parts.push(`ผสาน ${sp.elements.map(id => WORDS[id].label).join(' + ')} ในการโจมตีครั้งเดียว${sp.elements[0] === sp.elements[1] ? ' · พลัง ×1.5' : ''}`);
   if (sp.secondElement) parts.push(`ครั้งแรกธาตุ${WORDS[sp.elements[0]].label} · ครั้งที่สองธาตุ${WORDS[sp.secondElement].label}`);
-  if (sp.barrage) parts.push(sp.form === 'meteor' ? 'กระหน่ำสุ่มตก 15 ลูก (5 ชุด)' : 'กระหน่ำปล่อยพลัง 5 ครั้งต่อเนื่อง');
+  if (sp.barrage && sp.form !== 'meteor') parts.push('กระหน่ำปล่อยพลัง 5 ครั้งต่อเนื่อง');
   if (sp.stormPair) parts.push('พายุระลอกสองที่ 60% ของระลอกแรก');
   if (sp.blastPair) parts.push(sp.grand ? 'ระเบิดซ้ำที่เดิมที่ 60% ของระลอกแรก' : 'ระเบิดสองครั้งที่จุดเดียว');
-  if (sp.meteorPair) parts.push('อุกกาบาตสุ่มตก 6 ลูก (2 ชุด)');
   if (sp.wavePair) parts.push('คลื่นกวาดสนามสองระลอก');
   if (sp.waveBlast) parts.push('ระเบิดครึ่งพลังใส่จุดกระทบและช่องข้าง');
   if (sp.stormBlast) parts.push('เป้าหลักจุดระเบิดครึ่งพลังในรัศมี 2 ช่อง');
@@ -404,9 +395,9 @@ export function describeFormulaEffect(formula) {
   else if (sp.grand && sp.form === 'axe') parts.push('แรงโจมตี ×1.5 เป้าเดียว');
   else if (sp.grand && ['blast', 'meteor', 'blackhole'].includes(sp.form)) parts.push('แรงโจมตี ×1.5');
   else if (sp.grand) parts.push('แรงโจมตี ×1.5 · กระจายครึ่งพลังไปช่องข้าง');
-  if (sp.shots > 1 && !sp.meteorPair && !sp.barrage) parts.push(sp.form === 'beam' ? 'ลำแสงสองครั้ง' : sp.form === 'chakram' ? 'กรงจักรสองครั้ง' : sp.form === 'spear' ? 'พุ่งหอกสองครั้ง' : sp.blastShot ? 'ระเบิดและยิงซ้ำสองครั้ง' : `${sp.shots} ลูกต่อเนื่อง`);
+  if (sp.shots > 1 && !sp.meteorPair && !sp.barrage) parts.push(sp.form === 'beam' ? 'ลำแสงสองครั้ง' : sp.form === 'chakram' ? 'กรงจักรสองครั้ง' : sp.form === 'spear' ? 'พุ่งหอกสองครั้ง' : sp.form === 'axe' ? 'จามขวานสองครั้ง' : sp.blastShot ? 'ระเบิดและยิงซ้ำสองครั้ง' : `${sp.shots} ลูกต่อเนื่อง`);
   if (formula.phrase.includes('large')) parts.push('แรงเวท ×1.5');
-  if (sp.blasts) parts.push('ระเบิดกระจายช่องข้างเคียง');
+  if (sp.blasts) parts.push(`ระเบิดกระจายช่องข้างเคียง ${sp.blasts} ครั้ง`);
   if (sp.shellBlast) parts.push('ระเบิดรัศมี 1 ช่องเพิ่ม 60% (แรงกว่าระเบิดเดี่ยวและโดนทุกตัวในรัศมี)');
   if (sp.pierce) parts.push(`เจาะทะลุเกราะ +${sp.pierce}`);
   if (sp.push) {
@@ -417,6 +408,6 @@ export function describeFormulaEffect(formula) {
   }
   if (sp.pull) parts.push('ดึงเป้าเข้าหา 1 ช่องถ้าช่องว่าง');
   if (sp.burn) parts.push('เผาไหม้ต่อเนื่อง');
-  if (sp.freeze) parts.push('แช่แข็งข้ามเทิร์น');
+  if (sp.freeze) parts.push('แช่แข็ง · ข้ามการโจมตีครั้งถัดไป');
   return parts.join(' · ');
 }

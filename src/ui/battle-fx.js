@@ -2,8 +2,8 @@ import { WORDS, elementFamily, ELEMENT_ICONS, ELEMENT_LABELS } from '../words.js
 import { shieldProtection } from '../shields.js';
 import { ETERNITY_PHASE_HP, ETERNITY_FIRST_FORM_HP, eternityHealth, ENEMIES, RELIC_DRAFT_CATALOG, getMaxMana } from '../run.js';
 import { damageLabel, fizzleLabel, getSummonBounds, wardLabel } from '../render.js';
-import { $, queueFxClassRestart, upperCheckpoint, checkpointFloor } from './dom.js';
-import { renderSummonCardHtml, positionSummonCard } from './battle-render.js';
+import { $, queueFxClassRestart, restLocationLabel } from './dom.js';
+import { renderSummonCardHtml, positionSummonCard, getSummonCardHost, EMPTY_SUMMON_PANEL } from './battle-render.js';
 
 export const CAMERA_SHAKE_CLASSES = [
   'camera-shake-damage',
@@ -224,11 +224,12 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
   let animProtection = null;
 
   function syncAnimatedSummonCard(fxClass = null) {
-    const list = $('enemy-list');
+    const list = getSummonCardHost();
     if (!list || typeof list.querySelector !== 'function') return;
     const existing = list.querySelector('.summon-card');
     if (!animSummon) {
       existing?.remove();
+      if (list.id === 'summon-panel') list.innerHTML = EMPTY_SUMMON_PANEL;
       return;
     }
     if (!existing) {
@@ -249,12 +250,14 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         golemV2: Boolean(getBattlefield?.()?.summonVisuals?.golemV2),
         sizeV2: Boolean(getBattlefield?.()?.summonVisuals?.sizeV2),
       });
-      if (typeof list.insertAdjacentHTML === 'function') {
+      if (list.id === 'summon-panel') {
+        list.innerHTML = html || EMPTY_SUMMON_PANEL;
+      } else if (typeof list.insertAdjacentHTML === 'function') {
         list.insertAdjacentHTML('afterbegin', html);
       } else {
         list.innerHTML = html + (list.innerHTML ?? '');
       }
-      positionSummonCard(list);
+      if (list.id !== 'summon-panel') positionSummonCard(list);
       const created = list.querySelector('.summon-card');
       if (created) {
         created.classList.toggle('dead', !(animSummon.hp > 0));
@@ -679,7 +682,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         status.textContent = event.label ?? 'บอสพักโจมตี';
         break;
       case 'brace':
-        status.textContent = 'โล่ยืนหยัด · กันเพิ่ม 6';
+        status.textContent = `โล่ยืนหยัด · กันเพิ่ม ${event.amount}`;
         pulsePlayerHud('shield');
         pulseElementalOverlay('brace', 16, 66);
         break;
@@ -834,21 +837,24 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         }
         break;
       }
+      case 'armory-phase':
       case 'boss-phase': {
+        const sourceKind = event.type === 'armory-phase' ? 'eternity_armory_god' : event.sourceKind;
         if (event.eternity) {
           animEternityPhase = event.eternity.phase;
           renderEternityMeter(event.eternity);
           queueFxClassRestart($('eternity-meter'), ['is-shifting'], 'is-shifting');
         }
         audio.play('discover');
-        triggerCameraScreenShake('boss-ultimate', event.sourceKind ?? 'abyssal_cthulhu');
-        const phaseTheme = (event.sourceKind === 'eternity_overlord' || event.sourceKind === 'eternity_reborn' || event.sourceKind === 'eternity_armory_god')
+        triggerCameraScreenShake('boss-ultimate', sourceKind ?? 'abyssal_cthulhu');
+        const phaseTheme = (['eternity_overlord', 'eternity_reborn', 'eternity_armory_god'].includes(sourceKind))
           ? (event.eternity?.phase === 2 || event.phase === 2 ? 'ice' : 'grand')
-          : (event.sourceKind === 'nether_dread_lord' || event.sourceKind === 'nether_forge_overlord')
+          : (['nether_dread_lord', 'nether_forge_overlord'].includes(sourceKind))
             ? 'death'
             : 'water';
         pulseElementalOverlay(phaseTheme, 65, 58, { grand: true, withVignette: true });
-        status.textContent = event.label ?? '🐙 ร่างจริงของบอสปรากฏตัว!';
+        status.textContent = event.label ?? (event.type === 'armory-phase'
+          ? `คลังศาสตรานิรันดร์เข้าสู่เฟส ${event.phase}` : 'ร่างจริงของบอสปรากฏตัว!');
         break;
       }
       case 'mirror-reflect':
@@ -935,19 +941,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         if (isSpecialBoss) {
           triggerCameraScreenShake('boss-heavy', sourceKind);
           pulseBossUltimateImpact(sourceKind, 'charge', event.source);
-          status.textContent = sourceKind === 'eternity_reborn'
-            ? '✨ มหาเทพจุตินิรันดร์รวบรวมดาราจักรดับสูญ · เตรียมซัดซูเปอร์โนวา 188 ดาเมจ!'
-            : sourceKind === 'eternity_overlord'
-              ? '🌌 มหาเทพอนันตกาลรวบรวมพลังงานกาลอวกาศ · เตรียมปลดปล่อยคลื่นทำลาย 152 ดาเมจ!'
-              : sourceKind === 'nether_dread_lord'
-                ? '💀 จอมอสูรนรกานต์รวบรวมเปลวเพลิงนรกานต์ · เตรียมซัด 128 ดาเมจ!'
-                : sourceKind === 'abyssal_cthulhu'
-                  ? '🌊 มหาเทพอสูรแห่งห้วงบาดาลรวบรวมคลื่นห้วงบาดาล · เตรียมซัดสึนามิ 108 ดาเมจ!'
-                  : sourceKind === 'tempest_archon'
-                    ? '⚡ จ้าวพายุรวมประจุอสุนี · เตรียมฟาดมหาพิพากษา 20 ดาเมจ!'
-                    : sourceKind === 'ember_overlord'
-                      ? '🔥 จ้าวอัคคีหลอมแก่นเพลิง · เตรียมฟาดมหาประลัย 16 ดาเมจ!'
-                      : (event.label ?? 'ศัตรูกำลังชาร์จ');
+          status.textContent = event.label ?? 'ศัตรูกำลังชาร์จ';
         } else {
           triggerCameraScreenShake('tremor');
           status.textContent = event.label ?? 'ศัตรูกำลังชาร์จ';
@@ -963,17 +957,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         status.textContent = fizzleLabel(event.cost);
         break;
       case 'fall':
-        status.textContent = upperCheckpoint(event.targetFloor)
-          ? `พ่ายแพ้ · กลับจุดพักหลังบอส ${checkpointFloor(event.targetFloor)}`
-          : event.targetFloor === 19
-            ? 'พ่ายแพ้บอสชั้น 20 · ร่วงกลับจุดพักชั้น 19'
-            : event.targetFloor === 14
-              ? 'พ่ายแพ้ในชั้น 15–18 · ร่วงกลับจุดพักชั้น 14 (เริ่ม 15-1 ใหม่)'
-              : event.targetFloor === 'post10'
-                ? 'พ่ายแพ้ในชั้น 11–13 · ร่วงกลับจุดพักหลังบอส 10 (เริ่ม 11-1 ใหม่)'
-                : event.targetFloor === 9
-                  ? 'พ่ายแพ้บอสชั้น 10 · ร่วงกลับจุดพักชั้น 9'
-                  : 'พ่ายแพ้ในชั้น 5–8 · ร่วงกลับจุดพักชั้น 4 (เริ่ม 5-1 ใหม่)';
+        status.textContent = `พ่ายแพ้ · กลับ${restLocationLabel(event.targetFloor)}`;
         break;
       case 'summon':
       case 'summon_invoke': {
@@ -990,7 +974,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
           strike: event.strike ?? 0,
           aoeIntercept: Boolean(event.aoeIntercept),
         };
-        const existingCard = $('enemy-list')?.querySelector?.('.summon-card');
+        const existingCard = getSummonCardHost()?.querySelector?.('.summon-card');
         existingCard?.remove();
         syncAnimatedSummonCard('enemy-targeted-pulse');
         pulseSpellSlotsElem(event.element ?? 'shield');

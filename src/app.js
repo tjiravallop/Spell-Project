@@ -10,7 +10,6 @@ import {
   SHOP_ITEMS,
   RELIC_DRAFT_CATALOG,
   getEquippedRelics,
-  getGearEquipmentSignature,
   equipRelic,
   unequipRelic,
   getCardUpgradeLevel,
@@ -58,7 +57,7 @@ import {
   getGearDuplicateReward,
   ENEMIES,
 } from './run.js';
-import { simulateTurn, estimateWordCost } from './combat.js';
+import { simulateTurn, estimateWordCost, openingBlock } from './combat.js';
 import { setupCloudSave } from './cloud-save.js';
 import { loadRun, saveRun, loadSettings, storeSettings, tutorialSeen, completeTutorial } from './save.js';
 import { Battlefield, fizzleLabel } from './render.js';
@@ -237,6 +236,7 @@ function unlockAchievement(id) {
   }
 }
 const simCache = new Map();
+let battleCacheGeneration = 0;
 let comboCache = { sig: '', combos: null };
 let workerReqId = 0;
 let combatWorker = null;
@@ -267,19 +267,15 @@ try {
 } catch { /* Fallback to main-thread memoized simulation if Worker is blocked */ }
 
 function getBattleSignature(s = state) {
-  if (!s || !s.player) return '';
-  const p = s.player;
-  const sh = JSON.stringify(p.shield);
-  const en = JSON.stringify(s.enemies);
-  const cleared = (s.clearedRooms ?? []).join(',');
-  const upg = Object.entries(p.cardUpgrades ?? {}).map(([k, v]) => `${k}:${v}`).join(',');
-  const sec = Object.keys(p.cardSecondaryUpgrades ?? {}).filter(k => p.cardSecondaryUpgrades[k]).join(',');
-  const rel = getEquippedRelics(p).join(',');
-  const gearSig = getGearEquipmentSignature(p);
-  const bls = (p.blessings ?? []).join(',');
-  const riftKey = s.rift ? `${s.rift.type ?? 'card'}:${s.rift.tier}:${s.rift.stage}:${s.rift.instability ? 1 : 0}` : '';
-  const replayKey = s.replayReturn ? `${s.replayReturn.sanctuaryFloor}:${s.replayReturn.room}` : '';
-  return `${s.seed}|${s.room}|${riftKey}|${replayKey}|${s.turn}|${s.rng}|${s.handRng}|${p.hp}|${p.maxHp}|${p.mana}|${p.maxMana}|${p.level ?? 1}|${p.exp ?? 0}|${p.gold ?? 0}|${cleared}|${upg}|${sec}|${rel}|${gearSig}|${bls}|${p.hand.join(',')}|${sh}|${en}|${s.magmaPuddles?.join(',') ?? ''}|${s.blackhole?.slot ?? ''}:${s.blackhole?.power ?? ''}|${Boolean(s.deathSpent)}`;
+  if (!s?.player) return '';
+  // A cached turn includes the complete next state, including progression and rewards.
+  return `${battleCacheGeneration}|${JSON.stringify(s)}`;
+}
+
+function resetBattleCaches() {
+  battleCacheGeneration++;
+  simCache.clear();
+  comboCache = { sig: '', combos: null };
 }
 
 function getSimCacheKey(sig, spellInput, t1, t2, allowFizzle) {
@@ -351,6 +347,10 @@ function syncDiscoveredFromState() {
 
 function isFormulaDiscovered(key) {
   return Boolean(state?.stats?.discovered?.includes(key) || accountDiscovered.has(key));
+}
+
+function canChooseSecondTarget(parsed, knownSpell) {
+  return knownSpell && parsed?.ok && parsed.spell.shots === 2 && parsed.spell.form !== 'meteor';
 }
 
 function isKnownValidSpell(wordIds = words) {
@@ -521,6 +521,7 @@ function choosePlayer(seed = null, tutorial = null) {
 
 function startRun({ seed, tutorial, appearance }) {
   const value = seed || Array.from(crypto.getRandomValues(new Uint32Array(1)), x => x.toString(16).toUpperCase().padStart(8, '0'))[0];
+  resetBattleCaches();
   state = createRun(value, tutorial ?? !tutorialSeen(), collection);
   state.player.appearance = appearance;
   equipped = [...state.player.words];
@@ -550,6 +551,7 @@ function requestNew(seed = null) {
 function restore() {
   loaded = loadRun();
   if (!loaded.state) { toast(loaded.error || 'ยังไม่มีเซฟ'); return; }
+  resetBattleCaches();
   state = loaded.state;
   equipped = [...state.player.words];
   secondTargetId = null;
@@ -719,8 +721,9 @@ function renderBattle() {
   } else if (!selectable.some(enemy => enemy.id === targetId)) {
     targetId = selectable[0]?.id ?? null;
   }
-  if (!selectable.some(enemy => enemy.id === secondTargetId)) secondTargetId = null;
-  $('second-target-label').hidden = !knownSpell || !parsed.ok || parsed.spell.shots !== 2 || parsed.spell.form === 'meteor';
+  const hasSecondTarget = canChooseSecondTarget(parsed, knownSpell);
+  if (!hasSecondTarget || !selectable.some(enemy => enemy.id === secondTargetId)) secondTargetId = null;
+  $('second-target-label').hidden = !hasSecondTarget;
   const secondSelect = $('second-target');
   secondSelect.innerHTML = '<option value="">ใช้เป้าหมายแรก</option>' + selectable.map(enemy => `<option value="${enemy.id}">${ENEMY_LABEL(enemy)} · ช่อง ${enemy.slot + 1}</option>`).join('');
   secondSelect.value = secondTargetId ?? '';
@@ -750,8 +753,7 @@ function renderBattle() {
   $('remove-word').disabled = busy || selectedSlot === null || selectedSlot >= words.length;
   $('clear-spell').disabled = busy || !words.length;
   $('guard-button').disabled = busy || p.hand.length > handLimit;
-  const guardBonus = getEquippedRelics(p).filter(id => id === 'worldloom_50' || id === 'gaia_emblem_80').length * 3;
-  $('guard-button').title = `ใช้ 0 มานา กันความเสียหาย ${3 + guardBonus}`;
+  $('guard-button').title = `ใช้ 0 มานา กันความเสียหาย ${openingBlock(p, state.turn, true)}`;
   for (const id of ['map-open', 'log-open', 'guide-open', 'inventory-open', 'combos-open']) $(id).disabled = busy;
   $('settings-open').disabled = busy;
   $('animation-controls').hidden = !busy;
@@ -878,7 +880,8 @@ const battleFx = createBattleFxController({
 function commit(guard = false) {
   if (busy || !state || state.phase !== 'battle') return;
   const parsed = guard ? null : parseSpell(words, state.player.words);
-  const result = getCachedSimulation(state, guard ? 'guard' : words, targetId, secondTargetId ?? targetId, { allowFizzle: true });
+  const secondTarget = !guard && canChooseSecondTarget(parsed, isKnownValidSpell(words)) ? secondTargetId : null;
+  const result = getCachedSimulation(state, guard ? 'guard' : words, targetId, secondTarget ?? targetId, { allowFizzle: true });
   if (!result.ok) { toast(result.error); return; }
   const phraseLabel = guard ? 'ป้องกันพื้นฐาน' : words.map(id => WORDS[id]?.label ?? id).join(' ');
   let newlyDiscovered = false;

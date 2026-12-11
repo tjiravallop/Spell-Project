@@ -2,12 +2,12 @@ import { cardPortrait, compactCardIllustration } from './card-art.js';
 import { WORDS, RARITIES, CREATURE_WORDS, elementFamily, getCardCapabilityBadge } from '../words.js';
 import {
   UPPER_RESTS,
+  getBattleCardUpgradeLevel,
   getCardUpgradeLevel,
   hasCardSecondaryUpgrade,
   getCardSecondaryEffect,
   describeCardUpgradeEffect,
-  isAscensionActive,
-  MAX_CARD_UPGRADE,
+  isAscensionUpgradesActive,
 } from '../run.js';
 import { icon } from '../icons.js';
 
@@ -92,8 +92,8 @@ export function rarityBadge(word) {
 
 export function playingCardFace(state, id, { headerRight = '', footerSub = '', bodyExtra = '', battle = false, showInspector = true } = {}) {
   const word = WORDS[id];
-  const ascended = battle && isAscensionActive(state);
-  const upgLv = ascended ? MAX_CARD_UPGRADE : getCardUpgradeLevel(state, id);
+  const ascended = battle && isAscensionUpgradesActive(state);
+  const upgLv = battle ? getBattleCardUpgradeLevel(state, id) : getCardUpgradeLevel(state, id);
   const hasSec = ascended || hasCardSecondaryUpgrade(state, id);
   const secEffect = hasSec ? getCardSecondaryEffect(id, Math.max(7, upgLv)) : null;
   const upgTags = [];
