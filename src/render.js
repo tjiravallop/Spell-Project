@@ -1,3 +1,4 @@
+import { drawFreezePrison, drawStatusVfx } from './art/status-vfx.js';
 import { RELIC_TILE_SIZE } from './art/relic-sprites.js';
 import { blessingElements, drawBlessStatus, drawBuffApplication, drawCastGlyph, drawEmpoweredRelease, empoweredElements } from './player-cast-vfx.js';
 import { drawBlastImpact, usesBlastImpact } from './blast-impact-vfx.js';
@@ -22,7 +23,7 @@ import { prepareSummonInvokeV2, drawSummonInvokeBodyV2, drawSummonInvokeLayerV2 
 import { ATTACK_PROFILES, drawSummonAttackAnatomy, mapSummonAttackMark, prepareSummonAttackPose, summonAttackDelivery, summonAttackFxProgress } from './summon-attack-v2.js';
 import { mapSummonIdleMark, prepareSummonIdlePose } from './summon-idle-v2.js';
 import { drawSummonReactionFx, mapSummonReactionMark, prepareSummonReactionPose, summonReactionKind } from './summon-reaction-v2.js';
-import { drawSummonCombatV2 } from './summon-combat-v2.js';
+import { drawSummonCombatV2, drawSummonElementAccents } from './summon-combat-v2.js';
 import { ENEMY_ATTACK_ART, ENEMY_ATTACK_CONTACT, enemyAttackMotion } from './enemy-attack-art.js';
 import {
   drawReviewedEnemyVfx, drawReviewedSummonVfx, getReviewedEnemyAttack, getReviewedEnemyCharge,
@@ -453,7 +454,9 @@ export class Battlefield {
         ? (action ? 200 : 110)
         : summonAttack ? (eventSummon.isGrand ? 1500 : 1100) : (action ? 520 : 260) + wardHold + ultBonus;
       const buffVfxTime = event.type === 'buff' && event.castGlyph ? 560 : null;
-      this.duration += Math.round((buffVfxTime ?? approvedSpellVfxTime(event) ?? baseStep) / speed);
+      const statusVfxTime = !this.settings.reducedMotion && event.type === 'status'
+        && ['burn', 'wet', 'chill', 'freeze'].includes(event.status) ? 380 : null;
+      this.duration += Math.round((buffVfxTime ?? statusVfxTime ?? approvedSpellVfxTime(event) ?? baseStep) / speed);
       if (event.type === 'summon_invoke') {
         scheduledSummon = { creatureId: event.creature, isGrand: Boolean(event.isGrand) };
       } else if (['summon_break', 'summon_depart', 'phoenix_revive', 'cheat_death'].includes(event.type)) {
@@ -552,6 +555,16 @@ export class Battlefield {
         : (this.state?.eternityPhase ?? 1);
     let lastBrokenPillarId = null;
     const curWards = Object.fromEntries(enemies.map(e => [e.id, e.ward]));
+    const frozen = new Map(enemies.filter(e => e.freeze > 0).map(e => [e.id, e.freeze]));
+    const recordFreeze = event => {
+      if (event.type === 'status' && event.status === 'freeze') {
+        frozen.set(event.target, Math.max(1, frozen.get(event.target) ?? 0));
+      } else if (event.type === 'frozen') {
+        const remaining = (frozen.get(event.source) ?? 1) - 1;
+        if (remaining) frozen.set(event.source, remaining);
+        else frozen.delete(event.source);
+      }
+    };
     const oldPuddles = new Set(this.state?.magmaPuddles);
     const newPuddles = new Set();
     let oldBlackhole = this.state?.blackhole;
@@ -567,6 +580,7 @@ export class Battlefield {
         dead: new Set(curDead),
         protection: curProtection,
         wards: { ...curWards },
+        frozen: new Map(frozen),
         puddles: new Set([...oldPuddles, ...newPuddles]),
         blackholes: new Map([oldBlackhole, newBlackhole].filter(Boolean).map(well => [well.slot, well])),
         summon: curSummon ? { ...curSummon } : null,
@@ -580,6 +594,7 @@ export class Battlefield {
       const start = this.eventStart(i);
       const contact = start + this.eventContactDelay(i);
       for (const ev of frame.waveEvents ?? [frame]) {
+        recordFreeze(ev);
         if (ev.type === 'projectile' && ev.form === 'spear' && ev.pierceHit) {
           const duration = this.eventEnds[i] - start;
           const frontIdx = enemies.findIndex(enemy => enemy.id === ev.target);
@@ -703,7 +718,10 @@ export class Battlefield {
           for (const { damage, statuses, arrival } of ev.hits) {
             const at = frame.waveEvents ? contact : start + duration * arrival;
             this.contacts.push({ event: damage, at, index: i });
-            for (const status of statuses) this.contacts.push({ event: status, at, index: i });
+            for (const status of statuses) {
+              recordFreeze(status);
+              this.contacts.push({ event: status, at, index: i });
+            }
             if (damage.killed) {
               curDead.add(damage.target);
               deathStartMs[damage.target] = at;
@@ -2216,7 +2234,17 @@ export class Battlefield {
       const deathStart = this.deathStartMs?.[enemy.id];
       const deathFrame = playing && deathStart !== undefined ? Math.max(0, Math.min(3, Math.floor((elapsed - deathStart) / 260 * 4))) : 3;
 
-      const v2Bob = (this.settings.reducedMotion || isFloor90V2) ? 0 : [0, -1, 0, 1][frame % 4];
+      const matchingStatus = (event?.target ?? event?.source) === enemy.id
+        ? (event.type === 'status' ? event.status : event.type === 'frozen' ? 'freeze' : event.statusTick)
+        : null;
+      const freezeCount = snap ? (snap.frozen.get(enemy.id) ?? 0) : (enemy.freeze ?? 0);
+      const snapFreezeContact = blastLanded && blastHit.statuses.some(status => status.status === 'freeze')
+        ? blastHit.arrival
+        : impact && event?.waveEvents?.some(status => status.target === enemy.id && status.type === 'status' && status.status === 'freeze')
+          ? contactDelay / segment
+          : null;
+      const isFrozen = !gone && (freezeCount > 0 || matchingStatus === 'freeze' || snapFreezeContact !== null);
+      const v2Bob = (this.settings.reducedMotion || isFloor90V2 || isFrozen) ? 0 : [0, -1, 0, 1][frame % 4];
       const v2Metrics = this.getEnemyVisualMetrics(enemy, movingX + lunge, 146, v2Bob);
 
       if (!gone && this.target === enemy.id) {
@@ -2362,7 +2390,9 @@ export class Battlefield {
       this._bossConductivityProgress = conductivityActive ? Math.max(0, Math.min(0.999, progress)) : null;
       const awakeningActive = enemy.kind === 'abyssal_cthulhu' && !gone && event?.type === 'boss-phase' && event.sourceKind === 'abyssal_cthulhu';
       this._bossAwakeningProgress = awakeningActive ? Math.max(0, Math.min(0.999, fraction)) : null;
-      this.sprite(enemy.kind, spriteX, 146 + (motion?.y ?? 0), gone ? deathFrame : frame, pose, hurt ? hurtElement : null, artProgress, alternateArt, bossAnimContext);
+      this.sprite(enemy.kind, spriteX, 146 + (motion?.y ?? 0), gone ? deathFrame : isFrozen ? 0 : frame,
+        isFrozen ? 'idle' : pose, hurt ? hurtElement : null, isFrozen ? 0 : artProgress, alternateArt,
+        isFrozen && bossAnimContext ? { ...bossAnimContext, now: 0 } : bossAnimContext, isFrozen ? 0 : now);
       this._bossAwakeningProgress = null;
       this._bossConductivityProgress = null;
       this._bossArmor = null;
@@ -2444,37 +2474,31 @@ export class Battlefield {
         }
       }
 
-      if (!gone && enemy.chill) {
-        const cxBase = v2Metrics ? v2Metrics.ward.centerX : x;
-        const cyBase = v2Metrics ? v2Metrics.ward.bottom - 8 : 138;
-        for (let i = 0; i < 3; i++) {
-          const sx = cxBase - 12 + i * 12;
-          const sy = cyBase - ((Math.floor(now / 150) + i * 3) % 10);
-          this.pixelDiamond(sx, sy, 2, C[27], C[9]);
-        }
-      }
-      if (!gone && enemy.freeze) {
-        g.save();
-        g.globalAlpha = 0.35;
-        g.fillStyle = C[27];
-        g.fillRect(x - 13, 118, 26, 28);
-        g.fillRect(x - 10, 112, 20, 6);
-        g.fillRect(x - 6, 108, 12, 4);
-        g.globalAlpha = 0.85;
-        g.fillStyle = C[9];
-        g.fillRect(x - 13, 118, 2, 28); g.fillRect(x + 11, 118, 2, 28);
-        g.fillRect(x - 10, 112, 20, 2); g.fillRect(x - 6, 108, 12, 2);
-        this.pixelDiamond(x - 6, 122, 2, C[9], C[27]);
-        this.pixelDiamond(x + 6, 132, 2, C[9], C[27]);
-        g.restore();
-      }
-      if (!gone && enemy.burn) {
-        for (let i = 0; i < 4; i++) {
-          const fx = x - 10 + i * 7;
-          const fh = 5 + ((frame + i) % 3) * 3;
-          g.fillStyle = C[19]; g.fillRect(fx - 1, 146 - fh, 4, fh);
-          g.fillStyle = C[30]; g.fillRect(fx, 146 - fh + 1, 2, fh - 1);
-          g.fillStyle = C[31]; g.fillRect(fx, 144 - fh - ((frame + i) % 4), 2, 2);
+      if (isFrozen) {
+        const profile = this.enemyArtV2 ? getEnemyV2Profile(enemy.kind) : null;
+        const halfWidth = (profile?.width ?? 32) / 2;
+        const baseline = 146 + (motion?.y ?? 0);
+        const bounds = v2Metrics ?? {
+          left: spriteX - halfWidth, right: spriteX + halfWidth,
+          top: baseline - (profile?.height ?? 32), bottom: baseline,
+        };
+        const starting = matchingStatus === 'freeze' && event.type === 'status' && !freezeCount;
+        const thawing = matchingStatus === 'freeze' && event.type === 'frozen' && freezeCount <= 1;
+        const freezeProgress = starting || thawing ? progress
+          : snapFreezeContact !== null && !freezeCount
+            ? (progress - snapFreezeContact) / Math.max(.05, 1 - snapFreezeContact)
+            : 1;
+        drawFreezePrison(g, bounds, freezeProgress, now, this.settings.reducedMotion, thawing);
+      } else if (!gone) {
+        for (const [kind, active, period] of [
+          ['burn', enemy.burn > 0, 760],
+          ['wet', enemy.wetUntil >= this.state.turn, 980],
+          ['chill', enemy.chill > 0, 1400],
+        ]) {
+          if (active && matchingStatus !== kind) {
+            drawStatusVfx(g, v2Metrics?.ground.x ?? spriteX, 126, kind, ((now + index * 157) % period) / period,
+              this.settings.reducedMotion, true);
+          }
         }
       }
       if (!gone && charging) reviewedCharge = drawReviewedEnemyVfx(g, getReviewedEnemyCharge(enemy.kind, event.specialBoss, this.state.rift?.type === 'gear'), {
@@ -3426,7 +3450,7 @@ export class Battlefield {
           const chest = this.getEnemyVisualMetrics(statusEnemy, x, 146, 0)?.chest;
           const sx = chest?.x ?? x;
           const sy = chest?.y ?? 126;
-          this.drawStatusBurstVfx(sx, sy, statusKind, fraction);
+          if (statusKind !== 'freeze') this.drawStatusBurstVfx(sx, sy, statusKind, fraction);
           const lift = this.settings.reducedMotion ? 0 : Math.round(fraction * 10);
           const { core, primary } = ELEMENT_IMPACT[element];
           this.drawFloatingPopup(sx, (chest ? Math.max(20, sy - 32) : 94) - lift, label, core, primary);
@@ -3716,11 +3740,18 @@ export class Battlefield {
     const delivery = pose?.delivery ?? summonAttackDelivery(activeSummon.creatureId);
     const anchorX = pose?.sourceX ?? Math.min(attackX - 22, bounds.left + Math.round(bounds.width * .86) + lunge);
     const anchorY = pose?.sourceY ?? bounds.top + Math.round(bounds.height * .55);
+    const contact = counter ? .32 : .43;
+    const impactY = pose?.targetY ?? attackY;
     if (reviewedId && (event.amount > 0 || event.blocked) && drawReviewedSummonVfx(this.ctx, reviewedId, {
-      source: [anchorX, anchorY], target: [wardStopX ?? attackX, pose?.targetY ?? attackY],
-      progress: t, reducedMotion: this.settings.reducedMotion, delivery,
-      contact: counter ? .32 : .43, grand: bounds.isGrand,
-    })) return true;
+      source: [anchorX, anchorY], target: [wardStopX ?? attackX, impactY],
+      progress: t, reducedMotion: this.settings.reducedMotion, delivery, contact, grand: bounds.isGrand,
+      tint: event.blocked ? undefined : ELEMENT_IMPACT[element]?.primary,
+    })) {
+      if (!event.blocked && !this.settings.reducedMotion && t >= contact) {
+        drawSummonElementAccents(this.ctx, element, attackX, impactY, (t - contact) / (1 - contact));
+      }
+      return true;
+    }
     if (pose) {
       drawSummonAttackAnatomy(this.ctx, pose, {
         blocked: Boolean(event.blocked), damaging: event.amount > 0, palette, wardStopX,
@@ -5573,74 +5604,7 @@ export class Battlefield {
   }
 
   drawStatusBurstVfx(x, y, kind, fraction) {
-    const g = this.ctx;
-    const reduced = Boolean(this.settings.reducedMotion);
-    const t = reduced ? .25 : fraction;
-    const base = Math.min(145, y + 18);
-    const rect = (left, top, width, height, color) => {
-      g.fillStyle = color;
-      g.fillRect(Math.round(left), Math.round(top), width, height);
-    };
-    g.save();
-    g.globalAlpha *= reduced ? .88 : (1 - t) ** .8;
-
-    if (kind === 'burn') {
-      const { primary, secondary, rim, core } = ELEMENT_IMPACT.fire;
-      // Small tongues stay on the actor while ash and embers lift away.
-      for (const [index, dx] of [-12, -5, 4, 11].entries()) {
-        const lean = index % 2 === 0 ? -1 : 1;
-        const bottom = Math.min(base, y + 11 + (index % 3) * 3);
-        const height = Math.round((8 + (index % 3) * 4) * (1 - .62 * t));
-        for (let row = 0; row < height; row++) {
-          const width = Math.max(1, 5 - Math.floor(row / 2));
-          const left = x + dx + lean * Math.floor(row / 3) - Math.floor(width / 2);
-          rect(left, bottom - row, width, 1, row > height * .65 ? secondary : primary);
-          if (width >= 3) rect(left + 1, bottom - row, width - 2, 1, row < 3 ? core : rim);
-        }
-      }
-      if (!reduced) {
-        for (let i = 0; i < 9; i++) {
-          const drift = Math.sin(i * 2.4 + t * 4) * (2 + t * 5);
-          const emberX = x + (i - 4) * 3 + drift;
-          const emberY = y + 7 - (i % 3) * 5 - t * (11 + i * 1.7);
-          rect(emberX, emberY, i % 3 === 0 ? 2 : 1, i % 2 + 1, i % 3 === 1 ? rim : secondary);
-        }
-      }
-    } else if (kind === 'wet') {
-      const { secondary, primary, rim, core } = ELEMENT_IMPACT.water;
-      this.pixelEllipse(x, base, Math.round(9 + t * 12), 3, secondary, false);
-      for (let i = 0; i < 7; i++) {
-        const offset = i - 3;
-        const dx = x + offset * (3 + t * 3);
-        const dy = y - (3 - Math.abs(offset)) * 3 - 19 * t + 37 * t * t;
-        rect(dx, dy, 1, 3, rim);
-        rect(dx - 1, dy + 2, 3, 2, primary);
-        rect(dx, dy + 2, 1, 1, core);
-      }
-    } else if (kind === 'chill' || kind === 'freeze') {
-      const { secondary, primary, rim, core } = ELEMENT_IMPACT.ice;
-      if (kind === 'freeze') {
-        // Crystal facets grow up from the ground around the actor.
-        for (const [dx, fullHeight, lean] of [[-15, 23, -1], [-10, 34, 1], [11, 31, -1], [16, 19, 1]]) {
-          const height = Math.round(fullHeight * Math.min(1, .42 + t * 3));
-          for (let row = 0; row < height; row++) {
-            const width = Math.max(1, Math.round(7 * (1 - (row / height) ** 2)));
-            const left = x + dx + lean * Math.floor(row / 5) - Math.floor(width / 2);
-            rect(left, base - row, width, 1, secondary);
-            if (width > 2) rect(left + 1, base - row, width - 2, 1, primary);
-            rect(left + Math.floor(width / 2), base - row, 1, 1, row % 4 < 2 ? core : rim);
-          }
-        }
-      } else {
-        // Chill is a dusting of frost, leaving the large crystal silhouette for freeze.
-        for (let i = 0; i < 7; i++) {
-          const dx = x + Math.round(Math.cos(i * 2.4) * (9 + t * 7));
-          const dy = y + Math.sin(i * 2.4) * 9 + t * 8;
-          this.pixelDiamond(dx, dy, i % 3 === 0 ? 3 : 2, rim, core);
-        }
-      }
-    }
-    g.restore();
+    drawStatusVfx(this.ctx, x, y, kind, fraction, this.settings.reducedMotion);
   }
 
   drawDamagePopup(x, fraction, event, color, labelLift = 0, baseY = 96) {

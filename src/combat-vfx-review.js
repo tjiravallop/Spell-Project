@@ -124,25 +124,17 @@ const creatureAttacks = {
   snake: 4, slime: 5, bat: 6, turtle: 7, boar: 11, skeleton: 12, golem: 13, siren: 14,
   sprite: 15, hydra: 16, behemoth: 17, dragon: 19, phoenix: 20,
 };
-const fusedAttacks = {
-  fire: 21, akki: 22, ice: 23, heman: 24, lightning: 25, asani: 26, earth: 27,
-  pathaphi: 28, water: 29, wari: 30, wind: 31, vayu: 32, magma: 33, mudmire: 34,
-  dust: 35, permafrost: 36, magnet: 37, mist: 38, hail: 39, monsoon: 40, shockstream: 41,
-  thunderstorm: 42, heatwave: 43, chillgale: 44, plasma: 45, scald: 46, frostvolt: 47,
-};
 const restoredStrikes = new Set(['frog', 'hornet', 'spider', 'eagle', 'kraken']);
 const reactionFx = { heavy: 55, air: 56, soft: 57, guard: 58, agile: 59 };
 const breakFx = { skeleton: 63, turtle: 64, sprite: 65 };
 
 export function getReviewedSummonAttack(summon, event) {
-  const element = summon.element ?? event.element;
-  const infused = fusedAttacks[element];
-  if (!infused && restoredStrikes.has(summon.creatureId) && event.type === 'summon_strike') return undefined;
+  if (restoredStrikes.has(summon.creatureId) && event.type === 'summon_strike') return undefined;
   if (event.blocked) return 50;
   if (event.type === 'summon_counter') return 49;
   if (event.relay) return 54;
   if (summon.isGrand) return 48;
-  return infused ?? creatureAttacks[summon.creatureId];
+  return creatureAttacks[summon.creatureId];
 }
 
 export function getReviewedSummonReaction(kind, creature) {
@@ -156,11 +148,44 @@ export function getReviewedSummonBreak(creature, element) {
   return breakFx[creature] ?? (element === 'fire' ? 61 : element === 'ice' ? 62 : 60);
 }
 
-export function drawReviewedSummonVfx(ctx, id, { source, target, progress, reducedMotion, delivery, contact = .43, grand = false, ground = 146 }) {
+const tintedSummonSprites = new Map();
+
+function summonImpactSprite(id, tint) {
+  const rect = summonSprites[id][0];
+  if (!tint || !/^#[0-9a-f]{6}$/i.test(tint)) return [summonAtlas, rect];
+  const key = `${id}:${tint}`;
+  if (tintedSummonSprites.has(key)) return tintedSummonSprites.get(key);
+  const [x, y, width, height] = rect;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(summonAtlas, x, y, width, height, 0, 0, width, height);
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const color = [1, 3, 5].map(offset => parseInt(tint.slice(offset, offset + 2), 16));
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    if (!pixels.data[i + 3]) continue;
+    const [red, green, blue] = pixels.data.subarray(i, i + 3);
+    const lightness = .4 * Math.max(red, green, blue) + .6 * (.2126 * red + .7152 * green + .0722 * blue);
+    const level = lightness / 255;
+    for (let channel = 0; channel < 3; channel++) {
+      const value = level < .72
+        ? mix(18, color[channel], level / .72)
+        : mix(color[channel], 255, .75 * (level - .72) / .28);
+      pixels.data[i + channel] = Math.round(value);
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const sprite = [canvas, [0, 0, width, height]];
+  tintedSummonSprites.set(key, sprite);
+  return sprite;
+}
+
+export function drawReviewedSummonVfx(ctx, id, { source, target, progress, reducedMotion, delivery, contact = .43, grand = false, ground = 146, tint }) {
   if (!summonSprites[id] || !ready(summonAtlas) || reducedMotion) return false;
   const t = clamp(progress);
   const local = !delivery;
-  const floor = id === 14 || id === 22 || delivery === 'ground';
+  const floor = id === 14 || delivery === 'ground';
   const melee = delivery === 'melee' && !floor;
   const tether = delivery === 'tether';
   // Render the original creature approach independently, then place the new hit at its contact point.
@@ -186,7 +211,8 @@ export function drawReviewedSummonVfx(ctx, id, { source, target, progress, reduc
       ctx.fillRect(Math.round(mix(sx, x, p)), Math.round(mix(sy, y, p) - Math.sin(p * Math.PI) * 5), 2, 2);
     }
   }
-  stamp(ctx, summonAtlas, summonSprites[id][0], x, y, size, size * .86, fade, floor);
+  const [image, rect] = summonImpactSprite(id, tint);
+  stamp(ctx, image, rect, x, y, size, size * .86, fade, floor);
   ctx.restore();
   return true;
 }

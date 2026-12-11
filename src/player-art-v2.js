@@ -1,6 +1,6 @@
 // Spell Foundry — E8 R1. Hand-authored indexed procedural pixel art.
 // No image assets are used by this module. 48x44 native workspace, foot pivot [19,38].
-import { DEFAULT_APPEARANCE, isPlayerAppearance, PLAYER_OUTFIT_COLORS } from './player-appearance.js';
+import { DEFAULT_APPEARANCE, isPlayerAppearance, ORIGINAL_OUTFIT_COLOR, PLAYER_OUTFIT_COLORS } from './player-appearance.js';
 
 const C = Object.freeze({ink:'#141c1c',deep:'#202a29',s0:'#263a32',s1:'#3d5540',s2:'#5a7651',s3:'#87a16a',s4:'#b3c48a',g0:'#59462d',g1:'#a88845',g2:'#e2c078',g3:'#fff0b0',skin0:'#704735',skin1:'#bd8863',skin2:'#e9bc8c',boot:'#372c2a',bootL:'#72533b',wood:'#654b35',woodL:'#b08b5c',gem0:'#235e65',gem1:'#4fa99b',gem2:'#a4ead6',gem3:'#e7fff0',scarf:'#a16c3e'});
 const W=48,H=44, PX=19,PY=38;
@@ -103,7 +103,7 @@ function resolve(pose,time,progress,reduced,style){let kind=FRAMES[pose]?pose:'i
 export function drawPlayerV2(ctx,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1,appearance=DEFAULT_APPEARANCE}={}){
  if(pose==='dead')return false;
  const { style, color } = isPlayerAppearance(appearance) ? appearance : DEFAULT_APPEARANCE;
- const shades = PLAYER_OUTFIT_COLORS[color].shades;
+ const shades = PLAYER_OUTFIT_COLORS[color === 'original' ? ORIGINAL_OUTFIT_COLOR[style] : color].shades;
  const f=resolve(pose,time,progress,reducedMotion,style),left=Math.round(x-PX*scale),top=Math.round(baseline-PY*scale);
  for(let y=0;y<H;y++){const row=f.grid[y];for(let i=0;i<W;){let k=row[i],j=i+1;while(j<W&&row[j]===k)j++;if(k){ctx.fillStyle=k[0]==='s' && k.length===2 ? shades[Number(k[1])] : C[k];const x0=Math.round(left+i*scale),x1=Math.round(left+j*scale),y0=Math.round(top+y*scale),y1=Math.round(top+(y+1)*scale);if(x1>x0&&y1>y0)ctx.fillRect(x0,y0,x1-x0,y1-y0);}i=j;}}
  return {staffX:Math.round(left+f.staff.x*scale),staffY:Math.round(top+f.staff.y*scale)};

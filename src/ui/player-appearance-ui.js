@@ -14,7 +14,7 @@ export function setupPlayerAppearance(onStart) {
   colors.innerHTML = Object.entries(PLAYER_OUTFIT_COLORS).map(([id, { label, shades }]) => `
     <label class="player-color-choice" title="${label}">
       <input type="radio" name="color" value="${id}" aria-label="${label}" required>
-      <span aria-hidden="true" style="--outfit-swatch:${shades[2]}"></span>
+      <span aria-hidden="true" style="--outfit-swatch:${id === 'original' ? 'linear-gradient(135deg, #547459 20%, #bc814d 49%, #795891 80%)' : shades[2]}"></span>
     </label>`).join('');
 
   const getSelection = () => ({ style: form.elements.style.value, color: form.elements.color.value });
@@ -23,7 +23,7 @@ export function setupPlayerAppearance(onStart) {
     document.getElementById('selected-outfit-color').textContent = PLAYER_OUTFIT_COLORS[color].label;
     for (const input of styles.querySelectorAll('input')) {
       const canvas = input.nextElementSibling.querySelector('canvas');
-      drawPlayerPortrait(canvas.getContext('2d'), input.value, color);
+      drawPlayerPortrait(canvas.getContext('2d'), input.value, color).catch(error => console.error('Player portrait', input.value, error));
     }
   }
 
@@ -43,7 +43,7 @@ export function setupPlayerAppearance(onStart) {
 
   return ({ seed = null, tutorial = null, appearance } = {}) => {
     startOptions = { seed, tutorial };
-    const selection = isPlayerAppearance(appearance) ? appearance : DEFAULT_APPEARANCE;
+    const selection = isPlayerAppearance(appearance) ? appearance : { ...DEFAULT_APPEARANCE, color: 'original' };
     form.elements.style.value = selection.style;
     form.elements.color.value = selection.color;
     renderPreviews();

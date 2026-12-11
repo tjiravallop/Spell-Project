@@ -81,6 +81,13 @@
         164
       ]
     },
+    {
+      "id": "player-portraits",
+      "source": "assets/player-portraits/",
+      "provenance": "Full-resolution cutouts and hand-selected cloth masks from the five concept portraits in dev/player-appearance-references, painted into the picker on HTML Canvas.",
+      "size": [460, 504]
+    },
+    { "id": "word-card-icons", "files": ["src/art/word-card-icons.js", "src/art/word-card-pixels.js"], "source": "64 spell illustrations drawn on HTML Canvas from reference artwork in dev/word-card-redraw/references", "size": [40, 40] },
     { "id": "item-icons", "files": ["assets/item-icons.png"], "source": "178 individual 48×48 icons drawn on HTML Canvas from the item references in dev/item-redraw", "size": [768, 576] },
     { "id": "shop-sprites", "files": ["assets/shop-sprites.png"], "source": "Original 16×16 pixel sprites drawn for the sanctuary shop", "size": [128, 32] },
     {
@@ -99,6 +106,11 @@
       "id": "reviewed-combat-vfx",
       "source": "assets/combat-vfx/",
       "provenance": "OpenAI ImageGen concept artwork adapted into transparent pixel sprites for the game Canvas."
+    },
+    {
+      "id": "battle-status-vfx",
+      "source": "src/art/status-vfx.js",
+      "provenance": "Animated Canvas status effects based on the reference images in dev/status-vfx/, including an animated translucent freeze prison."
     },
     {
       "id": "tower-enemy-variants",

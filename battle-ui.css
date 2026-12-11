@@ -3022,3 +3022,11 @@ body[data-combat-speed="3"] :is(.enemy-shake, .player-shake, .slash-fx, .cast-fx
   }
 }
 
+
+.compact-card-illustration {
+  display: block;
+  width: 94%;
+  height: 94%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}

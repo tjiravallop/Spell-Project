@@ -133,6 +133,27 @@ function wave(g,x,y,r,p,d=1){shape(g,[[x-d*r,y+r*.4],[x-d*r*.55,y-r*.3],[x-d*r*.
 function cloud(g,x,y,r,p){for(let i=0;i<4;i++){let w=r*(.5+.22*i),h=r*(.35+.06*(i%2));box(g,x-w/2+(i-1.5)*r*.34,y-h/2+(i%2)*r*.12,w,h,p.dark);box(g,x-w/3+(i-1.5)*r*.34,y-h*.5,w*.7,h*.42,p.mid);}}
 function particle(g,x,y,r,p,kind){switch(kind){case 'rock':case 'metal':rock(g,x,y,r,p);break;case 'shard':shard(g,x,y,r,p);break;case 'wave':case 'blob':diamond(g,x,y,r,p.hot);box(g,x,y-r,1,r,p.core);break;case 'cloud':cloud(g,x,y,r*2,p);break;case 'dust':case 'cut':seg(g,x-r*2,y+1,x+r,y-1,p.light);break;case 'bolt':seg(g,x-r,y-r,x,y,p.hot);seg(g,x,y,x+r,y-r,p.core);break;case 'flame':flame(g,x,y,r,r*3,p,-r);break;default:diamond(g,x,y,r,p.mid);box(g,x,y,1,1,p.core);}}
 
+export function drawSummonElementAccents(g, element, x, y, progress) {
+  const profile = SUMMON_COMBAT_PROFILES[element];
+  const palette = AURA_PROFILES[element];
+  if (!profile || !palette || progress < 0 || progress >= 1) return;
+  g.save();
+  g.globalAlpha *= (1 - progress) * .85;
+  for (let i = 0; i < 7; i++) {
+    const angle = i * 2.4;
+    const distance = 12 + progress * (9 + i % 3);
+    const px = x + Math.cos(angle) * distance;
+    const py = y + Math.sin(angle) * distance * .65 - progress * 5;
+    if (profile[0] === 'flame') {
+      seg(g, px, py, px + 1, py - 2, palette.hot);
+      if (i % 3 === 0) box(g, px + 1, py - 2, 1, 1, palette.core);
+    } else {
+      particle(g, px, py, i % 3 === 0 ? 2 : 1, palette, profile[0]);
+    }
+  }
+  g.restore();
+}
+
 const SUMMON_CONTACT = Object.freeze({
   bite: 'bite', dog: 'bite', croc: 'bite', snake: 'fangs', rat: 'bite',
   swipe: 'claw', bear: 'claw', lion: 'claw', gargoyle: 'claw', dive: 'talon',
@@ -328,7 +349,9 @@ export function drawSummonCombatV2(g,{element,sourceX,sourceY,targetX,targetY=12
    }
    if(contactStyle){
      drawSummonContact(g, contactStyle, tx, ty, r, p, dir, q, groundY);
-     g.restore();return true;
+     g.restore();
+     drawSummonElementAccents(g, element, tx, ty, q);
+     return true;
    }
    const floor=groundY-1, z=(v)=>v*s;
    const plume=(num=3)=>{for(let i=0;i<num;i++){const off=(i-(num-1)/2)*rr*.59;flame(g,tx+off,ty+rr*.9,rr*.46,rr*(1.45+.5*rnd(base+i))*grow,p,off*.4);}};

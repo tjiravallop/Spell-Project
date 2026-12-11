@@ -2402,10 +2402,23 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (wet || enemy.chill > 0 || fusion === 'hail') {
         enemy.freeze = Math.max(enemy.freeze ?? 0, 1);
         delete enemy.wetUntil;
-        events.push({ type: 'status', status: 'freeze', target: enemy.id });
+        events.push({ type: 'status', status: 'freeze', target: enemy.id, source: 'summon' });
         onEnemyFrozen(enemy);
       }
-    } else applyMoisture(enemy, [fusion]);
+    } else {
+      const before = live().map(target => ({ target, wetUntil: target.wetUntil ?? 0, chill: target.chill ?? 0 }));
+      const start = events.length;
+      applyMoisture(enemy, [fusion]);
+      const announced = events.slice(start).filter(event => event.type === 'status');
+      for (const event of announced) event.source = 'summon';
+      for (const { target, wetUntil, chill } of before) {
+        for (const [status, changed] of [['wet', (target.wetUntil ?? 0) > wetUntil], ['chill', (target.chill ?? 0) > chill]]) {
+          if (changed && !announced.some(event => event.target === target.id && event.status === status)) {
+            events.push({ type: 'status', status, target: target.id, source: 'summon' });
+          }
+        }
+      }
+    }
     if (['shockstream', 'frostvolt', 'thunderstorm'].includes(fusion)) {
       const neighbor = live().find(other => other.id !== enemy.id && Math.abs(other.slot - enemy.slot) === 1);
       if (neighbor) summonHit(unit, neighbor, Math.ceil(strength / 2), fusion, 2);
@@ -2459,7 +2472,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       if (titan && enemy.hp > 0) {
         applyEarthArmorShred(enemy, ENEMIES[enemy.kind].armor + enemy.armor);
         summonStuns.add(enemy.id);
-        events.push({ type: 'status', status: 'freeze', target: enemy.id });
+        events.push({ type: 'status', status: 'freeze', target: enemy.id, source: 'summon' });
       } else if (id === 'bear' || id === 'golem') applyEarthArmorShred(enemy, 2);
       if (id === 'golem' && gear.golemAoeShred > 0) {
         for (const other of live()) applyEarthArmorShred(other, gear.golemAoeShred);

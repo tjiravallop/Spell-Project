@@ -1,4 +1,4 @@
-import { cardPortrait } from './card-art.js';
+import { cardPortrait, compactCardIllustration } from './card-art.js';
 import { WORDS, RARITIES, CREATURE_WORDS, elementFamily, getCardCapabilityBadge } from '../words.js';
 import {
   UPPER_RESTS,
@@ -104,7 +104,7 @@ export function playingCardFace(state, id, { headerRight = '', footerSub = '', b
   const infoBtn = showInspector ? `<span class="card-info-trigger" role="button" tabindex="0" data-card-detail="${id}" aria-label="ดูรายละเอียดการ์ด ${escape(word.label)}" title="ดูรายละเอียด">ℹ</span>` : '';
   const cornerRight = `<span class="card-corner-actions">${infoBtn}${headerRight}</span>`;
   const portrait = battle ? '' : cardPortrait(id, upgLv);
-  const art = portrait || `<span class="card-art-ring" aria-hidden="true"></span><span class="card-emblem">${icon(id)}</span>`;
+  const art = portrait || (battle && compactCardIllustration(id)) || `<span class="card-art-ring" aria-hidden="true"></span><span class="card-emblem">${icon(id)}</span>`;
   return `<span class="playing-card-inner ${upgLv > 0 || hasSec ? 'is-upgraded-card' : ''}"><span class="card-corner card-corner-top"><span class="corner-index"><span class="corner-icon">${icon(id)}</span><span class="corner-name">${word.label}${upgLv > 0 ? ` +${upgLv}` : ''}</span></span>${cornerRight}</span><span class="card-art-frame${portrait ? ' has-card-portrait' : ''}">${art}</span><span class="card-nameplate"><strong class="card-title">${word.label}${upgLv > 0 ? ` <em class="card-plus">+${upgLv}</em>` : ''}</strong>${capBadge}${rarityBadge(word)}${upgRow}${footerSub}</span>${bodyExtra}<span class="card-corner card-corner-bottom" aria-hidden="true"><span class="corner-index"><span class="corner-icon">${icon(id)}</span><span class="corner-name">${word.label}</span></span></span></span>`;
 }
 
