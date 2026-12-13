@@ -1319,7 +1319,27 @@
 
 
 /* Spell desk and practice room */
-#practice { width: min(602px, calc(100vw - 18px)); }
+#practice {
+  inset: 0; margin: auto; width: min(1060px, calc(100vw - 18px));
+  height: min(720px, calc(100dvh - 20px)); max-height: calc(100dvh - 20px);
+}
+#practice::backdrop { background: #090716c9; }
+#practice .sheet-panel { display: grid; grid-template-columns: 1.15fr 1fr; align-items: start; gap: 14px; }
+.lab-arena, .lab-controls { min-width: 0; }
+#lab-canvas { width: 100%; image-rendering: pixelated; display: block; border: 2px ridge #b58860; }
+#lab-hp { padding: 7px; margin: 0; color: #ffe3ad; background: #100e1c; text-align: center; }
+#practice[aria-busy=true] :is(#lab-slots,#lab-bank,#lab-clear) { pointer-events:none; opacity:.55; }
+@media(min-width:861px) {
+  .lab-arena { position: sticky; top: 0; }
+  #practice #lab-bank { max-height: 220px; }
+}
+@media(max-width:860px) {
+  #practice { width: min(540px, calc(100vw - 12px)); height: calc(100dvh - 12px); padding: 8px; }
+  #practice .sheet-panel { display: block; }
+  #practice .lab-target { padding: 4px; gap: 4px; font-size: 12px; }
+  #practice #lab-slots { min-height: 85px; padding-block: 10px; }
+  #practice #lab-hp { font-size: 12px; }
+}
 #tome-editor, #practice .sheet-panel {
   background: #21172a; border: 1px solid #9c704a; padding: 10px;
   color: #f4dfc5; font-size: 14px;
@@ -1361,12 +1381,10 @@
 #desk-place[hidden] { display: none; }
 #desk-place:disabled { opacity: .7; }
 .lab-target {
-  display: grid; grid-template-columns: 35% minmax(0,1fr); gap: 8px; align-items: center; padding: 8px 10px;
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(78px,auto); gap: 8px; align-items: center; padding: 8px 10px;
   background: linear-gradient(90deg,#180c2333,#190e26ec 48%), url("assets/armory.webp") center / cover;
 }
-.lab-target canvas { width: 100%; max-height: 125px; object-fit: contain; image-rendering: pixelated; }
-.lab-target p { margin: 5px 0; }
-#lab-search, #lab-enemy { width: 100%; color: #ffe9cc; min-height: 42px; padding: 6px; border: 1px solid #bc8d57; background: #201728; }
+#lab-search, #lab-enemy, #lab-level { min-width: 0; width: 100%; color: #ffe9cc; min-height: 42px; padding: 6px; border: 1px solid #bc8d57; background: #201728; }
 #lab-result { font-size: 13px; margin: 6px 0; color: #abe3cb; }
 #tools-tome .grimoire-card { background: linear-gradient(145deg,#37213c,#21182e); border: 1px solid #99704e; }
 #bestiary-list .bestiary-card.is-discovered { background: #241a31; border: 1px solid #9f7155; }

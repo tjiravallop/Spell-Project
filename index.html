@@ -457,14 +457,17 @@
       <form method="dialog"><button class="icon-button" aria-label="กลับสมุดคาถา">×</button></form>
     </div>
     <div class="sheet-panel">
-      <div class="lab-target">
-        <canvas width="144" height="128" aria-hidden="true"></canvas>
-        <div>
+      <div class="lab-arena">
+        <div class="lab-target">
           <label for="lab-enemy">เป้าซ้อม</label>
           <select id="lab-enemy"></select>
-          <p id="lab-hp"></p>
+          <label for="lab-level">ตีบวก</label>
+          <select id="lab-level"><option value="">ตามเซฟ</option></select>
         </div>
+        <canvas id="lab-canvas" width="320" height="180" role="img" aria-label="จำลองการต่อสู้ด้วยคาถาที่เลือก"></canvas>
+        <p id="lab-hp"></p>
       </div>
+      <div class="lab-controls">
       <div id="lab-slots" class="spell-pages"></div>
       <div id="lab-preview" role="status"></div>
       <div class="desk-controls">
@@ -475,6 +478,7 @@
       <p id="lab-result" aria-live="polite">ทดลองได้ฟรี ใช้คำซ้ำได้ · ผลการซ้อมแยกจากเซฟหลัก</p>
       <input type="search" id="lab-search" aria-label="ค้นหาคำเวท" placeholder="ค้นหาคำเวททุกใบ">
       <div id="lab-bank"></div>
+      </div>
     </div>
   </dialog>
   <dialog id="battle-tools" class="game-sheet" aria-labelledby="tools-title">

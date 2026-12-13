@@ -1,5 +1,5 @@
 import { WORDS, START_WORDS, parseSpell, getSpellCatalog } from '../words.js';
-import { ENEMIES, createRun, createEnemy, battleSpellCost } from '../run.js';
+import { ENEMIES, createRun, createEnemy, battleSpellCost, MAX_CARD_UPGRADE } from '../run.js';
 import { simulateTurn } from '../combat.js';
 import { canFormPhraseInHand, describeFormulaEffect } from '../combos.js';
 import { compactCardIllustration, cardPortrait } from './card-art.js';
@@ -16,13 +16,17 @@ export function loadFavorites() {
   return new Set();
 }
 
-export function practiceBattle(kind, player) {
+export function practiceBattle(kind, player, level = null) {
   const trial = createRun('spell-practice');
   if (player) {
     const { cardUpgrades, cardSecondaryUpgrades, gearInventory, equippedGear, blessings, relics, equippedRelics } = player;
-    Object.assign(trial.player, structuredClone({ cardUpgrades, cardSecondaryUpgrades, gearInventory, equippedGear, blessings, relics, equippedRelics }));
+    Object.assign(trial.player, structuredClone({ appearance: player.appearance, cardUpgrades, cardSecondaryUpgrades, gearInventory, equippedGear, blessings, relics, equippedRelics }));
   }
-  trial.player.words = allWords;
+  if (Number.isInteger(level) && level >= 0 && level <= MAX_CARD_UPGRADE) {
+    trial.player.cardUpgrades = Object.fromEntries(allWords.map(id => [id, level]));
+    trial.player.cardSecondaryUpgrades = {};
+  }
+  trial.player.words = [...allWords];
   trial.player.maxMana = 100;
   trial.player.maxHp = Math.max(player?.maxHp ?? 36, 100);
   trial.player.hp = trial.player.maxHp;
@@ -47,13 +51,28 @@ function rune(id) {
   return `${compactCardIllustration(id) || cardPortrait(id)}<span>${escape(WORDS[id].label)}</span>`;
 }
 
-export function createSpellDesk({ getState, getScreen, getWords, favorites, refresh, drawPortrait, settings }) {
+export function createSpellDesk({ getState, getScreen, getWords, favorites, refresh, createArena, combatVisuals, settings }) {
   const lab = $('practice');
   let sequence = [];
   let trial;
   let preview;
   let selected = -1;
   let lastBattle;
+  let arena;
+  let pending;
+  let timer;
+
+  function stopPlayback() {
+    clearTimeout(timer);
+    arena?.stop();
+    pending = null;
+    lab.removeAttribute('aria-busy');
+    $('lab-cast').textContent = 'ทดลองร่าย';
+  }
+
+  function showArena() {
+    arena.set(trial, trial.enemies.find(e => e.hp > 0)?.id);
+  }
 
   function renderBank(name, ids) {
     $(name + '-bank').innerHTML = ids.map(id =>
@@ -115,9 +134,10 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
   }
 
   function resetLab() {
-    const kind = $('lab-enemy').value;
-    trial = practiceBattle(kind, getState()?.player);
-    drawPortrait(lab.querySelector('canvas'), kind);
+    stopPlayback();
+    const level = $('lab-level').value;
+    trial = practiceBattle($('lab-enemy').value, getState()?.player, level === '' ? null : Number(level));
+    showArena();
     $('lab-result').textContent = 'ทดลองได้ฟรี ใช้คำซ้ำได้ · ผลการซ้อมแยกจากเซฟหลัก';
     previewFormula();
   }
@@ -127,31 +147,53 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
     renderBank('lab', allWords.filter(id => id.includes(query) || WORDS[id].label.includes(query)));
   }
 
+  for (let n=0; n<=MAX_CARD_UPGRADE; n++) $('lab-level').add(new Option('+' + n, String(n)));
+  $('lab-level').addEventListener('change', resetLab);
   $('lab-enemy').add(new Option('หุ่นซ้อม', ''));
   for (const [kind, enemy] of Object.entries(ENEMIES)) $('lab-enemy').add(new Option(enemy.name, kind));
   $('lab-search').addEventListener('input', filterBank);
   $('lab-enemy').addEventListener('change', resetLab);
   $('lab-reset').addEventListener('click', resetLab);
-  $('lab-cast').addEventListener('click', () => {
-    if (!preview?.ok) return;
-    const { summary, state } = preview;
+  function finishPractice() {
+    if (!pending) return;
+    const { summary, state } = pending;
+    stopPlayback();
     const lost = state.phase === 'lost';
     const won = !lost && (state.phase !== 'battle' || state.room !== trial.room);
     if (won || lost) resetLab();
-    else trial = state;
+    else {
+      trial = state;
+      showArena();
+      previewFormula();
+    }
     $('lab-result').textContent = `ร่ายแล้ว · ดาเมจ ${summary.damage} · ป้องกัน ${summary.blocked} · ฟื้น ${summary.healed}${lost ? ' · แพ้ เริ่มใหม่แล้ว' : won ? ' · ชนะ เริ่มใหม่แล้ว' : ''}`;
-    if (!settings.reducedMotion) lab.querySelector('canvas').animate([{ transform: 'translateX(6px)', filter: 'brightness(2)' }, { transform: 'none', filter: 'none' }], 260);
-    previewFormula();
+  }
+
+  $('lab-cast').addEventListener('click', () => {
+    if (pending) return finishPractice();
+    if (!preview?.ok) return;
+    pending = preview;
+    lab.setAttribute('aria-busy','true');
+    $('lab-cast').textContent = 'ข้ามภาพ';
+    $('lab-result').textContent = 'กำลังจำลองการต่อสู้…';
+    lab.querySelector('.sheet-panel').scrollTop = 0;
+    const events = combatVisuals(pending.events, parseSpell(sequence), settings.reducedMotion);
+    const duration = arena.animate(events, null, finishPractice);
+    timer = setTimeout(finishPractice, duration + 100);
   });
   $('desk-lab').addEventListener('click', () => {
     selected = -1;
     lab.showModal();
+    arena = createArena($('lab-canvas'));
     $('lab-search').value = '';
     filterBank();
     resetLab();
     lab.querySelector('.sheet-panel').scrollTop = 0;
   });
   lab.addEventListener('close', () => {
+    stopPlayback();
+    arena.dispose();
+    arena = null;
     selected = -1;
     previewFormula();
   });
@@ -170,7 +212,7 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
   for (const root of [lab, $('tome-editor')]) {
     root.addEventListener('click', event => {
       const button = event.target.closest('button');
-      if (!button) return;
+      if (!button || pending) return;
       const { rune, socket } = button.dataset;
       if (rune) {
         if (selected >= 0) sequence[selected] = rune;

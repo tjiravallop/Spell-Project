@@ -286,6 +286,25 @@ export function getSummonHudLayout(summon, options = {}) {
 
 let relicAtlas;
 
+function drawPracticeTarget(g, x, hurt) {
+  g.save();
+  g.translate(Math.round(x) + (hurt ? 2 : 0), 146);
+  const bar = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x,y,w,h); };
+  bar('#261426',-14,-4,28,5);
+  bar('#cb8148',-11,-4,22,2);
+  bar('#452132',-4,-45,8,42);
+  bar('#ffbd69',-2,-44,3,39);
+  bar('#48213a',-19,-28,38,6);
+  bar('#b6753d',-18,-27,36,3);
+  for (const [r, color] of [[15,'#281427'],[13,'#c76d32'],[11,'#ffdfa2'],[8,'#aa2843'],[5,'#fff7bc'],[3,hurt?'#fff':'#ef4d38']]) {
+    for (let y=-r; y<=r; y++) {
+      const w = Math.round(Math.sqrt(r*r-y*y));
+      bar(color,-w,y-31,w*2+1,1);
+    }
+  }
+  g.restore();
+}
+
 export class Battlefield {
   constructor(canvas, settings, summonVisuals, bossVisuals = null) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
@@ -337,7 +356,7 @@ export class Battlefield {
       if (seenKinds.delete(enemy.kind)) this.alternateEnemyIds.add(enemy.id);
       else seenKinds.add(enemy.kind);
     }
-    if (state && !this.settings.reducedMotion && this.canvas.id === 'battle-canvas') {
+    if (state && !this.settings.reducedMotion && ['battle-canvas', 'lab-canvas'].includes(this.canvas.id)) {
       for (const sheet of Object.values(combatSpriteSheets)) {
         sheet.image ??= new Image();
         if (!sheet.image.src) sheet.image.src = new URL(`../assets/pixelfx/${sheet.file}`, import.meta.url).href;
@@ -2392,7 +2411,9 @@ export class Battlefield {
       this._bossConductivityProgress = conductivityActive ? Math.max(0, Math.min(0.999, progress)) : null;
       const awakeningActive = enemy.kind === 'abyssal_cthulhu' && !gone && event?.type === 'boss-phase' && event.sourceKind === 'abyssal_cthulhu';
       this._bossAwakeningProgress = awakeningActive ? Math.max(0, Math.min(0.999, fraction)) : null;
-      this.sprite(enemy.kind, spriteX, 146 + (motion?.y ?? 0), gone ? deathFrame : isFrozen ? 0 : frame,
+      if (this.state.practiceDummy) {
+        if (!gone) drawPracticeTarget(g, spriteX, hurt);
+      } else this.sprite(enemy.kind, spriteX, 146 + (motion?.y ?? 0), gone ? deathFrame : isFrozen ? 0 : frame,
         isFrozen ? 'idle' : pose, hurt ? hurtElement : null, isFrozen ? 0 : artProgress, alternateArt,
         isFrozen && bossAnimContext ? { ...bossAnimContext, now: 0 } : bossAnimContext, isFrozen ? 0 : now);
       this._bossAwakeningProgress = null;

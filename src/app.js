@@ -402,6 +402,11 @@ function renderLog() {
   renderCombatLog({ state, turnLogs, lastEvents, lastEnemies });
 }
 
+function combatVisuals(events, parsed, reducedMotion) {
+  const marked = withCastGlyph(events, parsed, reducedMotion);
+  return withApprovedSpellVfx(withBlastImpactMaterials(marked, parsed, reducedMotion), parsed, reducedMotion);
+}
+
 const favorites = loadFavorites();
 const defeats = loadDefeats();
 const encounters = createEncounterArt(battlefield, settings);
@@ -410,7 +415,8 @@ const renderSpellDesk = createSpellDesk({
   getScreen: () => screen,
   getWords: () => words,
   favorites, settings,
-  drawPortrait: encounters.drawPortrait,
+  createArena: canvas => new Battlefield(canvas, settings, battlefield.summonVisuals, battlefield.bossVisuals),
+  combatVisuals,
   refresh() {
     const scroll = $('tools-tome').scrollTop;
     modals.renderGrimoire();
@@ -1114,11 +1120,8 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
       if (health) health.textContent = `${enemy.hp}/${enemy.maxHp}`;
     }
     renderBattleCastStart(parsed, knownSpell);
-    const visualEvents = withCastGlyph(events, parsed, settings.reducedMotion);
     const duration = battlefield.animate(
-      withApprovedSpellVfx(
-        withBlastImpactMaterials(visualEvents, parsed, settings.reducedMotion), parsed, settings.reducedMotion,
-      ),
+      combatVisuals(events, parsed, settings.reducedMotion),
       battleFx.handleCombatStep,
       finishTurn,
     );
