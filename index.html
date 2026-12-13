@@ -201,6 +201,11 @@
           </div>
         </div>
       </div>
+      <label class="elite-switch">
+        <input type="checkbox" id="elite-mode">
+        <span><strong>◆ เปิดโหมด Elite</strong> · ล่าเพื่อรับทองและ EXP ×1.5 จากตัว Elite
+        <small>ห้องทั่วไปมีศัตรู 1 ตัวที่ได้เกราะหรือม่านเพิ่ม · ไม่รวมบอสและรอยแยก</small></span>
+      </label>
       <dialog id="sanctuary-menu" class="sanctuary-menu" aria-labelledby="sanctuary-menu-title">
         <div class="sanctuary-menu-head">
           <h2 id="sanctuary-menu-title"></h2>
@@ -404,6 +409,7 @@
               <details class="forge-secondary">
                 <summary id="forge-secondary-title">เอฟเฟกต์รอง</summary>
                 <p id="forge-secondary-description"></p>
+              <p id="forge-radiance" class="muted"></p>
               </details>
             </div>
           </div>
@@ -467,6 +473,9 @@
         </div>
         <canvas id="lab-canvas" width="320" height="180" role="img" aria-label="จำลองการต่อสู้ด้วยคาถาที่เลือก"></canvas>
         <p id="lab-hp"></p>
+        <label class="lab-elite">เป้าพิเศษ
+          <select id="lab-elite"><option value="">ปกติ</option><option value="iron">Elite · เกราะ +1</option><option value="ward">Elite · ม่านทุก 3 เทิร์น</option></select>
+        </label>
         <div class="lab-record"><span id="lab-totals"></span>
           <details id="lab-presets"><summary>ชุดซ้อมด่วน · 3 ช่อง</summary>
             <div id="lab-preset-list"></div>

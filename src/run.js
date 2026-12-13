@@ -2478,6 +2478,22 @@ export function createEnemy(kind, index = 0, room = null) {
   return { id: `enemy-${index}`, kind, slot: index, hp, maxHp: hp, armor: base.armor, ward: base.ward, affinity: base.affinity ?? null, chill: 0, freeze: 0, burn: 0, burnTurn: 0 };
 }
 
+// Derive the encounter independently of the loot and hand RNG streams.
+export function eliteEncounter(state, kinds = resolveRoomEncounterKinds(state)) {
+  if (!state.eliteMode || state.rift || isBossRoom(state) || !kinds?.length
+    || kinds.some(kind => ENEMIES[kind]?.isBoss)) return null;
+  const roll = seedNumber(JSON.stringify([state.seed, state.room, 'elite']));
+  const index = roll % kinds.length;
+  const base = ENEMIES[kinds[index]];
+  const trait = (roll >>> 12) % 2 && !base.ward ? 'ward' : 'iron';
+  return {index, trait};
+}
+
+export const ELITE_TRAITS = Object.freeze({
+  iron: 'เกราะ +1 ทุกเทิร์น',
+  ward: 'ม่าน +1 ทุก 3 เทิร์น เริ่มเทิร์นแรก',
+});
+
 export function prepareEnemies(state) {
   for (const enemy of state.enemies) {
     const base = ENEMIES[enemy.kind];
@@ -2646,6 +2662,8 @@ export function prepareEnemies(state) {
         enemy.affinity = state.turn % 2 === 1 ? 'lightning' : 'fire';
       }
     }
+    if (enemy.hp > 0 && enemy.eliteTrait === 'iron') enemy.armor = Math.min(10, enemy.armor + 1);
+    if (enemy.hp > 0 && enemy.eliteTrait === 'ward' && state.turn % 3 === 1) enemy.ward = Math.min(3, enemy.ward + 1);
     if (state.rift?.instability && enemy.hp > 0) {
       enemy.armor = Math.min(10, enemy.armor + 1);
     }
@@ -2933,12 +2951,14 @@ export function enterRoom(state) {
   state.player.elementBuffs = {};
   const enemyKinds = resolveRoomEncounterKinds(state);
   state.enemies = enemyKinds.map((kind, index) => createEnemy(kind, index, state.room));
+  const elite = eliteEncounter(state, enemyKinds);
+  if (elite) state.enemies[elite.index].eliteTrait = elite.trait;
   const roomFloor = getFloorInfo(state.room, state.rooms.length).floor;
   if (SPACED_FLOORS.has(roomFloor) || ENDGAME_SPACED_FLOORS.has(roomFloor)) {
     const slots = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4] }[state.enemies.length];
     if (slots) state.enemies.forEach((enemy, index) => { enemy.slot = slots[index]; });
   }
-  if (state.room >= FLOOR21_START_ROOM || state.rift?.type === 'gear' || state.rift?.instability || gearMods.turnStartEnemyArmorShred > 0) prepareEnemies(state);
+  if (elite || state.room >= FLOOR21_START_ROOM || state.rift?.type === 'gear' || state.rift?.instability || gearMods.turnStartEnemyArmorShred > 0) prepareEnemies(state);
   state.rewards = [];
   state.pendingBlessings = [];
   state.pendingTargetRoom = null;
@@ -3508,7 +3528,7 @@ export function awardEnemyBounty(state, enemy, summary) {
   if (!base) return;
   const bossEnemy = Boolean(base.isBoss || isBossRoom(state));
   if (bossEnemy && hasCardReward(state) && cardRewardReplacesBounty(state)) return;
-  const rate = (summary.revisit ? REVISIT_REWARD_RATE : 1) * (player.blessings?.includes('blessing_fortune') ? 1.35 : 1);
+  const rate = (enemy.eliteTrait ? 1.5 : 1) * (summary.revisit ? REVISIT_REWARD_RATE : 1) * (player.blessings?.includes('blessing_fortune') ? 1.35 : 1);
   const expGain = Math.max(1, Math.floor((base.exp ?? 8) * rate));
   const goldGain = Math.max(1, Math.floor((base.gold ?? 6) * rate));
   summary.expGain += expGain;

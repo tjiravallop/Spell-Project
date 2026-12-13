@@ -1,3 +1,4 @@
+import { spellRadiance } from './art/upgrade-vfx.js';
 import { createEncounterArt, loadDefeats, recordDefeats } from './ui/encounters.js';
 import { createSpellDesk, loadFavorites } from './ui/spell-desk.js';
 import { withCastGlyph } from './player-cast-vfx.js';
@@ -402,8 +403,9 @@ function renderLog() {
   renderCombatLog({ state, turnLogs, lastEvents, lastEnemies });
 }
 
-function combatVisuals(events, parsed, reducedMotion) {
-  const marked = withCastGlyph(events, parsed, reducedMotion);
+function combatVisuals(events, parsed, reducedMotion, scene = state) {
+  const level = parsed?.ok && !reducedMotion ? spellRadiance(scene, parsed.ids) : 0;
+  const marked = withCastGlyph(events, parsed, reducedMotion, level);
   return withApprovedSpellVfx(withBlastImpactMaterials(marked, parsed, reducedMotion), parsed, reducedMotion);
 }
 
@@ -807,7 +809,7 @@ function renderBattleCastStart(parsed, knownSpell) {
   $('remove-word').disabled = true;
   $('clear-spell').disabled = true;
   $('guard-button').disabled = true;
-  $('settings-open').disabled = true;
+  for (const id of ['map-open','log-open','guide-open','inventory-open','combos-open','settings-open']) $(id).disabled = true;
   $('second-target').disabled = true;
   $('blackhole-target').disabled = true;
   $('animation-status-text').textContent = 'กำลังร่ายคาถา…';

@@ -145,6 +145,7 @@ function renderForge(state) {
   $('sanctuary-forge-gold').textContent = `${player.gold} ทอง`;
   $('forge-secondary-title').textContent = secondary ? `เอฟเฟกต์รอง · ${secondaryInfo.label}` : `เอฟเฟกต์รอง · ปลดที่ +${CARD_SECONDARY_UNLOCK_LEVEL}`;
   $('forge-secondary-description').textContent = secondaryInfo.description;
+  $('forge-radiance').textContent = 'แสงคาถาเปลี่ยนที่ +1 / +4 / +7 / +9 / +10 ใช้ระดับสูงสุดในสูตรหรือสองเท่าระดับอาวุธ เลือกค่าที่สูงกว่า';
 
   const button = $('forge-upgrade-btn');
   button.disabled = maxed || !affordable;
@@ -676,6 +677,7 @@ export function renderSanctuary(ctx) {
     ? [healPreview ? `+${healPreview} HP` : '', p.mana < maxMana ? 'เติมมานาเต็ม' : ''].filter(Boolean).join(' · ')
     : '';
 
+  $('elite-mode').checked = Boolean(state.eliteMode);
   const nextRoomBtn = $('sanctuary-next-room-btn');
   if (nextRoomBtn) {
     const targetRoomIdx = getSanctuaryContinueRoom(state);
@@ -834,6 +836,13 @@ export function renderSanctuary(ctx) {
 }
 
 export function bindSanctuaryEvents(ctx) {
+  $('elite-mode').addEventListener('change', event => {
+    const state = ctx.getState();
+    if (state?.phase !== 'sanctuary') return;
+    state.eliteMode = event.target.checked;
+    ctx.persist();
+    ctx.toast(state.eliteMode ? 'เปิด Elite สำหรับห้องทั่วไปแล้ว' : 'กลับสู่โหมดปกติแล้ว');
+  });
   const sanctuaryMenu = $('sanctuary-menu');
   const sanctuaryPanels = {
     shop: ['sanctuary-shop-panel', 'ร้านค้าเวทมนตร์'],

@@ -3,6 +3,7 @@ import { ATTACK_FORMS, BATTLE_LIMITED_WORDS, ELEMENTS, WORDS, START_WORDS, LARGE
 import { ENEMY_ID_RENAMES } from './enemy-art-v2.js';
 import {
   ENEMIES,
+  eliteEncounter,
   getHandLimit,
   getMaxMana,
   hasValidDeckCore,
@@ -263,9 +264,13 @@ export function validateRun(state) {
         ? ['eternity_reborn']
         : resolveRoomEncounterKinds(state);
   if (!Array.isArray(state.enemies) || state.enemies.length !== expectedKinds.length) invalid();
+  if (state.eliteMode !== undefined && typeof state.eliteMode !== 'boolean') invalid();
+  const elite = eliteEncounter(state, expectedKinds);
   const slots = new Set();
   state.enemies.forEach((enemy, index) => {
     if (!object(enemy) || enemy.id !== `enemy-${index}` || enemy.kind !== expectedKinds[index]) invalid();
+    if (enemy.eliteTrait !== undefined && !['iron','ward'].includes(enemy.eliteTrait)) invalid();
+    if (state.phase === 'battle' && enemy.eliteTrait !== (elite?.index === index ? elite.trait : undefined)) invalid();
     if (enemy.sealed !== undefined && typeof enemy.sealed !== 'boolean') invalid();
     if (enemy.lastingChill !== undefined && typeof enemy.lastingChill !== 'boolean') invalid();
     if (enemy.lingeringBurn !== undefined && typeof enemy.lingeringBurn !== 'boolean') invalid();

@@ -28,7 +28,7 @@ function castEvent(event, spell) {
   return true;
 }
 
-export function withCastGlyph(events, parsed, reducedMotion) {
+export function withCastGlyph(events, parsed, reducedMotion, radiance = 0) {
   if (!parsed?.ok || reducedMotion) return events;
   const { spell } = parsed;
   const index = events.findIndex(event => castEvent(event, spell));
@@ -38,7 +38,7 @@ export function withCastGlyph(events, parsed, reducedMotion) {
     : spell.elements?.length ? spell.elements : [cast.element ?? spell.element ?? spell.effect];
   const marked = [...events];
   marked[index] = { ...cast, castGlyph: {
-    elements, ground: spell.type !== 'attack' && spell.form !== 'empower',
+    elements, radiance, ground: spell.type !== 'attack' && spell.form !== 'empower',
     recovery: spell.form === 'heal' ? 'heal' : spell.form === 'fill' ? spell.resource : undefined,
     scale: spell.grand ? 1.45 : spell.large ? 1.22 : 1,
   } };

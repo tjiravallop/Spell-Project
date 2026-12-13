@@ -1,3 +1,4 @@
+import { drawRadiance, drawRadiantTrail, drawEliteMark } from './art/upgrade-vfx.js';
 import { drawFreezePrison, drawStatusVfx } from './art/status-vfx.js';
 import { RELIC_TILE_SIZE } from './art/relic-sprites.js';
 import { blessingElements, drawBlessStatus, drawBuffApplication, drawCastGlyph, drawEmpoweredRelease, empoweredElements } from './player-cast-vfx.js';
@@ -1979,6 +1980,7 @@ export class Battlefield {
       ? this.getEnemyVisualMetrics(this.state.enemies[attackTargetIndex], attackTargetX, 146, 0)
       : null;
     const attackTargetY = attackTargetMetrics?.bodyCenter?.y ?? 124;
+    let radianceImpact;
     const eventTargetIndex = this.state?.enemies.findIndex(enemy => enemy.id === (event?.target || event?.source));
     const eventX = positions[eventTargetIndex] ?? 230;
     const blastX = this.blastX(event, this.state?.enemies[eventTargetIndex], eventX);
@@ -2411,6 +2413,7 @@ export class Battlefield {
       this._bossConductivityProgress = conductivityActive ? Math.max(0, Math.min(0.999, progress)) : null;
       const awakeningActive = enemy.kind === 'abyssal_cthulhu' && !gone && event?.type === 'boss-phase' && event.sourceKind === 'abyssal_cthulhu';
       this._bossAwakeningProgress = awakeningActive ? Math.max(0, Math.min(0.999, fraction)) : null;
+      if (enemy.eliteTrait && !gone) drawEliteMark(g, spriteX, enemy.eliteTrait, this.settings.reducedMotion ? 0 : now);
       if (this.state.practiceDummy) {
         if (!gone) drawPracticeTarget(g, spriteX, hurt);
       } else this.sprite(enemy.kind, spriteX, 146 + (motion?.y ?? 0), gone ? deathFrame : isFrozen ? 0 : frame,
@@ -2762,6 +2765,12 @@ export class Battlefield {
           const px = Math.round(startX + (target - startX) * travel);
           const arcLift = ['shot', 'blast'].includes(event.form) ? Math.sin(travel * Math.PI) * 16 : 0;
           const py = Math.round(startY + (impactY - startY) * travel - arcLift);
+          if (event.castGlyph?.radiance && !this.settings.reducedMotion) {
+            radianceImpact = {x: target, y: impactY};
+            if (['shot','blast','chakram','axe','spear'].includes(event.form)) {
+              drawRadiantTrail(g,event.castGlyph,travel,startX,startY,target,impactY,Boolean(arcLift));
+            }
+          }
 
           if (!castGlyph && !labShape && !this.settings.reducedMotion && fraction < 0.4 && pierceFromIdx < 0) {
             this.drawCastSigil(startX, startY, event.element, fraction / 0.4, projScale, secondColor, Boolean(event.elements?.[1]));
@@ -3723,6 +3732,12 @@ export class Battlefield {
           }
         }
       }
+    }
+    if (event?.castGlyph?.radiance && !this.settings.reducedMotion) {
+      const self = event.castGlyph.ground && attackTargetX === null;
+      const contact = contactDelay > 0 ? contactDelay / segment : .45;
+      const point = radianceImpact ?? { x: attackTargetX ?? (self ? 51 : eventX), y: self ? 124 : attackTargetY };
+      drawRadiance(g, event.castGlyph, progress, contact, point.x, point.y);
     }
     g.restore();
 

@@ -29,27 +29,6 @@ export function recordDefeats(counts, enemies, events) {
   }
 }
 
-function drawDummy(ctx) {
-  const rect = (color, x, y, w, h) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  };
-  rect('#885136', 67, 23, 10, 89);
-  rect('#de9e56', 69, 23, 4, 88);
-  rect('#8f5034', 28, 53, 88, 9);
-  rect('#ecb766', 28, 53, 88, 3);
-  rect('#81502d', 46, 108, 52, 7);
-  rect('#ffd788', 57, 10, 30, 25);
-  rect('#532845', 62, 19, 5, 6);
-  rect('#532845', 77, 19, 5, 6);
-  for (const [radius, color] of [[26, '#45192f'], [24, '#d84b3b'], [18, '#ffe8ae'], [12, '#d84b3b'], [6, '#ffe8ae']]) {
-    for (let y = -radius; y < radius; y += 2) {
-      const dx = Math.round(Math.sqrt(radius * radius - y * y));
-      rect(color, 72 - dx, 64 + y, dx * 2, 2);
-    }
-  }
-}
-
 const bossColors = ['#ff7644', '#67daff', '#f3ac4f', '#a99bff', '#fa8be1', '#ff5028', '#ffee68', '#54e4bc', '#ee5087', '#ffe9a3'];
 const bossRooms = [
   'เตาหลอมคัมภีร์', 'ระเบียงพายุ', 'บัลลังก์อักขระ', 'โถงกระจกจันทรา', 'กี่ทอชะตา',
@@ -128,7 +107,7 @@ export function createEncounterArt(battlefield, settings) {
   function drawPortrait(canvas, kind, time = 0) {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!kind) return drawDummy(ctx);
+    if (!kind) return;
     const gear = ENEMIES[kind].isGearRiftBoss;
     const state = { room: FLOOR100_BOSS_ROOM, rift: gear ? { type: 'gear' } : null };
     const frame = Math.floor(time / 190);

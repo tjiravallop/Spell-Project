@@ -1382,7 +1382,7 @@
 #desk-place:disabled { opacity: .7; }
 .lab-target {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(78px,auto); gap: 8px; align-items: center; padding: 8px 10px;
-  background: linear-gradient(90deg,#180c2333,#190e26ec 48%), url("assets/armory.webp") center / cover;
+  background: linear-gradient(90deg,#180c23cc,#190e26ec 48%), url("assets/armory.webp") center / cover;
 }
 #lab-search, #lab-enemy, #lab-level { min-width: 0; width: 100%; color: #ffe9cc; min-height: 42px; padding: 6px; border: 1px solid #bc8d57; background: #201728; }
 #lab-result { font-size: 13px; margin: 6px 0; color: #abe3cb; }
@@ -1527,3 +1527,16 @@
   #lab-presets summary { white-space:nowrap; }
   .lab-record:has(details[open]) { display:block; }
 }
+
+.elite-switch, .lab-elite {
+  display:flex; align-items:center; justify-content:center; gap:10px; min-height:46px;
+  padding:6px 10px; background:linear-gradient(105deg,#201627,#382035,#211528);
+  color:#ffdfac; font-size:13px; border:1px solid #9b6856; cursor:pointer; text-align:left;
+}
+.elite-switch { margin:10px auto; max-width:690px; border-radius:6px; }
+.elite-switch input { width:21px; height:21px; accent-color:#ffbf64; flex:none; }
+.elite-switch small { display:block; color:#dfc6c6; font-size:12px; }
+.elite-switch:has(:checked) { border-color:#ffcf73; box-shadow:inset 0 0 12px #cc633355; }
+.lab-elite select { min-height:40px; background:#201728; padding:4px 8px; color:#ffe9cc; border:1px solid #bc8d57; }
+.hud-v3 .enemy-card.is-elite { border-color:#ffb44b; background:linear-gradient(125deg,#462336,#21172e); }
+.hud-v3 .enemy-badge.badge-elite { color:#ffe5a8; background:#632e24; border:1px solid #b87834; }

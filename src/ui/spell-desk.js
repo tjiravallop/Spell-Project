@@ -1,5 +1,5 @@
 import { WORDS, START_WORDS, parseSpell, getSpellCatalog } from '../words.js';
-import { ENEMIES, createRun, createEnemy, battleSpellCost, MAX_CARD_UPGRADE } from '../run.js';
+import { ENEMIES, createRun, createEnemy, battleSpellCost, MAX_CARD_UPGRADE, prepareEnemies, ELITE_TRAITS } from '../run.js';
 import { simulateTurn } from '../combat.js';
 import { canFormPhraseInHand, describeFormulaEffect } from '../combos.js';
 import { compactCardIllustration, cardPortrait } from './card-art.js';
@@ -17,9 +17,10 @@ export function loadPracticePresets() {
     const entry = saved?.[i];
     if (!entry || !Array.isArray(entry.ids) || entry.ids.length > 4
       || !entry.ids.every(id => allWords.includes(id)) || !parseSpell(entry.ids).ok
+      || (entry.elite !== undefined && entry.elite !== '' && (typeof entry.elite !== 'string' || !Object.hasOwn(ELITE_TRAITS, entry.elite)))
       || !(entry.kind === '' || (typeof entry.kind === 'string' && Object.hasOwn(ENEMIES, entry.kind)))
-      || !(entry.level === '' || /^(?:[0-9]|10)$/.test(entry.level) && typeof entry.level === 'string')) return null;
-    return entry;
+      || !(typeof entry.level === 'string' && (entry.level === '' || /^(?:[0-9]|10)$/.test(entry.level)))) return null;
+    return { ids:entry.ids, level:entry.level, kind:entry.kind, elite:entry.elite ?? '' };
   });
 }
 
@@ -31,7 +32,7 @@ export function loadFavorites() {
   return new Set();
 }
 
-export function practiceBattle(kind, player, level = null) {
+export function practiceBattle(kind, player, level = null, elite = '') {
   const trial = createRun('spell-practice');
   if (player) {
     const { cardUpgrades, cardSecondaryUpgrades, gearInventory, equippedGear, blessings, relics, equippedRelics } = player;
@@ -53,6 +54,10 @@ export function practiceBattle(kind, player, level = null) {
     trial.practiceDummy = true;
   }
   trial.enemies = [enemy];
+  if (Object.hasOwn(ELITE_TRAITS, elite) && !ENEMIES[kind]?.isBoss) {
+    enemy.eliteTrait = elite;
+    prepareEnemies(trial);
+  }
   return trial;
 }
 
@@ -81,7 +86,7 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
   function renderPresets() {
     $('lab-preset-list').innerHTML = presets.map((entry, i) => {
       const text = entry ? parseSpell(entry.ids).expression + ' · ' +
-        (ENEMIES[entry.kind]?.name ?? 'หุ่นซ้อม') + (entry.level === '' ? '' : ' +' + entry.level) : 'ว่าง';
+        (ENEMIES[entry.kind]?.name ?? 'หุ่นซ้อม') + (entry.elite ? ' Elite' : '') + (entry.level === '' ? '' : ' +' + entry.level) : 'ว่าง';
       return `<div><span>${i+1}. ${escape(text)}</span>
         ${entry ? `<button type="button" data-try="${i}">ใช้</button><button type="button" data-remove="${i}">ลบ</button>` : ''}
         <button type="button" data-store="${i}" ${!parseSpell(sequence).ok ? 'disabled' : ''}>${entry ? 'บันทึกทับ' : 'บันทึก'}</button></div>`;
@@ -98,13 +103,14 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
       selected = -1;
       $('lab-enemy').value = entry.kind;
       $('lab-level').value = entry.level;
+      $('lab-elite').value = entry.elite || '';
       resetLab();
       $('lab-presets').open = false;
       $('lab-cast').focus({preventScroll:true});
       return;
     }
     if (store !== undefined && parseSpell(sequence).ok) {
-      presets[store] = {ids:[...sequence], kind:$('lab-enemy').value, level:$('lab-level').value};
+      presets[store] = {ids:[...sequence], kind:$('lab-enemy').value, level:$('lab-level').value, elite:$('lab-elite').value};
     } else if (remove !== undefined) presets[remove] = null;
     renderPresets();
     try { localStorage.setItem(practiceKey, JSON.stringify(presets)); }
@@ -186,7 +192,11 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
   function resetLab() {
     stopPlayback();
     const level = $('lab-level').value;
-    trial = practiceBattle($('lab-enemy').value, getState()?.player, level === '' ? null : Number(level));
+    const kind = $('lab-enemy').value;
+    const elite = $('lab-elite');
+    elite.disabled = Boolean(ENEMIES[kind]?.isBoss);
+    if (elite.disabled) elite.value = '';
+    trial = practiceBattle(kind, getState()?.player, level === '' ? null : Number(level), elite.value);
     showArena();
     $('lab-totals').textContent = 'ยังไม่ได้ร่าย';
     $('lab-result').textContent = 'ทดลองได้ฟรี ใช้คำซ้ำได้ · ผลการซ้อมแยกจากเซฟหลัก';
@@ -200,6 +210,7 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
 
   for (let n=0; n<=MAX_CARD_UPGRADE; n++) $('lab-level').add(new Option('+' + n, String(n)));
   $('lab-level').addEventListener('change', resetLab);
+  $('lab-elite').addEventListener('change', resetLab);
   $('lab-enemy').add(new Option('หุ่นซ้อม', ''));
   for (const [kind, enemy] of Object.entries(ENEMIES)) $('lab-enemy').add(new Option(enemy.name, kind));
   $('lab-search').addEventListener('input', filterBank);
@@ -230,7 +241,7 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
     $('lab-cast').textContent = 'ข้ามภาพ';
     $('lab-result').textContent = 'กำลังจำลองการต่อสู้…';
     lab.querySelector('.sheet-panel').scrollTop = 0;
-    const events = combatVisuals(pending.events, parseSpell(sequence), settings.reducedMotion);
+    const events = combatVisuals(pending.events, parseSpell(sequence), settings.reducedMotion, trial);
     const duration = arena.animate(events, null, finishPractice);
     timer = setTimeout(finishPractice, duration + 100);
   });

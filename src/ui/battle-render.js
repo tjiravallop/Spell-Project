@@ -1,5 +1,6 @@
 import { WORDS, BATTLE_LIMITED_WORDS, CREATURE_WORDS, elementFamily, fireShieldLayers, SECOND_TIER_ELEMENTS, FUSED_ELEMENTS, ELEMENT_VULNERABILITY, ELEMENT_SECONDARY_VULNERABILITY, ELEMENT_LABELS, ELEMENT_GLYPHS, ELEMENT_ICONS } from '../words.js';
 import {
+  ELITE_TRAITS,
   getHandLimit,
   getBattleCardUpgradeLevel,
   battleSpellCost,
@@ -289,6 +290,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
 
   for (const enemy of visibleEnemies) {
     const base = ENEMIES[enemy.kind];
+    const name = enemy.eliteTrait ? `◆ Elite ${enemy.eliteTrait === 'iron' ? 'เกราะ' : 'ม่าน'} · ${base.name}` : base.name;
     const trait = ENEMY_TRAITS[enemy.kind];
     const action = intent(enemy, state.turn, state.enemies, state.room, Boolean(state.rift?.instability));
     const after = forecast?.ok ? forecast.summary.enemyHp[enemy.id] : null;
@@ -296,6 +298,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     const status = forecast?.summary?.enemyStatus?.[enemy.id] ?? enemy;
     const projectedAction = after === null ? action : forecast.summary.enemyActions?.[enemy.id] ?? { type: 'dead' };
     const badges = [];
+    if (enemy.eliteTrait) badges.push(`<span class="enemy-badge badge-elite">${ELITE_TRAITS[enemy.eliteTrait]} · ทองและ EXP ×1.5</span>`);
     const enemyAffinity = enemy.affinity ?? base.affinity ?? null;
     let weakNames = '';
     if (enemyAffinity && ELEMENT_VULNERABILITY[enemyAffinity]) {
@@ -490,7 +493,7 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     const intentClass = action.type === 'attack' && action.amount >= 6 ? 'heavy' : action.type;
     const baseIntentLabel = action.shortLabel ?? (action.type === 'attack' ? `${icon('sword')} ${action.amount}` : action.type === 'heal' ? `${icon('heal')} ${action.amount}` : action.type === 'charge' ? 'ชาร์จ' : action.type === 'sealed' ? 'ติดผนึก' : action.type === 'recover' ? 'เปิดช่อง' : 'แช่แข็ง');
     const intentLabel = String(baseIntentLabel).includes('<svg') ? `${baseIntentLabel}${targetLabel}` : `${intentIconHtml(action)} ${baseIntentLabel}${targetLabel}`;
-    const description = [base.name, `ช่อง ${enemy.slot + 1}`, `HP ${enemy.hp}/${enemy.maxHp}`, enemyAffinity && weakNames && `ธาตุ ${ELEMENT_LABELS[enemyAffinity]} (แพ้ ${weakNames})`, action.label, exposedHint, readLabel && `รูปเวทที่จำ ${readLabel}`, readHint, bossHint, trait?.passive(state.turn), trait?.counter].filter(Boolean).join(' · ');
+    const description = [name, ELITE_TRAITS[enemy.eliteTrait], `ช่อง ${enemy.slot + 1}`, `HP ${enemy.hp}/${enemy.maxHp}`, enemyAffinity && weakNames && `ธาตุ ${ELEMENT_LABELS[enemyAffinity]} (แพ้ ${weakNames})`, action.label, exposedHint, readLabel && `รูปเวทที่จำ ${readLabel}`, readHint, bossHint, trait?.passive(state.turn), trait?.counter].filter(Boolean).join(' · ');
     const predicted = finalHp ?? after;
     const projectedLabel = projectedAction.type === 'dead' ? ' → 0'
       : projectedAction.type === 'timestop' ? ' → หยุดเวลา'
@@ -509,9 +512,9 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     const hpPct = `${Math.max(0, Math.min(100, enemy.hp / enemy.maxHp * 100))}%`;
     const isBossV2Hud = Boolean(hudEl && resolveEnemyBossV2Art(enemy.kind));
     if (isBossV2Hud) {
-      hudCards.push(`<button type="button" id="target-${enemy.id}" class="major-boss-hud enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" data-target="${enemy.id}" aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${wardText}"><span class="major-boss-hud-title"><strong>${escape(base.name)}</strong><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span></span><span class="major-boss-hud-hp"><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span></span><span class="enemy-info">${badges.join('')}</span></button>`);
+      hudCards.push(`<button type="button" id="target-${enemy.id}" class="major-boss-hud enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" data-target="${enemy.id}" aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${wardText}"><span class="major-boss-hud-title"><strong>${escape(name)}</strong><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span></span><span class="major-boss-hud-hp"><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span></span><span class="enemy-info">${badges.join('')}</span></button>`);
     } else {
-      cardHtml.push(`<button type="button" id="target-${enemy.id}" class="enemy-card enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" style="--enemy-x:${cardX / 3.2}%;--enemy-y:${cardY}%" data-target="${enemy.id}"${middleLane}${crowdLane}${rearMinionAttr} aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${wardText}"><span class="enemy-mobile-heading"><strong>${escape(base.name)}</strong><small data-enemy-slot-label>ช่อง ${enemy.slot + 1}</small></span><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span><span class="enemy-info">${badges.join('')}</span></button>`);
+      cardHtml.push(`<button type="button" id="target-${enemy.id}" class="enemy-card ${enemy.eliteTrait ? 'is-elite' : ''} enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" style="--enemy-x:${cardX / 3.2}%;--enemy-y:${cardY}%" data-target="${enemy.id}"${middleLane}${crowdLane}${rearMinionAttr} aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${wardText}"><span class="enemy-mobile-heading"><strong>${escape(name)}</strong><small data-enemy-slot-label>ช่อง ${enemy.slot + 1}</small></span><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span><span class="enemy-info">${badges.join('')}</span></button>`);
     }
   }
 
