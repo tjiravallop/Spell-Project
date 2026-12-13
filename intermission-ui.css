@@ -1501,3 +1501,29 @@
   #result-stats > div { padding-block:7px; }
   #result-seed { overflow-wrap:anywhere; }
 }
+
+/* Saved loadouts and separate training records. */
+.preset-name { background:#120f20; border:1px solid #9c7656; padding:6px; width:100%; min-height:42px; color:#ffe7ba; }
+.preset-kit { display:flex; align-items:center; gap:6px; color:#cfbdac; font-size:13px; }
+.preset-kit .item-sprite { width:38px; background-color:#150e20; border:1px solid #866645; }
+.preset-warning { color:#ffb090; }
+.lab-record, #battle-stats {
+  margin-block:8px; padding:10px; font-size:13px; line-height:1.55;
+  background:linear-gradient(120deg,#33223b,#19182c); border:1px solid #775343; color:#f1dcca;
+}
+#lab-presets summary { color:#ffdb8d; cursor:pointer; padding:8px 0; }
+#lab-preset-list > div { display:flex; align-items:center; gap:5px; padding:5px 0; border-top:1px solid #684b58; }
+#lab-preset-list span { flex:1; min-width:0; overflow-wrap:anywhere; }
+#lab-preset-list button { min-height:44px; padding:4px 7px; background:#493147; color:#ffdfaf; border:1px solid #a97c53; border-radius:4px; }
+#lab-totals { color:#9de5dc; }
+#battle-stats h3 { color:#ffdb9c; font-size:16px; }
+#battle-stats p { margin:5px 0; overflow-wrap:anywhere; }
+.stat-strip { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; margin:8px 0; }
+.stat-strip div { text-align:center; font-size:12px; padding:6px 2px; background:#151123; color:#e5d4c8; }
+.stat-strip strong { display:block; font-size:16px; color:#ffcf80; }
+@media(max-width:540px) {
+  .stat-strip { grid-template-columns: repeat(3,1fr); }
+  .lab-record { margin:0; display:flex; justify-content:space-between; align-items:center; gap:5px; font-size:12px; padding:4px 8px; }
+  #lab-presets summary { white-space:nowrap; }
+  .lab-record:has(details[open]) { display:block; }
+}

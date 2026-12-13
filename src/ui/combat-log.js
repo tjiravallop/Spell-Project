@@ -206,9 +206,30 @@ export function formatTurnLogCard(entry, index, fallbackEnemies = []) {
   return `<li class="log-turn-card ${isLatest ? 'is-latest' : ''} ${entry.incoming > 0 || entry.actionType === 'fizzle' ? 'has-warning' : ''}"><div class="log-turn-head"><div class="log-turn-meta">${isLatest ? '<span class="log-latest-badge">เทิร์นล่าสุด</span>' : ''}<span class="log-turn-badge">${roomLabel}${entry.isBoss ? ' (บอส)' : ''} · เทิร์น ${entry.turn}</span>${entry.climaxBonus > 0 ? `<span class="log-climax-badge">⚡ คลั่ง +${entry.climaxBonus}</span>` : ''}${actionHtml}</div><div class="log-turn-pills">${pills.join('')}</div></div><ul class="log-event-list">${eventsHtml || '<li class="log-ev">ไม่มีเหตุการณ์เพิ่มเติมในเทิร์นนี้</li>'}</ul>${diagnosis}</li>`;
 }
 
+export function battleStats(stats, logs) {
+  const recent = logs.slice(0,30);
+  const best = recent.reduce((top, turn) => Number(turn.damage) > (top?.damage ?? 0) ? turn : top, null);
+  const sum = key => recent.reduce((total, turn) => total + (Number(turn[key]) || 0), 0);
+  return {
+    average: stats.turns ? Math.round(10 * stats.damage / stats.turns) / 10 : 0,
+    best, count: recent.length, incoming: sum('incoming'), healing: sum('healed'),
+  };
+}
+
+function statsPanel(stats, logs) {
+  const { average, best, count, incoming, healing } = battleStats(stats, logs);
+  const totals = [[stats.turns,'เทิร์น'],[stats.casts,'ครั้งที่ร่าย'],[stats.damage,'ดาเมจรวม'],[average,'ต่อเทิร์น'],[stats.blocked,'ป้องกัน']];
+  return `<h3>สถิติการไต่หอรอบนี้</h3>
+    <div class="stat-strip">${totals.map(([value,title]) => `<div><strong>${Number(value)}</strong>${title}</div>`).join('')}</div>
+    ${count ? `<p>${count} เทิร์นล่าสุด · รับดาเมจ ${incoming} · ฟื้นฟูรวม ${healing}</p>` : ''}
+    ${best ? `<p>เทิร์นที่ทำดาเมจสูงสุดในบันทึก · ${escape(best.expression)} <b>${Number(best.damage)}</b></p>` : ''}`;
+}
+
 export function renderLog({ state, turnLogs, lastEvents, lastEnemies }) {
   const logEl = $('combat-log');
   if (!logEl) return;
+  const panel = $('battle-stats');
+  if (panel) panel.innerHTML = state?.stats ? statsPanel(state.stats, turnLogs) : '';
   if (!turnLogs.length && lastEvents.length) {
     const shieldCreated = lastEvents.filter(e => e.type === 'shield').reduce((sum, e) => sum + (e.amount ?? 0), 0);
     const damageDealt = lastEvents.filter(e => e.type === 'damage').reduce((sum, e) => sum + (e.amount ?? 0), 0);

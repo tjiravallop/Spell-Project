@@ -8,6 +8,21 @@ import { $, escape } from './dom.js';
 const favoriteKey = 'spell-foundry.favorites.v1';
 const allWords = Object.keys(WORDS);
 
+const practiceKey = 'spell-foundry.lab-presets.v1';
+
+export function loadPracticePresets() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(practiceKey)); } catch { /* Session only. */ }
+  return Array.from({length:3}, (_, i) => {
+    const entry = saved?.[i];
+    if (!entry || !Array.isArray(entry.ids) || entry.ids.length > 4
+      || !entry.ids.every(id => allWords.includes(id)) || !parseSpell(entry.ids).ok
+      || !(entry.kind === '' || (typeof entry.kind === 'string' && Object.hasOwn(ENEMIES, entry.kind)))
+      || !(entry.level === '' || /^(?:[0-9]|10)$/.test(entry.level) && typeof entry.level === 'string')) return null;
+    return entry;
+  });
+}
+
 export function loadFavorites() {
   try {
     const keys = JSON.parse(localStorage.getItem(favoriteKey) || '[]');
@@ -61,6 +76,40 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
   let arena;
   let pending;
   let timer;
+  const presets = loadPracticePresets();
+
+  function renderPresets() {
+    $('lab-preset-list').innerHTML = presets.map((entry, i) => {
+      const text = entry ? parseSpell(entry.ids).expression + ' · ' +
+        (ENEMIES[entry.kind]?.name ?? 'หุ่นซ้อม') + (entry.level === '' ? '' : ' +' + entry.level) : 'ว่าง';
+      return `<div><span>${i+1}. ${escape(text)}</span>
+        ${entry ? `<button type="button" data-try="${i}">ใช้</button><button type="button" data-remove="${i}">ลบ</button>` : ''}
+        <button type="button" data-store="${i}" ${!parseSpell(sequence).ok ? 'disabled' : ''}>${entry ? 'บันทึกทับ' : 'บันทึก'}</button></div>`;
+    }).join('');
+  }
+
+  $('lab-preset-list').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || pending) return;
+    const {try: load, store, remove} = button.dataset;
+    if (load !== undefined) {
+      const entry = presets[load];
+      sequence = [...entry.ids];
+      selected = -1;
+      $('lab-enemy').value = entry.kind;
+      $('lab-level').value = entry.level;
+      resetLab();
+      $('lab-presets').open = false;
+      $('lab-cast').focus({preventScroll:true});
+      return;
+    }
+    if (store !== undefined && parseSpell(sequence).ok) {
+      presets[store] = {ids:[...sequence], kind:$('lab-enemy').value, level:$('lab-level').value};
+    } else if (remove !== undefined) presets[remove] = null;
+    renderPresets();
+    try { localStorage.setItem(practiceKey, JSON.stringify(presets)); }
+    catch { $('lab-result').textContent = 'เก็บชุดซ้อมได้เฉพาะรอบที่เปิดเกมนี้'; }
+  });
 
   function stopPlayback() {
     clearTimeout(timer);
@@ -113,6 +162,7 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
     if (selected >= 0) box.textContent = editHint;
     $(name + '-clear').disabled = !sequence.length;
     if (lab.open) {
+      renderPresets();
       preview = parsed.ok ? practiceTurn(trial, sequence) : null;
       if (preview?.ok) {
         const s = preview.summary;
@@ -138,6 +188,7 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
     const level = $('lab-level').value;
     trial = practiceBattle($('lab-enemy').value, getState()?.player, level === '' ? null : Number(level));
     showArena();
+    $('lab-totals').textContent = 'ยังไม่ได้ร่าย';
     $('lab-result').textContent = 'ทดลองได้ฟรี ใช้คำซ้ำได้ · ผลการซ้อมแยกจากเซฟหลัก';
     previewFormula();
   }
@@ -166,6 +217,8 @@ export function createSpellDesk({ getState, getScreen, getWords, favorites, refr
       showArena();
       previewFormula();
     }
+    const stats = state.stats;
+    $('lab-totals').textContent = `ซ้อม ${stats.turns} เทิร์น · ดาเมจรวม ${stats.damage} · เฉลี่ย ${(stats.damage / Math.max(1,stats.turns)).toFixed(1)} ต่อเทิร์น · ป้องกัน ${stats.blocked}`;
     $('lab-result').textContent = `ร่ายแล้ว · ดาเมจ ${summary.damage} · ป้องกัน ${summary.blocked} · ฟื้น ${summary.healed}${lost ? ' · แพ้ เริ่มใหม่แล้ว' : won ? ' · ชนะ เริ่มใหม่แล้ว' : ''}`;
   }
 

@@ -426,7 +426,8 @@
               </div>
             </div>
             <details class="sanctuary-extra sanctuary-deck-presets-details">
-              <summary>ชุดคำด่วน</summary>
+              <summary>ชุดต่อสู้ด่วน · 3 ช่อง</summary>
+              <p class="muted">เก็บคำที่เลือกพร้อมอุปกรณ์และเครื่องรางที่สวมอยู่</p>
               <div id="sanctuary-deck-presets" class="sanctuary-deck-presets"></div>
             </details>
             <div id="sanctuary-deck-filters"></div>
@@ -466,6 +467,12 @@
         </div>
         <canvas id="lab-canvas" width="320" height="180" role="img" aria-label="จำลองการต่อสู้ด้วยคาถาที่เลือก"></canvas>
         <p id="lab-hp"></p>
+        <div class="lab-record"><span id="lab-totals"></span>
+          <details id="lab-presets"><summary>ชุดซ้อมด่วน · 3 ช่อง</summary>
+            <div id="lab-preset-list"></div>
+            <small>เก็บสูตร เป้าซ้อม และระดับตีบวกไว้ในเครื่องนี้</small>
+          </details>
+        </div>
       </div>
       <div class="lab-controls">
       <div id="lab-slots" class="spell-pages"></div>
@@ -556,6 +563,7 @@
         <p id="stage-bounty-note" class="muted"></p>
       </section>
       <section id="tools-log" class="sheet-panel" role="tabpanel" aria-labelledby="tools-log-tab" hidden>
+        <section id="battle-stats" aria-label="สถิติการต่อสู้"></section>
         <p id="seed-label" class="muted"></p>
         <ol id="combat-log" class="combat-log"></ol>
       </section>

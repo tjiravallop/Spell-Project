@@ -312,6 +312,15 @@ export function validateRun(state) {
     for (const preset of p.deckPresets) {
       if (preset === null) continue;
       if (!object(preset) || typeof preset.name !== 'string' || preset.name.length > 40) invalid();
+      if (preset.gear !== undefined && (!object(preset.gear)
+        || Object.keys(preset.gear).length !== GEAR_SLOTS.length
+        || GEAR_SLOTS.some(slot => {
+          const id = preset.gear[slot];
+          return id !== null && (typeof id !== 'string' || GEAR_CATALOG[id]?.slot !== slot);
+        }))) invalid();
+      if (preset.relics !== undefined && (!Array.isArray(preset.relics)
+        || preset.relics.length > MAX_RELIC_SLOTS || new Set(preset.relics).size !== preset.relics.length
+        || preset.relics.some(id => !p.relics?.includes(id)))) invalid();
       if (!words(preset.words, 5, 7) || preset.words.some(id => !START_WORDS.includes(id) && !state.collection.includes(id)) || !hasValidDeckCore(preset.words)) invalid();
     }
   }

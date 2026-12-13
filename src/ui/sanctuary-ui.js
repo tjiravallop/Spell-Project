@@ -24,6 +24,8 @@ import {
   restAtSanctuary,
   updateSanctuaryLoadout,
   getSanctuaryDeckPresets,
+  getEquippedRelics,
+  RELIC_DRAFT_CATALOG,
   saveSanctuaryDeckPreset,
   applySanctuaryDeckPreset,
   deleteSanctuaryDeckPreset,
@@ -762,11 +764,23 @@ export function renderSanctuary(ctx) {
   const presetsEl = $('sanctuary-deck-presets');
   if (presetsEl) {
     const presets = getSanctuaryDeckPresets(state);
+    const relics = getEquippedRelics(state.player);
+    const gear = getEquippedGear(state.player);
     presetsEl.innerHTML = presets.map((preset, idx) => {
+      const items = Object.values(preset?.gear ?? {}).filter(Boolean).map(getGearById);
+      const missing = items.filter(item => !getOwnedGear(state.player).some(entry => entry.id === item.id));
+      const unavailable = missing.length ? 'ขาด ' + missing.map(item => item.name).join(' · ')
+        : preset && preset.words.length !== cap ? 'จัดชุดใหม่ให้ครบ ' + cap + ' คำ' : '';
+      const charms = preset?.relics?.map(id => RELIC_DRAFT_CATALOG.find(r => r.id === id)?.name).join(' · ');
+      const equipment = preset?.gear ? items.map(def =>
+        `<span class="item-sprite" role="img" aria-label="${escape(def.name)}" title="${escape(def.name)}" style="${itemSpriteStyle(def)}"></span>`
+      ).join('') || 'ไม่มีอุปกรณ์' : '';
       const isActive = Boolean(
         preset
         && preset.words.length === activeEquipped.length
-        && preset.words.every(id => activeEquipped.includes(id))
+        && preset.words.every(id => activeEquipped.includes(id) && state.player.words.includes(id))
+        && (!preset.gear || GEAR_SLOTS.every(slot => preset.gear[slot] === gear[slot]))
+        && (!preset.relics || (preset.relics.length === relics.length && preset.relics.every(id => relics.includes(id))))
       );
       const cardsSummary = preset
         ? preset.words.map(id => escape(WORDS[id]?.label ?? id)).join(' · ')
@@ -776,9 +790,12 @@ export function renderSanctuary(ctx) {
           <strong>${escape(preset ? preset.name : `ชุดคำด่วน #${idx + 1}`)}</strong>
           <span class="deck-preset-badge">${isActive ? '✦ ใช้งานอยู่' : preset ? `${preset.words.length} คำ` : 'ว่าง'}</span>
         </div>
+        <input class="preset-name" maxlength="40" aria-label="ชื่อชุด ${idx+1}" placeholder="ตั้งชื่อชุด ${idx+1}" value="${escape(preset?.name ?? '')}">
         <p class="deck-preset-cards">${cardsSummary}</p>
+        ${preset?.gear ? `<div class="preset-kit">${equipment}</div><small>${escape(charms || 'ไม่มีเครื่องราง')}</small>` : ''}
+        ${unavailable ? `<small class="preset-warning">${escape(unavailable)}</small>` : ''}
         <div class="deck-preset-actions">
-          ${preset ? `<button type="button" class="${isActive ? 'secondary-button' : 'primary-button'} deck-preset-btn" data-apply-preset="${idx}" ${isActive ? 'disabled' : ''}>${isActive ? '✓ ใช้อยู่' : 'ใช้ชุดนี้'}</button>` : ''}
+          ${preset ? `<button type="button" class="${isActive ? 'secondary-button' : 'primary-button'} deck-preset-btn" data-apply-preset="${idx}" ${isActive || unavailable ? 'disabled' : ''}>${isActive ? '✓ ใช้อยู่' : 'ใช้ชุดนี้'}</button>` : ''}
           <button type="button" class="secondary-button deck-preset-btn" data-save-preset="${idx}" ${activeEquipped.length !== cap ? 'disabled' : ''}>${preset ? 'บันทึกทับ' : 'บันทึกชุดนี้'}</button>
           ${preset ? `<button type="button" class="secondary-button deck-preset-btn is-danger" data-delete-preset="${idx}" aria-label="ลบชุดคำช่องที่ ${idx + 1}">ลบ</button>` : ''}
         </div>
@@ -1247,7 +1264,8 @@ export function bindSanctuaryEvents(ctx) {
     if (saveBtn) {
       const slot = Number(saveBtn.dataset.savePreset);
       try {
-        const next = saveSanctuaryDeckPreset(ctx.getState(), slot, ctx.getEquipped());
+        const name = saveBtn.closest('[data-preset-slot]').querySelector('.preset-name').value;
+        const next = saveSanctuaryDeckPreset(ctx.getState(), slot, ctx.getEquipped(), name);
         ctx.setState(next);
         ctx.setEquipped([...next.player.words]);
         ctx.persist();

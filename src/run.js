@@ -4764,6 +4764,8 @@ export function getSanctuaryDeckPresets(state) {
     return {
       name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : `ชุดคำ ${idx + 1}`,
       words: [...entry.words],
+      ...(entry.gear && { gear: { ...entry.gear } }),
+      ...(entry.relics && { relics: [...entry.relics] }),
     };
   });
 }
@@ -4789,7 +4791,10 @@ export function saveSanctuaryDeckPreset(original, slotIndex, words = original?.p
   const cleanName = typeof name === 'string' && name.trim()
     ? name.trim().slice(0, 40)
     : defaultDeckPresetName(words, slotIndex);
-  presets[slotIndex] = { name: cleanName, words: [...words] };
+  presets[slotIndex] = {
+    name: cleanName, words: [...words],
+    gear: getEquippedGear(state.player), relics: getEquippedRelics(state.player),
+  };
   state.player.deckPresets = presets;
   return state;
 }
@@ -4804,8 +4809,25 @@ export function applySanctuaryDeckPreset(original, slotIndex) {
   if (!preset) throw new Error('ช่องนี้ยังไม่ได้บันทึกชุดคำไว้');
   validateDeckWords(original, preset.words);
   const state = structuredClone(original);
+  const player = state.player;
+  // Older presets only selected words. Never grant gear that was sold or salvaged.
+  const previous = computeGearModifiers(player);
+  if (preset.gear) {
+    for (const slot of GEAR_SLOTS) {
+      const id = preset.gear[slot];
+      if (id && (!getOwnedGearEntry(player, id) || getGearById(id)?.slot !== slot)) {
+        throw new Error('ไม่มี ' + (getGearById(id)?.name ?? 'อุปกรณ์') + ' ในคลังแล้ว กรุณาบันทึกชุดใหม่');
+      }
+    }
+    player.equippedGear = preset.gear;
+  }
+  if (preset.relics) {
+    if (preset.relics.some(id => !player.relics?.includes(id))) throw new Error('ไม่มีเครื่องรางในชุดนี้แล้ว');
+    player.equippedRelics = preset.relics;
+  }
+  if (preset.gear || preset.relics) syncPlayerGearStats(player, previous, computeGearModifiers(player));
   state.player.words = [...preset.words];
-  state.player.hand = (state.player.hand ?? []).filter(id => state.player.words.includes(id));
+  state.player.hand = (state.player.hand ?? []).filter(id => state.player.words.includes(id)).slice(0, getHandLimit(player));
   return state;
 }
 
