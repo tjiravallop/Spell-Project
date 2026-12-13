@@ -43,7 +43,7 @@
         <p class="home-intro">ตำราบอกให้ท่องจำ<br>ที่นี่ให้คุณลองเรียงใหม่</p>
         <p class="home-description">เรียงการ์ดคำเป็นคาถา ดูท่าถัดไปของศัตรู แล้วลองสลับคำเพื่อค้นพบผลใหม่</p>
         <p id="early-loss-warning" class="muted">หากแพ้ก่อนถึงจุดพักชั้น 5 รอบจะจบ และการ์ดสะสมกับสูตรที่ค้นพบจะถูกล้าง</p>
-        <div class="home-buttons"><button id="new-run" class="primary-button">เริ่มไต่หอคอย <span aria-hidden="true">↗</span></button><button id="continue-run" class="secondary-button" hidden>เล่นต่อ</button><button id="home-grimoire" class="secondary-button" type="button">หอจดหมายเหตุ 📜</button></div>
+        <div class="home-buttons"><button id="new-run" class="primary-button">เริ่มไต่หอคอย <span id="home-arrow" aria-hidden="true"></span></button><button id="continue-run" class="secondary-button" hidden>เล่นต่อ</button><button id="home-grimoire" class="secondary-button" type="button"><span id="home-book" aria-hidden="true"></span> หอจดหมายเหตุ</button></div>
         <p id="collection-summary" class="muted"></p><p id="save-notice" class="save-notice" role="status"></p>
         <section id="cloud-save" aria-label="เซฟบนคลาวด์" hidden>
           <p id="cloud-status" class="save-notice" role="status"></p>
@@ -82,7 +82,7 @@
       <section id="major-boss-hud" class="major-boss-hud-bar" aria-label="ข้อมูลบอสหลัก" hidden></section>
       <div class="battlefield-wrap" id="battlefield-wrap">
         <div class="battle-scene">
-          <canvas id="battle-canvas" width="320" height="180" role="img" aria-label="สนามต่อสู้พิกเซล เลือกเป้าหมายจากป้ายเหนือศัตรู"></canvas>
+          <canvas id="battle-canvas" width="320" height="180" role="img" aria-label="สนามต่อสู้พิกเซล เลือกเป้าหมายที่ตัวศัตรูหรือแถบสถานะ"></canvas>
           <div id="canvas-impact-layer" class="canvas-impact-layer" aria-hidden="true"></div>
           <div id="combat-numbers" aria-hidden="true"></div>
           <p id="shield-status" class="muted" hidden></p>
@@ -143,7 +143,9 @@
         </div>
         <div id="reward-player" class="reward-player"></div>
       </header>
+      <div class="treasure-scene" aria-hidden="true"></div>
       <div id="reward-list" class="reward-list"></div>
+      <button type="button" id="claim-reward" class="primary-button" disabled>เลือกรางวัลก่อน</button>
       <p class="reward-note">การ์ดที่เลือกจะเก็บในคลังข้ามรอบ</p>
       <details id="reward-story-details" class="run-story" hidden>
         <summary>เรื่องราวหลังชนะบอส</summary>
@@ -246,7 +248,7 @@
             <div id="sanctuary-insight-preview" class="sanctuary-insight-preview"></div>
             <div class="sanctuary-action-row">
               <button id="sanctuary-unlock-formula-btn" class="secondary-button" type="button">📜 ถอดรหัสสูตรใหม่ · 💰 12 ทอง</button>
-              <button id="sanctuary-open-grimoire-btn" class="text-button" type="button">เปิดสมุดตำราคาถา ↗</button>
+              <button id="sanctuary-open-grimoire-btn" class="text-button" type="button">เปิดสมุดตำราคาถา</button>
             </div>
           </article>
           <details id="sanctuary-story-details" class="sanctuary-extra" hidden>
@@ -347,6 +349,7 @@
                   </div>
                   <div id="armory-current-gear">
                     <h5>ชิ้นที่สวมอยู่</h5>
+                    <span id="armory-current-icon" class="item-sprite" aria-hidden="true"></span>
                     <strong id="armory-current-name"></strong>
                     <p id="armory-current-summary" class="armory-item-summary"></p>
                     <p id="armory-current-bonus" class="armory-refine-bonus"></p>
@@ -434,10 +437,46 @@
       </dialog>
     </section>
 
-    <section id="result-view" class="intermission" hidden><span id="result-seal" class="result-seal"></span><h1 id="result-title"></h1><p id="result-description"></p><div id="result-stats" class="result-stats"></div><div id="discoveries" class="discoveries"></div><div class="result-actions"><button id="result-sanctuary" class="primary-button" hidden>ไปจุดพักชั้น 5</button><button id="result-new" class="primary-button">เริ่มรอบใหม่</button><button id="replay-seed" class="secondary-button">ทดลอง seed เดิม</button><button id="result-home" class="text-button">หน้าหลัก</button></div><p id="result-seed" class="muted"></p></section>
+    <section id="result-view" class="intermission" hidden>
+      <header class="result-banner">
+        <div class="result-medal"><span id="result-seal" class="result-seal" aria-hidden="true"></span><span id="result-floor"></span></div>
+        <h1 id="result-title"></h1>
+      </header>
+      <p id="result-description"></p><div id="result-stats" class="result-stats"></div><div id="discoveries" class="discoveries"></div><div class="result-actions"><button id="result-sanctuary" class="primary-button" hidden>ไปจุดพักชั้น 5</button><button id="result-new" class="primary-button">เริ่มรอบใหม่</button><button id="replay-seed" class="secondary-button">ทดลอง seed เดิม</button><button id="result-home" class="text-button">หน้าหลัก</button></div><p id="result-seed" class="muted"></p></section>
     <p id="storage-warning" class="storage-warning" role="status" hidden></p>
   </main>
   <footer class="site-footer"><span>คาถานอกตำรา</span></footer>
+  <dialog id="encounter-reveal" aria-labelledby="reveal-title">
+    <div id="reveal-art"></div>
+    <div class="reveal-copy"><span id="reveal-caption"></span><h2 id="reveal-title"></h2></div>
+    <form method="dialog"><button class="secondary-button">ข้าม</button></form>
+  </dialog>
+  <dialog id="practice" class="game-sheet" aria-labelledby="practice-title">
+    <div class="dialog-heading">
+      <h2 id="practice-title">ห้องทดลองเวท</h2>
+      <form method="dialog"><button class="icon-button" aria-label="กลับสมุดคาถา">×</button></form>
+    </div>
+    <div class="sheet-panel">
+      <div class="lab-target">
+        <canvas width="144" height="128" aria-hidden="true"></canvas>
+        <div>
+          <label for="lab-enemy">เป้าซ้อม</label>
+          <select id="lab-enemy"></select>
+          <p id="lab-hp"></p>
+        </div>
+      </div>
+      <div id="lab-slots" class="spell-pages"></div>
+      <div id="lab-preview" role="status"></div>
+      <div class="desk-controls">
+        <button type="button" class="secondary-button" id="lab-reset">เริ่มใหม่</button>
+        <button type="button" class="secondary-button" id="lab-clear">ล้างคำ</button>
+        <button type="button" class="primary-button" id="lab-cast">ทดลองร่าย</button>
+      </div>
+      <p id="lab-result" aria-live="polite">ทดลองได้ฟรี ใช้คำซ้ำได้ · ผลการซ้อมแยกจากเซฟหลัก</p>
+      <input type="search" id="lab-search" aria-label="ค้นหาคำเวท" placeholder="ค้นหาคำเวททุกใบ">
+      <div id="lab-bank"></div>
+    </div>
+  </dialog>
   <dialog id="battle-tools" class="game-sheet" aria-labelledby="tools-title">
       <div class="dialog-heading">
         <h2 id="tools-title">ตำราคาถา</h2>
@@ -452,9 +491,20 @@
         <button id="tools-log-tab" type="button" role="tab" aria-selected="false" aria-controls="tools-log" tabindex="-1">บันทึก</button>
       </div>
       <section id="tools-tome" class="sheet-panel" role="tabpanel" aria-labelledby="tools-tome-tab">
+        <section id="tome-editor" aria-label="สมุดคาถา">
+          <div class="spell-pages" id="desk-slots"></div>
+          <div id="desk-preview" role="status"></div>
+          <div id="desk-bank"></div>
+          <div class="desk-controls">
+            <button type="button" id="desk-clear" class="secondary-button">ล้าง</button>
+            <button type="button" id="desk-pin" class="secondary-button">☆ โปรด</button>
+            <button type="button" id="desk-lab" class="primary-button">ห้องทดลองเวท</button>
+          </div>
+          <button type="button" class="primary-button" id="desk-place" hidden>วางลงแท่นร่าย</button>
+        </section>
         <div id="tools-hand-formulas" hidden><div id="quick-combos" class="quick-combos" aria-label="สูตรคาถาที่ใช้ได้จากมือ" hidden></div></div>
         <div class="grimoire-summary"><div class="grimoire-summary-head"><strong id="grimoire-progress-text"></strong></div><div class="grimoire-meter"><i id="grimoire-progress-bar"></i></div></div>
-        <div id="grimoire-tabs" class="grimoire-tabs" aria-label="หมวดหมู่ตำราคาถา"><button type="button" class="grimoire-tab active" data-grimoire-tab="discovered">ค้นพบแล้ว</button><button type="button" class="grimoire-tab" data-grimoire-tab="all">ทุกสูตร</button><button type="button" class="grimoire-tab" data-grimoire-tab="attack">โจมตี</button><button type="button" class="grimoire-tab" data-grimoire-tab="defense">ป้องกัน</button><button type="button" class="grimoire-tab" data-grimoire-tab="summon">อัญเชิญ</button><button type="button" class="grimoire-tab" data-grimoire-tab="words">การ์ดคำ</button></div>
+        <div id="grimoire-tabs" class="grimoire-tabs" aria-label="หมวดหมู่ตำราคาถา"><button type="button" class="grimoire-tab active" data-grimoire-tab="discovered">ค้นพบแล้ว</button><button type="button" class="grimoire-tab" data-grimoire-tab="favorites">★ โปรด</button><button type="button" class="grimoire-tab" data-grimoire-tab="all">ทุกสูตร</button><button type="button" class="grimoire-tab" data-grimoire-tab="attack">โจมตี</button><button type="button" class="grimoire-tab" data-grimoire-tab="defense">ป้องกัน</button><button type="button" class="grimoire-tab" data-grimoire-tab="summon">อัญเชิญ</button><button type="button" class="grimoire-tab" data-grimoire-tab="words">การ์ดคำ</button></div>
         <div id="grimoire-filters" class="grimoire-controls">
           <label for="grimoire-word-filter">คำในสูตร</label>
           <select id="grimoire-word-filter"><option value="">ทุกคำ</option></select>

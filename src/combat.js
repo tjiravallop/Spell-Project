@@ -17,8 +17,6 @@ import {
   FLOOR31_START_ROOM,
   FLOOR40_BOSS_ROOM,
   FLOOR100_BOSS_ROOM,
-  REVISIT_REWARD_RATE,
-  applyExpAndGold,
   fallBackOnDefeat,
   fallBackToFloor4Sanctuary,
   fallBackToFloor9Sanctuary,
@@ -35,32 +33,24 @@ import {
   getEquippedRelics,
   getHandLimit,
   getMaxMana,
-  grantBossRelic,
   getFloorInfo,
   hasCardSecondaryUpgrade,
-  hasCardReward,
-  cardRewardReplacesBounty,
-  isUpperCacheRoom,
   unlockUpperTower,
   completeUpperFloor,
   intent,
-  makeRewards,
-  recoverAfterRoom,
-  enterRoom,
   clearSummon,
   prepareEnemies,
   drawCards,
   isBossRoom,
   isRoomRevisit,
-  recordClearedFloorProgress,
-  resolveRiftBattleVictory,
+  awardEnemyBounty,
+  resolveBattleVictory,
   resolveRiftDefeat,
-  completeRevisitVictoryToSanctuary,
-  isSanctuaryUnlocked,
   random,
   CTHULHU_TENTACLE_KINDS,
   NETHER_PILLAR_KINDS,
   triggerCthulhuPhase2,
+  checkNetherForgeExposed,
   checkNetherPhase2,
   checkEternityPhase2,
   checkArmoryGodPhase,
@@ -218,8 +208,6 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   state.clearedRooms ??= [];
   state.highestRoom ??= state.room;
   const revisit = isRoomRevisit(state, state.room);
-  const dropsCardReward = hasCardReward(state);
-  const skipBossBounty = dropsCardReward && cardRewardReplacesBounty(state);
   const ascendedUpgrades = isAscensionUpgradesActive(original);
   const upgrades = ascendedUpgrades
     ? { ...player.cardUpgrades, ...Object.fromEntries(rawIds.map(id => [id, MAX_CARD_UPGRADE])) }
@@ -529,21 +517,6 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
   }
 
-  function awardEnemyBounty(enemy) {
-    const base = ENEMIES[enemy.kind];
-    if (!base) return;
-    const bossEnemy = Boolean(base.isBoss || isBossRoom(state));
-    // Regular monsters and Floor 10/20 relic bosses always drop Gold & EXP; Card bosses drop Gold & EXP when revisited or already rewarded earlier
-    if (bossEnemy && skipBossBounty) return;
-    const rate = (revisit ? REVISIT_REWARD_RATE : 1) * (blessings.includes('blessing_fortune') ? 1.35 : 1);
-    const expGain = Math.max(1, Math.floor((base.exp ?? 8) * rate));
-    const goldGain = Math.max(1, Math.floor((base.gold ?? 6) * rate));
-    summary.expGain += expGain;
-    summary.goldGain += goldGain;
-    const gainedLevels = applyExpAndGold(player, expGain, goldGain);
-    if (gainedLevels.length) summary.levelUps.push(...gainedLevels);
-  }
-
   const formsHit = new Map();
   let barrageSfxEmitted = false;
   let spellVfxFlags = !guard && !fizzled && spell
@@ -632,11 +605,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
       formsHit.set(enemy.id, attackForm);
     }
-    const krakenImmune = enemy.kind === 'void_kraken_leviathan' && live().some(ally => ally.kind === 'void_rift_tentacle');
-    if (krakenImmune && amount > 0) {
+    const limit = eternityDamageLimit(state, enemy);
+    if (enemy.kind === 'void_kraken_leviathan' && limit === 0 && amount > 0) {
       summary.sequence.push('🐙 หนวดมิตินรกานต์คุ้มกันเลเวียธานเป็นอมตะ! (ทำลายหนวดทั้งหมดก่อน)');
     }
-    const limit = krakenImmune ? 0 : eternityDamageLimit(state, enemy);
     const prevHp = enemy.hp;
     const actual = Math.min(amount, limit);
     const overkill = Math.max(0, amount - prevHp);
@@ -680,7 +652,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (killed) {
       const hpBefore = player.hp;
       const maxHpBefore = player.maxHp;
-      awardEnemyBounty(enemy);
+      awardEnemyBounty(state, enemy, summary);
       if (element === 'blackhole' && gear.blackholeKillMaxHpGain > 0) {
         const gain = gear.blackholeKillMaxHpGain;
         player.maxHp = Math.min(5000, player.maxHp + gain);
@@ -3522,19 +3494,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   }
   delete state.magmaPuddles;
   for (const [id, form] of formsHit) enemyById(id).readForm = form;
-  function checkNetherForgeExposed() {
-    if (state.netherPhase === 2) return;
-    if (!state.enemies.some(e => e.kind === 'nether_forge_pillar')) return;
-    if (live().some(e => e.kind === 'nether_forge_pillar')) return;
-    const overlord = live().find(e => e.kind === 'nether_forge_overlord');
-    if (!overlord) return;
-    state.netherPhase = 2;
-    overlord.netherExposedTurn = turn + 1;
-    summary.sequence.push('🔥 เสาเตาหลอมพังทลายหมดแล้ว! จอมอสูรเตาหลอมเปิดจุดอ่อนเทิร์นหน้า (+35% ดาเมจ)');
-  }
   if (player.hp > 0) {
     checkNetherPhase2(state, summary, events);
-    checkNetherForgeExposed();
+    checkNetherForgeExposed(state, summary);
     checkEternityPhase2(state, summary, events);
     checkArmoryGodPhase(state, summary, events);
   }
@@ -3585,14 +3547,17 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         enemy.burnTurn = 0;
       }
       if (player.hp > 0) {
-        checkNetherForgeExposed();
+        checkNetherForgeExposed(state, summary);
         checkEternityPhase2(state, summary, events);
         checkArmoryGodPhase(state, summary, events);
       }
     }
-    const action = summonStuns.has(enemy.id)
-      ? { type: 'summon-stunned', amount: 0, label: 'สตั๊น · ข้ามเทิร์น' }
-      : intent(enemy, turn, enemies, state.room, Boolean(state.rift?.instability));
+    // A stationary practice target should not trigger bonuses against frozen enemies.
+    const action = options?.practiceDummy
+      ? { type: 'idle', amount: 0, label: 'หุ่นซ้อม' }
+      : summonStuns.has(enemy.id)
+        ? { type: 'summon-stunned', amount: 0, label: 'สตั๊น · ข้ามเทิร์น' }
+        : intent(enemy, turn, enemies, state.room, Boolean(state.rift?.instability));
     summary.enemyActions[enemy.id] = action;
     if (action.type === 'attack') {
       enemy.chill = enemy.lastingChill ? Math.min(4, enemy.chill) : 0;
@@ -4316,7 +4281,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
   }
   if (player.hp > 0) {
     checkNetherPhase2(state, summary, events);
-    checkNetherForgeExposed();
+    checkNetherForgeExposed(state, summary);
     checkEternityPhase2(state, summary, events);
     checkArmoryGodPhase(state, summary, events);
   }
@@ -4408,67 +4373,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
     }
   } else if (!live().length) {
-    clearSummon(state);
-    player.elementBuffs = {};
-    if (state.rift) {
-      resolveRiftBattleVictory(state, summary, events);
-    } else {
-      delete state.blackhole;
-      delete state.deathSpent;
-      delete state.legendaryTurns;
-      delete state.cthulhuPhase;
-      delete state.netherPhase;
-      delete state.eternityPhase;
-      clearPhase3BattleFlags(state);
-      if (!state.clearedRooms.includes(state.room)) {
-        state.clearedRooms.push(state.room);
-      }
-      recordClearedFloorProgress(state, state.room);
-      state.highestRoom = Math.max(state.highestRoom ?? 0, Math.min(state.rooms.length - 1, state.room + 1));
-      if (dropsCardReward) {
-        if ((!isBossRoom(state) || getFloorInfo(state.room, state.rooms.length).floor <= 4) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
-        makeRewards(state);
-      } else if (revisit && (state.replayReturn || isSanctuaryUnlocked(state))) {
-        summary.roomRecovery = recoverAfterRoom(state);
-        completeRevisitVictoryToSanctuary(state, summary);
-      } else {
-        summary.roomRecovery = recoverAfterRoom(state);
-        const rel = state.room % 25;
-        const D = Math.floor(state.room / 25);
-        if (rel === 11) {
-          state.sanctuaryUnlocked = true;
-          state.sanctuaryFloor = D * 10 + 5;
-          state.sanctuaryRested = false;
-          state.highestRoom = Math.max(state.highestRoom ?? 0, state.room + 1);
-          state.phase = 'sanctuary';
-        } else if (rel === 23) {
-          state.sanctuaryUnlocked = true;
-          state.sanctuaryFloor = `pre${(D + 1) * 10}`;
-          state.sanctuaryRested = false;
-          state.highestRoom = Math.max(state.highestRoom ?? 0, state.room + 1);
-          state.phase = 'sanctuary';
-        } else if (rel === 24) {
-          const majorBossFloor = (D + 1) * 10;
-          const relicId = grantBossRelic(player, majorBossFloor);
-          if (relicId) {
-            summary.relicDropped = relicId;
-            events.push({ type: 'relic', relicId });
-          }
-          if (majorBossFloor === 100 || state.room >= (state.rooms?.length ?? 250) - 1) {
-            state.phase = 'won';
-          } else {
-            state.sanctuaryUnlocked = true;
-            state.sanctuaryFloor = `post${majorBossFloor}`;
-            state.sanctuaryRested = false;
-            state.highestRoom = Math.max(state.highestRoom ?? 0, state.room + 1);
-            state.phase = 'sanctuary';
-          }
-        } else {
-          state.room++;
-          enterRoom(state);
-        }
-      }
-    }
+    resolveBattleVictory(state, summary, events);
   } else {
     state.turn++;
     if (spell?.form === 'ascension') {

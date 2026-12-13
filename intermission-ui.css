@@ -1194,3 +1194,292 @@
 @media (max-width: 520px) {
   #player-style-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* The outfitter */
+#sanctuary-armory-panel .armory-header-bar { padding: 8px 12px; background: #25192f; }
+#sanctuary-armory-panel .armory-header-bar h3 { display: none; }
+#armory-slots {
+  order: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, 1.3fr) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 12px clamp(8px, 4vw, 44px);
+  background: #25172e url("assets/armory.webp") center 53% / cover;
+  border: 2px ridge #bc8955;
+  isolation: isolate;
+}
+#armory-slots .armory-hero {
+  grid-column: 2; grid-row: 1 / 3; width: 100%; max-width: 210px; justify-self: center;
+  image-rendering: pixelated; filter: drop-shadow(0 5px 4px #140c25);
+}
+#armory-slots .armory-slot-card {
+  grid-template-columns: 100%; grid-template-rows: auto;
+  background: #1f1124ed; border: 2px ridge #d5a461;
+  box-shadow: 0 4px 0 #1e0d1a; border-radius: 8px;
+  max-width: 164px; width: 100%; justify-self: center;
+}
+#armory-slots [data-armory-slot=weapon] { grid-row: 1 / 3; }
+#armory-slots .armory-slot-head { display: block; text-align: center; padding: 2px; background: #4b2834; }
+#armory-slots .armory-slot-state, #armory-slots .armory-slot-foot { display: none; }
+#armory-slots .armory-slot-select { display: grid; justify-items: center; padding: 5px 2px; gap: 2px; grid-template-columns: 1fr; }
+#armory-slots .armory-slot-info strong, #armory-slots .armory-slot-empty-copy {
+  font-size: 12px; line-height: 1.4; text-align: center; overflow-wrap: anywhere;
+}
+#armory-slots .armory-slot-icon { width: 44px; height: 44px; }
+#armory-slots .armory-slot-card:has(:hover), #armory-slots .is-selected { border-color: #93f7bd; box-shadow: 0 0 10px #4bdd9899; }
+#armory-current-icon:not([hidden]) { display: block; width: 46px; height: 46px; margin: 5px auto; }
+#armory-detail-body .armory-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#armory-detail-body .armory-comparison > div { background: #f1d29f; color: #361c29; border: 3px ridge #b88249; padding: 9px; }
+#armory-detail-body .armory-comparison :is(strong,p,h5) { color: #361c29; overflow-wrap: anywhere; }
+#armory-detail-body .armory-comparison h5 { color: #17604c; }
+#armory-detail-body #armory-current-gear { order: -1; }
+#armory-detail-body .armory-comparison .armory-refine-bonus { color: #28543f; }
+#armory-detail-body .armory-detail-head { padding-block: 5px; }
+#armory-detail-body .armory-detail-head .armory-item-icon { width: 56px; height: 56px; }
+@media (max-width: 680px) {
+  #sanctuary-armory-panel[data-detail-open] #armory-slots { display: grid; max-height: 200px; padding-block: 6px; }
+  #sanctuary-armory-panel[data-detail-open] .armory-slot-info,
+  #sanctuary-armory-panel[data-detail-open] .armory-slot-empty-copy { display: none; }
+  #sanctuary-armory-panel[data-detail-open] .armory-hero { max-height: 150px; object-fit: contain; }
+  #armory-workbench { border-radius: 15px 15px 0 0; border-top: 2px solid #d0a164; padding: 9px; }
+  #armory-detail-body .armory-comparison { gap: 6px; }
+  #armory-detail-body .armory-comparison > div { padding: 6px; }
+}
+
+/* Trail markers follow the actual floor and checkpoint order. */
+.tower-map .tower-map-stops {
+  isolation: isolate;
+  padding: 22px 6px 14px; gap: 0;
+  background: linear-gradient(#16092c14,#13091d66),url("assets/trail.webp") center / cover;
+  border: 2px ridge #b8844b;
+}
+.tower-map-stops li { position: relative; min-width: 0; display: grid; place-items: center; min-height: 88px; }
+.tower-map-stops li:not(:last-child)::after {
+  content: ""; position: absolute; z-index: -1;
+  top: 50%; left: 50%; width: 100%; height: 3px;
+  background: #ffdc8f; box-shadow: 0 0 5px #fb8145, 0 0 0 1px #603041;
+}
+.tower-map-stops li[data-trail=left]::after { transform: translateX(-100%); }
+.tower-map-stops li[data-trail=up]:not(:last-child)::after { top: -50%; height: 100%; width: 3px; }
+.tower-map .tower-map-stops button {
+  width: min(78px, 95%); height: auto; aspect-ratio: 1;
+  border: 3px ridge #edb876; border-radius: 50%; padding: 4px 0;
+  background: radial-gradient(#713347,#201328); color: #fff0cd;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  text-align: center; box-shadow: 0 3px 0 #170f21;
+}
+.tower-map .tower-map-stops svg { display: block; width: 18px; height: 18px; }
+.tower-map .tower-map-stops button[data-status=locked] { background: #201b2bf0; border-color: #716177; color: #cbc0d4; }
+.tower-map .tower-map-stops button[data-status=done] { background: #183631; }
+.tower-map .tower-map-stops button[aria-pressed=true] {
+  border-color: #94ffb4; background: #214735; box-shadow: 0 0 0 2px #faf3b6,0 0 18px #51ff84;
+}
+.tower-map .tower-map-stops strong { font-size: clamp(11px, 3.3vw, 13px); }
+.tower-map .tower-map-destination h3 { color: #421f33; padding: 8px 12px; background: #f1d2a5; border: 3px ridge #c99353; }
+.tower-room-action[data-status=open] { background: #174234; border-color: #74c29b; }
+@media (max-width: 385px) {
+  .tower-map .tower-map-stops { padding-inline: 0; }
+  .tower-map-stops li { min-height: 76px; }
+  .tower-map .tower-map-stops svg { width: 13px; height: 13px; }
+}
+
+/* Treasure choices */
+#reward-view { max-width: 680px; margin: 12px auto; }
+#reward-view .run-header { margin: 0; background: #221528; border: 1px solid #956744; padding: 10px 12px; }
+#reward-view .run-header-title h1 { color: #ffdc98; }
+#reward-view .treasure-scene { height: clamp(88px, 14vh, 148px); background: url("assets/treasure.webp") center 52% / cover; }
+#reward-view .reward-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 10px auto; }
+#reward-list .reward-card {
+  position: relative; overflow: clip;
+  display: grid; grid-template-columns: clamp(65px, 19vw, 100px) 1fr; gap: 14px;
+  width: 100%; min-height: 106px; height: auto; padding: 10px 12px; align-items: center;
+  color: #fcdfaf; border: 2px ridge #9f724a; border-radius: 8px;
+  background: linear-gradient(110deg,#44273e,#22152a 65%); text-align: left;
+}
+#reward-list .reward-card[aria-pressed=true] { border-color: #ffd36d; box-shadow: inset 0 0 16px #fb913a40, 0 0 7px #ffbe4785; }
+#reward-list .reward-card[aria-pressed=true] strong::before { content: '✓ '; color: #81ebb0; }
+#reward-list .reward-card-body { margin: 0; min-width: 0; flex-flow: row wrap; align-items: center; gap: 3px 8px; }
+#reward-list .reward-status-pill { align-self: center; }
+#reward-list :is(.reward-desc,.reward-upg-diff,.reward-select) { flex-basis: 100%; }
+#reward-list .reward-card strong { font-size: 19px; }
+#reward-list .reward-card small { color: #e9bc87; }
+#reward-list .reward-desc { margin: 4px 0; color: #f3e2d9; font-size: 14px; }
+#reward-list .reward-card:not([aria-pressed=true]) :is(.reward-upg-diff,.reward-select) { display: none; }
+#reward-list .reward-select { background: transparent; color: #90e4b7; padding: 0; border: 0; min-height: 0; font-size: 13px; }
+.reward-pedestal { position: relative; display: grid; place-items: center; height: 86px; background: radial-gradient(#a9583877,transparent 68%); }
+.reward-pedestal::after { content: ''; position: absolute; width: 90%; bottom: 0; height: 9px; background: #795054; border-block: 3px ridge #e4ad61; box-shadow: 0 4px #32182e; }
+.reward-pedestal img { position: relative; z-index: 1; width: 100%; height: 80px; image-rendering: pixelated; object-fit: contain; }
+#claim-reward, #armory-equip-btn, #desk-lab, #lab-cast, #desk-place {
+  min-height: 46px; color: #361928; background: linear-gradient(#ffdf90,#de9d50); border: 3px ridge #ffcc76; font-weight: 800;
+}
+#claim-reward { width: 100%; position: sticky; bottom: 6px; z-index: 2; margin: 0; font-size: 17px; }
+#claim-reward:disabled { background: #37273d; color: #d8bd9b; border-color: #997450; }
+
+
+/* Spell desk and practice room */
+#practice { width: min(602px, calc(100vw - 18px)); }
+#tome-editor, #practice .sheet-panel {
+  background: #21172a; border: 1px solid #9c704a; padding: 10px;
+  color: #f4dfc5; font-size: 14px;
+}
+#tome-editor { margin-bottom: 12px; }
+#tome-editor, #practice .sheet-panel, #grimoire-list { min-width: 0; }
+.spell-pages {
+  margin: 0 auto; display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  place-items: center; gap: 2%; background: url("assets/book.webp") center / 116% 127%;
+  padding: 18px 10%; min-height: 128px; max-width: 570px;
+}
+#desk-bank, #lab-bank {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 9px;
+}
+#lab-bank { max-height: 32dvh; overflow-y: auto; padding: 6px 0; }
+:is(.spell-pages, #desk-bank, #lab-bank) button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #ffe5b7; background: radial-gradient(#472452,#170e23);
+  border: 2px ridge #d3a559; border-radius: 6px; min-width: 0; min-height: 58px; padding: 4px;
+  width: clamp(56px, 17vw, 76px); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere;
+}
+.spell-pages button { width: 100%; max-width: 80px; box-shadow: 0 3px #744525; }
+.spell-pages button:disabled { color: #f7cd8c; font-size: 22px; opacity: .82; }
+.spell-pages button[aria-pressed=true], :is(.spell-pages,#desk-bank,#lab-bank) button:hover:enabled {
+  border-color: #84ffc5; box-shadow: 0 0 9px #2acc9b;
+}
+:is(.spell-pages,#desk-bank,#lab-bank) button img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+#desk-preview, #lab-preview {
+  padding: 9px 12px; background: #f6deb3; color: #432033; border: 2px ridge #d59d61; min-height: 45px; line-height: 1.5;
+}
+#desk-preview strong { color: #254e40; }
+.desk-controls, .formula-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-block: 8px; }
+.desk-controls button, .formula-actions button {
+  min-height: 44px; flex: 1 1 auto; padding: 5px 8px; font-size: 14px;
+}
+.formula-actions button { background: #31223c; color: #f7d5a6; border: 1px solid #926749; border-radius: 4px; }
+.formula-actions button[aria-pressed=true], #desk-pin[aria-pressed=true] { color: #ffdd72; background: #503130; }
+#desk-place { width: 100%; }
+#desk-place[hidden] { display: none; }
+#desk-place:disabled { opacity: .7; }
+.lab-target {
+  display: grid; grid-template-columns: 35% minmax(0,1fr); gap: 8px; align-items: center; padding: 8px 10px;
+  background: linear-gradient(90deg,#180c2333,#190e26ec 48%), url("assets/armory.webp") center / cover;
+}
+.lab-target canvas { width: 100%; max-height: 125px; object-fit: contain; image-rendering: pixelated; }
+.lab-target p { margin: 5px 0; }
+#lab-search, #lab-enemy { width: 100%; color: #ffe9cc; min-height: 42px; padding: 6px; border: 1px solid #bc8d57; background: #201728; }
+#lab-result { font-size: 13px; margin: 6px 0; color: #abe3cb; }
+#tools-tome .grimoire-card { background: linear-gradient(145deg,#37213c,#21182e); border: 1px solid #99704e; }
+#bestiary-list .bestiary-card.is-discovered { background: #241a31; border: 1px solid #9f7155; }
+#bestiary-list .bestiary-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bestiary-actor {
+  width: 100%; height: 134px; object-fit: contain; image-rendering: pixelated;
+  background: linear-gradient(#24143166,#190c2877), url("assets/trail.webp") center / cover;
+  box-shadow: inset 0 -16px 24px #160d27;
+}
+#bestiary-list .bestiary-foot { display: flex; gap: 8px; flex-wrap: wrap; color: #ffce90; }
+.monster-moves summary { cursor: pointer; color: #92ebca; padding: 10px 0; min-height: 44px; }
+.monster-moves p { margin: 4px 0; color: #efdaba; font-size: 13px; }
+@media(max-width: 480px) {
+  #tome-editor, #practice .sheet-panel { padding: 6px; }
+  .spell-pages { padding: 13px 6%; min-height: 110px; }
+  #desk-bank { gap: 4px; }
+  #desk-bank button, #lab-bank button { width: calc(25% - 6px); }
+  #lab-bank { max-height: 28dvh; }
+  #practice .spell-pages { min-height: 96px; }
+  .desk-controls button { font-size: 13px; padding-inline: 6px; }
+  #reward-list .reward-card { gap: 9px; padding: 7px; }
+}
+
+/* Skip or dismiss with Escape. The underlying turn and loot are already saved. */
+#encounter-reveal {
+  overflow: hidden; position: fixed; width: min(550px, 94vw); max-height: 96dvh; padding: 0;
+  background: #190e23; color: #fff0ce; border: 3px ridge var(--glow); border-radius: 10px;
+  text-align: center; box-shadow: 0 0 65px color-mix(in srgb,var(--glow) 34%,transparent);
+}
+#encounter-reveal::backdrop { background: #0e071ad9; }
+#encounter-reveal form { margin: 0; position: absolute; top: 7px; right: 7px; }
+#encounter-reveal button { min-width: 58px; min-height: 44px; background: #1c1029de; color: #ffdeb1; }
+#reveal-art {
+  position: relative; isolation: isolate; display: grid; place-items: end center; overflow: hidden;
+  height: min(56vw, 340px, 55dvh); background: #1d0c2e;
+}
+#encounter-reveal[data-scene=boss] #reveal-art {
+  aspect-ratio:16/9; height:auto; max-height:60dvh;
+  background:radial-gradient(ellipse at 50% 75%,var(--glow),#1b1029 70%);
+}
+#reveal-art .boss-landscape { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+#reveal-art .boss-actor {
+  position:absolute; bottom:6%; height:92%; width:100%; object-fit:contain; image-rendering:pixelated;
+  filter:drop-shadow(0 2px 3px #100b1c) drop-shadow(0 0 6px var(--glow));
+  transform-origin:50% 92%; animation:boss-arrive calc(.65s * var(--pace)) ease-out;
+}
+#encounter-reveal[data-scene=boss] #reveal-art::before { display:none; }
+#reveal-art::before {
+  content: ''; position: absolute; z-index: -1; width: 150%; aspect-ratio: 1;
+  top: 50%; left: 50%; translate: -50% -50%;
+  background: repeating-conic-gradient(var(--glow) 0 2deg,transparent 3deg 14deg); opacity: .35;
+}
+#reveal-art .treasure-scene { width: 100%; height: 100%; background: url("assets/vault.webp") center / cover; animation: chest-shake calc(.11s * var(--pace)) 5; }
+#reveal-art .treasure-scene::after { content: ''; display: block; height: 100%; background: url("assets/treasure.webp") center / cover; opacity: 0; animation: open-vault calc(.42s * var(--pace)) calc(.54s * var(--pace)) forwards; }
+#encounter-reveal[data-scene=chest] #reveal-art::before { z-index: 1; animation: chest-rays calc(.9s * var(--pace)) calc(.55s * var(--pace)) both; }
+.reveal-copy { padding: 14px 6px; background: linear-gradient(#33172d,#170e22); border-top: 2px ridge var(--glow); }
+.reveal-copy span { font-weight: bold; color: var(--glow); }
+.reveal-copy h2 { font-size: clamp(19px,5vw,28px); margin: 4px 0 0; text-shadow: 0 2px #5b2637; }
+@keyframes boss-arrive { from { transform: translateY(26%) scale(.65); filter: brightness(0); } 70% { filter: brightness(1.7); } }
+@keyframes chest-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes open-vault { from { opacity: 1; filter: brightness(2.3); } to { opacity: 1; filter: brightness(1); } }
+@keyframes chest-rays { from { opacity: .05; scale: .1; } 32% { opacity: .65; } to { opacity: 0; scale: 1.3; } }
+
+/* Keep the home, archive and end-of-run panels in the same palette as the sanctuary. */
+#home-view .home-illustration { border:2px ridge #af875e; background:#21182c; box-shadow:0 8px 35px #4d23622e; }
+#home-view .art-label, #home-view .home-spell { color:#ebc18c; background:linear-gradient(95deg,#331e31,#1b1427); }
+#home-view .home-buttons button:not([hidden]) { display:inline-flex; justify-content:center; gap:8px; align-items:center; min-height:46px; }
+#home-arrow,#home-book { display:inline-flex; }
+#home-view .home-buttons .icon { width:16px; height:16px; }
+#home-view #new-run { background:linear-gradient(#ffe1a0,#e7a552); border:2px ridge #ffcb79; color:#321a24; }
+#home-view #home-grimoire { color:#ffdeb3; border-color:#8a684f; background:#281a2c; }
+#sanctuary-insight-panel .sanctuary-panel-head,
+#sanctuary-deck-section .sanctuary-panel-head,
+#loadout-view .run-header {
+  background:linear-gradient(90deg,#1c1024f7 10%,#25132bec 55%,#25153277),url("assets/book.webp") center 61% / cover;
+  border:1px solid #966942; padding:10px; color:#ffe4b6;
+}
+#sanctuary-insight-panel .sanctuary-action-row button, #sanctuary-deck-section .sanctuary-deck-actions button { min-height:44px; }
+#sanctuary-insight-panel #sanctuary-open-grimoire-btn { color:#f7d1a2; background:#352133; border:1px solid #896347; }
+#shop-empty:not([hidden]) { background:#261a27; border:1px dashed #977050; padding:16px; text-align:center; color:#ffdfa8; }
+#shop-receipt:not([hidden]) { color:#b5f9d6; }
+#gear-rift-reward-dialog .dialog-heading {
+  background:linear-gradient(90deg,#201226f5 0%,#27142dbf 46%,#23112846),url("assets/vault.webp") center 51% / cover;
+  padding:10px; border-bottom:2px ridge #b38450; color:#ffdeab;
+}
+#gear-rift-reward-close { background:#22112af0; border-color:#bb916a; }
+
+#result-view { margin:clamp(10px,3vh,30px) auto; max-width:720px; }
+#result-view .result-banner {
+  display:flex; flex-direction:column; justify-content:end; align-items:center; min-height:clamp(160px,26vh,250px);
+  padding:16px; border:2px ridge #ab7756; border-radius:7px 7px 0 0;
+  background:linear-gradient(transparent,#130d1cc2 74%,#160f20),url("assets/tower-rooms/zone-01.webp") center / cover;
+}
+#result-view[data-outcome=won] .result-banner { background-image:linear-gradient(transparent,#1c1228ef),url("assets/trail.webp"); }
+#result-view[data-outcome=complete] .result-banner { background-image:linear-gradient(transparent,#1b0c238c 62%,#1b0e21),url("assets/tower-rooms/boss-100.webp"); }
+#result-view .result-medal { display:inline-flex; gap:6px; align-items:center; background:#201225e8; border:1px solid #d6a465; color:#ffdf89; padding:4px 12px; }
+#result-view #result-seal { width:23px; height:23px; border:none; }
+#result-seal .icon { width:20px; height:20px; }
+#result-view h1 { margin:8px 0 0; font-size:clamp(24px,5vw,34px); color:#ffe2a5; text-shadow:0 2px 3px #100717; }
+#result-view #result-description { text-wrap:balance; color:#e8d6c2; line-height:1.6; font-size:15px; }
+#result-stats { margin:18px auto; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; border:0; padding:0; }
+#result-stats > div { padding:12px 4px; border:1px solid #714e47; background:linear-gradient(135deg,#312136,#1a1426); }
+#result-stats strong { font-size:clamp(21px,4vw,27px); color:#ffcf82; }
+#result-stats span { color:#efd9cc; font-size:13px; }
+#result-view #discoveries { margin:18px auto; padding:12px 14px; background:#1e182a; border:1px solid #493849; }
+#result-view #discoveries h2 { margin-bottom:5px; color:#ffdfa6; font-size:16px; }
+#result-view .result-actions { gap:8px; flex-wrap:wrap; }
+#result-view .result-actions button { min-height:44px; }
+@media(max-width:600px) {
+  #result-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #result-view .result-actions { display:grid; grid-template-columns:1fr 1fr; }
+  #result-view .result-actions button { padding:8px 5px; min-width:0; }
+  #result-view .result-actions .primary-button { grid-column:1/-1; }
+  #result-stats > div { padding-block:7px; }
+  #result-seed { overflow-wrap:anywhere; }
+}

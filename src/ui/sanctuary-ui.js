@@ -1,3 +1,4 @@
+import { drawPlayerV2 } from '../player-art-v2.js';
 import { getRiftBackground } from '../rift-backgrounds.js';
 import { WORDS, START_WORDS, parseSpell } from '../words.js';
 import {
@@ -330,9 +331,9 @@ function renderArmory(state) {
     return def && (armorySlotFilter === 'all' || def.slot === armorySlotFilter);
   });
 
-  if (!owned.some(entry => entry.id === selectedArmoryGearId)) {
-    selectedArmoryGearId = GEAR_SLOTS.map(slot => equipped[slot]).find(Boolean)
-      ?? filteredVault[0]?.id ?? owned[0]?.id ?? null;
+  if (!filteredVault.some(entry => entry.id === selectedArmoryGearId)) {
+    selectedArmoryGearId = filteredVault.find(entry => Object.values(equipped).includes(entry.id))?.id
+      ?? filteredVault[0]?.id ?? null;
   }
 
   panel.toggleAttribute('data-detail-open', armoryDetailOpen && Boolean(selectedArmoryGearId));
@@ -340,10 +341,10 @@ function renderArmory(state) {
 
   const slotsEl = $('armory-slots');
   if (slotsEl) {
-    slotsEl.innerHTML = GEAR_SLOTS.map(slot => {
+    slotsEl.innerHTML = '<canvas class="armory-hero" width="56" height="52" aria-label="ตัวละครของคุณ"></canvas>' + GEAR_SLOTS.map(slot => {
       const entry = equippedEntries[slot];
       const slotLabel = GEAR_SLOT_LABELS[slot];
-      const sprite = itemSpriteStyle({ slot });
+      const sprite = itemSpriteStyle(entry?.def ?? { slot });
       if (!entry) {
         return `<article class="armory-slot-card is-empty" data-armory-slot="${slot}">
           <div class="armory-slot-head">
@@ -363,7 +364,7 @@ function renderArmory(state) {
           <span class="armory-slot-label">${slotLabel}</span>
           <span class="armory-slot-state">${GEAR_RARITY_LABELS[def.rarity]}${refine > 0 ? ` · +${refine}` : ''}</span>
         </div>
-        <button id="armory-equipped-${slot}" type="button" class="armory-slot-select" data-armory-select="${def.id}" aria-controls="armory-workbench" aria-pressed="${selected}">
+        <button id="armory-equipped-${slot}" type="button" class="armory-slot-select" data-armory-browse="${slot}" aria-label="ดู${slotLabel}ในคลัง">
           <span class="armory-slot-icon item-sprite" aria-hidden="true" style="${sprite}"></span>
           <span class="armory-slot-info"><strong>${escape(def.name)}${refine > 0 ? ` +${refine}` : ''}</strong></span>
         </button>
@@ -372,6 +373,7 @@ function renderArmory(state) {
         </div>
       </article>`;
     }).join('');
+    drawPlayerV2(slotsEl.querySelector('canvas').getContext('2d'), 25, 48, { appearance: p.appearance, equippedGear: equipped });
   }
 
   for (const btn of $('armory-slot-filters').querySelectorAll('[data-armory-filter]')) {
@@ -422,6 +424,8 @@ function renderArmory(state) {
 
   const current = equippedEntries[selectedDef.slot];
   $('armory-current-gear').hidden = isEq;
+  $('armory-current-icon').hidden = !current;
+  $('armory-current-icon').style.cssText = current ? itemSpriteStyle(current.def) : '';
   $('armory-current-name').textContent = current
     ? `${current.def.name}${current.refine > 0 ? ` +${current.refine}` : ''}`
     : 'ช่องนี้ว่าง';

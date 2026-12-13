@@ -1,9 +1,9 @@
-import { WORDS, START_WORDS, ELEMENT_LABELS, RARITIES, getCardDetails, getCardUpgradeComparison } from '../words.js';
+import { ELEMENT_VULNERABILITY, ELEMENT_SECONDARY_VULNERABILITY, WORDS, START_WORDS, ELEMENT_LABELS, RARITIES, getCardDetails, getCardUpgradeComparison } from '../words.js';
 import { ENEMY_TRAITS } from '../enemy-traits.js';
 import { ENDGAME_ENEMIES } from '../endgame-tower.js';
 import { ACHIEVEMENTS } from './storage-discovery.js';
 import {
-  ENEMIES,
+  ENEMIES, createEnemy, intent,
   getHandLimit,
   getMaxMana,
   MAX_BELT_ITEMS,
@@ -66,6 +66,7 @@ export function createModalsController(ctx) {
     const progressBar = $('grimoire-progress-bar');
     if (!listEl || !wordGuideEl) return;
 
+    ctx.renderSpellDesk();
     const discoveredList = MASTER_FORMULAS.filter(f => ctx.accountDiscovered.has(f.key));
     const totalCount = MASTER_FORMULAS.length;
     const pct = totalCount ? Math.round((discoveredList.length / totalCount) * 100) : 0;
@@ -92,7 +93,8 @@ export function createModalsController(ctx) {
     if (showingWords) return;
 
     let filtered = MASTER_FORMULAS;
-    if (grimoireTab === 'discovered') filtered = discoveredList;
+    if (grimoireTab === 'favorites') filtered = MASTER_FORMULAS.filter(f => ctx.favorites.has(f.key));
+    else if (grimoireTab === 'discovered') filtered = discoveredList;
     else if (grimoireTab === 'attack') filtered = MASTER_FORMULAS.filter(f => f.group === 'attack');
     else if (grimoireTab === 'defense') filtered = MASTER_FORMULAS.filter(f => f.group === 'defense');
     else if (grimoireTab === 'summon') filtered = MASTER_FORMULAS.filter(f => f.group === 'summon');
@@ -103,10 +105,11 @@ export function createModalsController(ctx) {
     const word = $('grimoire-word-filter').value;
     if (word) filtered = filtered.filter(f => f.phrase.includes(word));
     const castableOnly = inBattle && $('grimoire-castable').checked;
-    if (castableOnly) filtered = filtered.filter(f => ctx.accountDiscovered.has(f.key) && canFormPhraseInHand(state, f.phrase));
+    if (castableOnly) filtered = filtered.filter(f => (ctx.accountDiscovered.has(f.key) || ctx.favorites.has(f.key)) && canFormPhraseInHand(state, f.phrase));
 
     if (!filtered.length) {
       const emptyText = castableOnly ? 'ไม่มีสูตรที่ค้นพบซึ่งร่ายได้จากไพ่และมานาตอนนี้'
+        : grimoireTab === 'favorites' && !ctx.favorites.size ? 'กด ☆ ปักสูตรที่ต้องการเก็บไว้'
         : word ? 'ไม่มีสูตรที่ตรงกับคำและหมวดที่เลือก' : 'ลองร่ายคาถาให้สำเร็จเพื่อบันทึกสูตรลงตำรา';
       listEl.innerHTML = `<p class="grimoire-empty">${emptyText}</p>`;
       return;
@@ -123,12 +126,17 @@ export function createModalsController(ctx) {
     const tomePanel = $('tools-tome');
     if (tomePanel) tomePanel.scrollTop = 0;
     listEl.innerHTML = filtered.slice(first, first + GRIMOIRE_PAGE_SIZE).map(f => {
-      const discovered = ctx.accountDiscovered.has(f.key);
+      const pinned = ctx.favorites.has(f.key);
+      const discovered = ctx.accountDiscovered.has(f.key) || pinned;
       const playableNow = castableOnly || inBattle && discovered && Boolean(canFormPhraseInHand(state, f.phrase));
       if (discovered) {
         const cost = battleActive ? battleSpellCost(state, { ids: f.phrase, spell: f.spell, cost: f.cost }) : f.cost;
         const chips = f.phrase.map(id => `<span class="grimoire-word-pill word-${id}">${icon(id)}<span>${WORDS[id]?.label ?? id}</span></span>`).join('<span class="grimoire-word-arrow" aria-hidden="true">+</span>');
-        return `<article class="grimoire-card is-discovered ${f.kindClass} ${playableNow ? 'is-playable' : ''}"><div class="grimoire-card-head"><span class="grimoire-cat">${f.category}</span><strong class="grimoire-title">${escape(f.expression)}</strong><span class="grimoire-cost">${cost} มานา</span></div><div class="grimoire-words">${chips}</div><div class="grimoire-card-foot"><p class="grimoire-desc">${escape(describeFormulaEffect(f))}</p>${playableNow ? `<button type="button" class="secondary-button small-button grimoire-use-btn" data-grimoire-combo="${f.key}">วางลงแท่นร่าย</button>` : ''}</div></article>`;
+        return `<article class="grimoire-card is-discovered ${f.kindClass} ${playableNow ? 'is-playable' : ''}"><div class="grimoire-card-head"><span class="grimoire-cat">${f.category}</span><strong class="grimoire-title">${escape(f.expression)}</strong><span class="grimoire-cost">${cost} มานา</span></div><div class="grimoire-words">${chips}</div>
+          <div class="formula-actions">
+            <button type="button" data-pin="${f.key}" aria-pressed="${pinned}">${pinned ? '★ เลิกปัก' : '☆ ปักสูตร'}</button>
+            <button type="button" data-study="${f.key}">เปิดในสมุด</button>
+          </div><div class="grimoire-card-foot"><p class="grimoire-desc">${escape(describeFormulaEffect(f))}</p>${playableNow ? `<button type="button" class="secondary-button small-button grimoire-use-btn" data-grimoire-combo="${f.key}">วางลงแท่นร่าย</button>` : ''}</div></article>`;
       }
       const maskedChips = f.phrase.map(() => `<span class="grimoire-word-pill is-locked">??</span>`).join('<span class="grimoire-word-arrow" aria-hidden="true">+</span>');
       return `<article class="grimoire-card is-locked ${f.kindClass}"><div class="grimoire-card-head"><span class="grimoire-cat">${f.category}</span><strong class="grimoire-title">สูตรที่ยังไม่ค้นพบ (${f.phrase.length} คำ)</strong><span class="grimoire-cost">${f.cost} มานา</span></div><div class="grimoire-words">${maskedChips}</div><div class="grimoire-card-foot"><p class="grimoire-desc">ต้องเรียงคำ ${f.phrase.length} ใบและกด “ร่ายคาถา” ให้สำเร็จเพื่อบันทึกสูตรนี้</p></div></article>`;
@@ -271,7 +279,7 @@ export function createModalsController(ctx) {
       }
       const { def, refine } = entry;
       const refineCopy = refine > 0 ? ` · โบนัส +${refine}: ${describeGearRefineBonus(def, refine)}` : '';
-      return `<article class="relic-draft-card inv-gear-card is-owned is-equipped gear-rarity-${def.rarity}"><div class="relic-draft-head"><span class="relic-draft-icon">${escape(def.icon)}</span><div><strong>${escape(def.name)}${refine > 0 ? ` +${refine}` : ''}</strong><span class="relic-floor-badge">${GEAR_SLOT_LABELS[slot]} · ${GEAR_RARITY_LABELS[def.rarity]}</span></div></div><p class="relic-draft-desc">${escape(def.summary)}${escape(refineCopy)}</p></article>`;
+      return `<article class="relic-draft-card inv-gear-card is-owned is-equipped gear-rarity-${def.rarity}"><div class="relic-draft-head"><span class="item-sprite" aria-hidden="true" style="${itemSpriteStyle(def)}"></span><div><strong>${escape(def.name)}${refine > 0 ? ` +${refine}` : ''}</strong><span class="relic-floor-badge">${GEAR_SLOT_LABELS[slot]} · ${GEAR_RARITY_LABELS[def.rarity]}</span></div></div><p class="relic-draft-desc">${escape(def.summary)}${escape(refineCopy)}</p></article>`;
     }).join('');
 
     bodyEl.innerHTML = `
@@ -323,6 +331,7 @@ export function createModalsController(ctx) {
       }
     }
 
+    filteredKinds.sort((a, b) => Number(accountBestiary.has(b)) - Number(accountBestiary.has(a)));
     listEl.innerHTML = filteredKinds.map(kind => {
       const e = ENEMIES[kind];
       const trait = ENEMY_TRAITS[kind];
@@ -338,9 +347,13 @@ export function createModalsController(ctx) {
           <p class="bestiary-desc muted">ยังไม่เคยเผชิญหน้าในหอคอย</p>
         </div>`;
       }
+      const enemy = createEnemy(kind);
+      const attacks = [...new Set([1, 2, 3, 4].map(turn => intent(enemy, turn, [enemy]).label))];
+      const weak = [ELEMENT_VULNERABILITY[e.affinity], ELEMENT_SECONDARY_VULNERABILITY[e.affinity]]
+        .filter(Boolean).map(id => ELEMENT_LABELS[id]).join(' · ');
       return `<div class="bestiary-card is-discovered ${e.isBoss ? 'is-boss' : ''}">
         <div class="bestiary-head">
-          <span class="bestiary-icon">${e.isBoss ? '👑' : '👾'}</span>
+          <canvas class="bestiary-actor" width="156" height="128" data-actor="${kind}" aria-hidden="true"></canvas>
           <strong>${escape(e.name)}</strong>
           ${aff}
         </div>
@@ -355,10 +368,15 @@ export function createModalsController(ctx) {
           ${trait?.counter ? `<p class="bestiary-counter">💡 <em>แก้ทาง:</em> ${escape(trait.counter)}</p>` : ''}
         </div>
         <div class="bestiary-foot">
-          <span class="tag-defeated">✓ บันทึกข้อมูลแล้ว</span>
+          <span class="tag-defeated">ปราบแล้ว ${ctx.defeats[kind] ?? 0} ครั้ง</span>
+          ${weak ? `<span>แพ้ธาตุ ${weak}</span>` : ''}
+        </div>
+        <div>
+          <details class="monster-moves"><summary>ท่าต่อสู้</summary>${attacks.map(label => `<p>${escape(label)}</p>`).join('')}</details>
         </div>
       </div>`;
     }).join('');
+    ctx.observeBestiary(listEl);
   }
 
   function renderAchievements() {

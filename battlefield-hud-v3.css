@@ -51,7 +51,13 @@
 .hud-v3 .inspect-sheet::backdrop { background:#07050ccc; }
 .hud-v3 .inspect-sheet-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
 .hud-v3 .inspect-content { display:grid; gap:8px; }
-.hud-v3 .inspect-content > * { min-width:0; }
+.hud-v3 .inspect-content > * { min-width:0; position:static; display:grid; gap:8px; pointer-events:auto; }
+.hud-v3 #inspect-content :is(.enemy-card,.major-boss-hud,.summon-card) {
+  position:static; transform:none; translate:none; display:grid; gap:6px; text-align:left;
+  width:100%; max-width:none; padding:10px; background:#211929; border:1px solid #816546; color:#ffe8be;
+}
+.hud-v3 #inspect-content :is(.enemy-mobile-heading strong,.major-boss-hud-title strong,.enemy-intent,.enemy-hp-text,.enemy-badge) { font-size:13px; }
+.hud-v3 .battlefield-wrap:has(.tutorial:not([hidden])) .tutorial { position:static; max-width:none; width:100%; border:0; border-top:1px solid #504255; }
 @media(max-width:950px) {
   .hud-v3 .hud-arena { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:7px; }
   .hud-v3 .hud-stage { grid-column:1/-1; grid-row:1; }
@@ -77,7 +83,28 @@
   .hud-v3 .battle-scene { aspect-ratio:16/9; }
   .hud-v3 .hud-stage-caption { min-height:22px; padding:0 2px 3px; }
   .hud-v3 .hud-stage .battlefield-wrap { position:relative; }
-  .hud-v3 .battlefield-wrap .tutorial { position:absolute; z-index:8; left:4px; right:4px; bottom:4px; margin:0; max-height:42px; overflow:auto; }
+  .hud-v3 .battlefield-wrap .tutorial { position:static; padding:1px 5px; }
+  .hud-v3 .hud-inspect-open { border:1px solid #806649; color:#ffe8bb; background:#312038; min-height:32px; font-size:12px; }
+  .hud-v3 .hud-rail-heading { display:none; }
+  .hud-v3 .hud-left:has(.hud-empty) { display:none; }
+  .hud-v3 .hud-arena:not(:has(.summon-card)) .hud-right { grid-column:1/-1; }
+  .hud-v3 .hud-right { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  .hud-v3 .hud-right :is(#enemy-list,#major-boss-hud):not([hidden]) { display:contents; }
+  .hud-v3 .hud-right:has(#major-boss-hud[hidden]):has(.enemy-card:only-child),
+  .hud-v3 .hud-right:has(#enemy-list:empty):has(.major-boss-hud:only-child), .hud-v3 .hud-arena:has(.summon-card) .hud-right { grid-template-columns:1fr; }
+  .hud-v3 .hud-arena:has(.summon-card) .hud-right { max-height:148px; overflow:auto; }
+  .hud-v3 .hud-rail :is(.enemy-mobile-heading strong,.major-boss-hud-title strong,.enemy-intent,.enemy-hp-text) { font-size:11px; line-height:1.35; }
+  #battle-view.hud-v3 .hud-right #enemy-list .enemy-card .enemy-info { display:none; }
+  .hud-v3 .hud-right #enemy-list .enemy-card { grid-template-columns:1fr auto; align-items:center; min-height:52px; }
+  .hud-v3 .hud-right .enemy-mobile-heading,.hud-v3 .hud-right .enemy-hp,.hud-v3 .hud-right .enemy-info { grid-column:1/-1; }
+  .hud-v3 .hud-right #major-boss-hud .major-boss-hud { min-height:52px; }
+  .hud-v3 .hud-right #major-boss-hud .major-boss-hud-title strong { white-space:normal; }
+  #story-banner.is-collapsed { display:flex; gap:5px; padding:4px 7px; align-items:center; font-size:12px; }
+  #story-banner.is-collapsed .story-kicker { color:#edc687; }
+  #story-banner.is-collapsed .story-title { font-size:12px; }
+  .hud-v3 .hud-right:has(#major-boss-hud:not([hidden])) #enemy-list .enemy-card:only-child { grid-column:auto; }
+  #story-banner .story-toggle-btn { flex:none; min-height:36px; padding:4px 8px; }
+  .hud-v3 #inspect-content .enemy-info { display:flex; }
   .hud-v3 #summon-panel .enemy-info { display:none; }
   .hud-v3 #summon-panel .hud-empty { display:none; }
   .hud-v3 .word-bank { justify-content:flex-start; padding:5px 7px 8px; gap:7px; }

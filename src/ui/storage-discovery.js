@@ -1,4 +1,5 @@
-import { getSpellCatalog } from '../words.js';
+import { getFormulaCategory } from '../combos.js';
+import { FUSED_ELEMENTS, getSpellCatalog } from '../words.js';
 
 export const COMBAT_LOG_KEY = 'spell-foundry.combat-log.v1';
 export const DISCOVERED_KEY = 'spell-foundry.discovered.v1';
@@ -21,6 +22,27 @@ export const ACHIEVEMENTS = Object.freeze([
   { id: 'rift_clear', name: 'ผู้ผ่ารอยแยกมิติ', desc: 'พิชิตด่านท้าทาย Rift Dungeon ครบ 3 สเตจ', icon: '🌀' },
   { id: 'deck_master', name: 'คลังคำสมบูรณ์', desc: 'สะสมการ์ดคำในคลังครบ 7 ใบ', icon: '📜' },
 ]);
+
+export function castAchievements(parsed, summary) {
+  if (!parsed?.ok || summary.fizzled) return [];
+  const spell = parsed.spell;
+  const ids = [];
+  if (getFormulaCategory(spell).group === 'attack') ids.push('first_spell');
+  if (spell.elements?.length >= 2 || spell.secondElement || spell.elements?.some(id => FUSED_ELEMENTS[id])) {
+    ids.push('dual_fusion');
+  }
+  if (spell.grand) ids.push('grand_spell');
+  if (spell.form === 'chakram') ids.push('chakram_blade');
+  if (spell.barrage) ids.push('barrage_burst');
+  return ids;
+}
+
+export function victoryAchievement(summary) {
+  if (summary.riftCleared || summary.gearRiftCleared || summary.riftStageCleared === 3) return 'rift_clear';
+  if (!summary.defeatedBossFloor) return null;
+  const id = `boss_${summary.defeatedBossFloor}`;
+  return ACHIEVEMENTS.some(achievement => achievement.id === id) ? id : null;
+}
 
 export function loadTurnLogs(seed) {
   if (!seed) return [];

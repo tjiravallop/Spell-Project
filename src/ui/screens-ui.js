@@ -1,4 +1,5 @@
-import { WORDS, START_WORDS, getCardDescription, getCardUpgradeComparison } from '../words.js';
+import { compactCardIllustration, cardPortrait } from './card-art.js';
+import { WORDS, RARITIES, START_WORDS, getCardDescription, getCardUpgradeComparison } from '../words.js';
 import {
   MAX_CARD_UPGRADE,
   FLOOR50_BOSS_ROOM,
@@ -33,6 +34,8 @@ export function renderRewards(state, reveal) {
     }
   }
   $('reward-player').textContent = `พก ${state.player.words.length}/7 คำ · สะสม ${state.collection.length} ใบ · 💰 ${state.player.gold ?? 0} ทอง`;
+  $('claim-reward').disabled = true;
+  $('claim-reward').textContent = 'เลือกรางวัลก่อน';
   $('reward-list').classList.toggle('reward-reveal', reveal);
   $('reward-list').innerHTML = state.rewards.map((id, index) => {
     const word = WORDS[id];
@@ -65,16 +68,17 @@ export function renderRewards(state, reveal) {
       selectText = 'เต็ม +10 · รับ 20 ทอง';
     }
 
-    const bodyExtra = `
+    return `<button type="button" id="reward-${id}" class="reward-card word-${id} ${rarityClass(word)} ${meta.roleClass}"
+      data-reward="${id}" aria-pressed="false" style="--reveal-delay:${index * 85}ms">
+      <span class="reward-pedestal">${compactCardIllustration(id) || cardPortrait(id)}</span>
       <div class="reward-card-body">
+        <strong>${word.label}</strong> <small>${RARITIES[word.rarity ?? 'common']}</small>
         ${statusPill}
         <p class="reward-desc">${escape(fullDesc)}</p>
         ${diffHtml}
+        <span class="reward-select">${selectText}</span>
       </div>
-      <span class="reward-select">${selectText}</span>
-    `;
-
-    return `<button id="reward-${id}" class="reward-card playing-card word-${id} ${rarityClass(word)} ${meta.roleClass}" data-reward="${id}" style="--reveal-delay:${index * 85}ms">${playingCardFace(state, id, { bodyExtra })}</button>`;
+    </button>`;
   }).join('');
 }
 
@@ -123,21 +127,24 @@ export function renderResult(state, turnLogs, lastEnemies) {
   const won50 = won && state.room === FLOOR50_BOSS_ROOM;
   const won100 = won && (state.room >= FLOOR100_BOSS_ROOM || state.room >= 249);
   const p = state.player;
-  $('result-seal').innerHTML = icon(won ? 'book' : 'shield');
+  const floor = getFloorInfo(state.room, state.rooms.length).floor;
+  $('result-view').dataset.outcome = won100 ? 'complete' : won ? 'won' : 'lost';
+  $('result-floor').textContent = `ชั้น ${floor}`;
+  $('result-seal').innerHTML = icon(won ? 'ascension' : 'shield');
   $('result-title').textContent = won ? 'ผ่านช่วงเปิดหอคอย' : 'รอบนี้จบลง';
   $('result-description').textContent = won
     ? 'แวะจุดพักเพื่อฟื้นพลัง ซื้อไอเทม และจัดชุดคำก่อนไต่ต่อ'
     : 'คุณแพ้ก่อนถึงจุดพักชั้น 5 การ์ดสะสมและสูตรที่ค้นพบถูกล้างแล้ว';
   if (won100) {
-    $('result-title').textContent = '👑 พิชิตหอคอยสมบูรณ์แบบชั้น 100 — จอมเวทแห่งอนันตกาล!';
-    $('result-description').textContent = 'คุณปราบบอสใหญ่สุด “จ้าวแห่งกาลเวลาและมิติอนันต์” และครอบครองมงกุฎอนันตกาล สำเร็จ Endgame True Victory!';
+    $('result-title').textContent = 'พิชิตหอคอยครบ 100 ชั้น';
+    $('result-description').textContent = 'คุณปราบมหาเทพราชันอนันตกาลและครอบครองมงกุฎอนันตกาลแล้ว';
   } else if (won50) {
     $('result-title').textContent = 'พิชิตหอคอยถึงชั้น 50';
     $('result-description').textContent = 'ปราบราชันกี่ทอโลกแล้ว มุ่งหน้าสู่ชั้น 51–100 หรือกลับจุดพัก';
   }
   if ($('result-sanctuary')) {
     $('result-sanctuary').hidden = !won;
-    $('result-sanctuary').textContent = won100 ? '🏕 กลับจุดพักชั้น 95' : won50 ? '🏕 เข้าสู่จุดพักหลังบอส 50 & ไต่ต่อชั้น 51–100' : 'ไปจุดพักชั้น 5';
+    $('result-sanctuary').textContent = won100 ? 'กลับจุดพักชั้น 95' : won50 ? 'พักหลังบอสชั้น 50 เพื่อไต่ต่อ' : 'ไปจุดพักชั้น 5';
   }
   $('result-stats').innerHTML = [
     [`${(state.clearedRooms ?? []).length}/${state.rooms.length}`, 'ห้องที่ผ่าน'],

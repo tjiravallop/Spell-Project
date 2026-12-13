@@ -2138,6 +2138,7 @@ export function encounterMaxHp(kind, room) {
 }
 
 export function eternityDamageLimit(state, enemy) {
+  if (enemy.kind === 'void_kraken_leviathan' && state.enemies.some(ally => ally.kind === 'void_rift_tentacle' && ally.hp > 0)) return 0;
   if (enemy.kind === 'eternity_armory_god') {
     if (!state.armoryGodPhase) return Math.max(0, enemy.hp - ARMORY_GOD_PHASE_THRESHOLDS[0]);
     if (state.armoryGodPhase === 2) return Math.max(0, enemy.hp - ARMORY_GOD_PHASE_THRESHOLDS[1]);
@@ -3490,6 +3491,70 @@ export function claimGearRiftReward(original, gearId) {
   return { state, gear, outcome, prevRefine, newRefine, autoEquipped, goldGained, materialId, stashFullBonusGold, tier: pending.tier };
 }
 
+export function checkNetherForgeExposed(state, summary) {
+  if (state.netherPhase === 2) return;
+  if (!state.enemies.some(e => e.kind === 'nether_forge_pillar')) return;
+  if (state.enemies.some(e => e.hp > 0 && e.kind === 'nether_forge_pillar')) return;
+  const overlord = state.enemies.find(e => e.hp > 0 && e.kind === 'nether_forge_overlord');
+  if (!overlord) return;
+  state.netherPhase = 2;
+  overlord.netherExposedTurn = state.turn + 1;
+  summary.sequence?.push('🔥 เสาเตาหลอมพังทลายหมดแล้ว! จอมอสูรเตาหลอมเปิดจุดอ่อนเทิร์นหน้า (+35% ดาเมจ)');
+}
+
+export function awardEnemyBounty(state, enemy, summary) {
+  const player = state.player;
+  const base = ENEMIES[enemy.kind];
+  if (!base) return;
+  const bossEnemy = Boolean(base.isBoss || isBossRoom(state));
+  if (bossEnemy && hasCardReward(state) && cardRewardReplacesBounty(state)) return;
+  const rate = (summary.revisit ? REVISIT_REWARD_RATE : 1) * (player.blessings?.includes('blessing_fortune') ? 1.35 : 1);
+  const expGain = Math.max(1, Math.floor((base.exp ?? 8) * rate));
+  const goldGain = Math.max(1, Math.floor((base.gold ?? 6) * rate));
+  summary.expGain += expGain;
+  summary.goldGain += goldGain;
+  const gainedLevels = applyExpAndGold(player, expGain, goldGain);
+  if (gainedLevels.length) summary.levelUps.push(...gainedLevels);
+}
+
+export function resolveBattleVictory(state, summary, events) {
+  const player = state.player;
+  clearSummon(state);
+  player.elementBuffs = {};
+  if (state.rift) {
+    resolveRiftBattleVictory(state, summary, events);
+    return;
+  }
+  const dropsCardReward = hasCardReward(state);
+  const info = getFloorInfo(state.room, state.rooms.length);
+  if (info.isBoss) summary.defeatedBossFloor = info.floor;
+  delete state.magmaPuddles;
+  delete state.blackhole;
+  delete state.deathSpent;
+  delete state.legendaryTurns;
+  delete state.cthulhuPhase;
+  delete state.netherPhase;
+  delete state.eternityPhase;
+  clearPhase3BattleFlags(state);
+  if (!state.clearedRooms.includes(state.room)) state.clearedRooms.push(state.room);
+  recordClearedFloorProgress(state);
+  state.highestRoom = Math.max(state.highestRoom, Math.min(state.rooms.length - 1, state.room + 1));
+  if (dropsCardReward) {
+    if ((!info.isBoss || info.floor <= 4) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
+    makeRewards(state);
+    return;
+  }
+  summary.roomRecovery = recoverAfterRoom(state);
+  if (summary.revisit && (state.replayReturn || isSanctuaryUnlocked(state))) {
+    completeRevisitVictoryToSanctuary(state, summary);
+  } else if ([11, 23, 24].includes(state.room % 25)) {
+    advanceAfterBoss(state, summary, events);
+  } else {
+    state.room++;
+    enterRoom(state);
+  }
+}
+
 export function resolveRiftBattleVictory(state, summary, events) {
   const rift = state.rift;
   delete state.magmaPuddles;
@@ -3706,6 +3771,10 @@ export function completeBossVictoryTransition(state) {
   state.clearedRooms ??= [];
   if (!state.clearedRooms.includes(state.room)) state.clearedRooms.push(state.room);
   recordClearedFloorProgress(state, state.room);
+  return advanceAfterBoss(state);
+}
+
+function advanceAfterBoss(state, summary, events) {
   const rel = state.room % 25;
   const D = Math.floor(state.room / 25);
 
@@ -3729,7 +3798,11 @@ export function completeBossVictoryTransition(state) {
   }
   if (rel === 24) {
     const majorBossFloor = (D + 1) * 10;
-    grantBossRelic(state.player, majorBossFloor);
+    const relicId = grantBossRelic(state.player, majorBossFloor);
+    if (relicId && summary) {
+      summary.relicDropped = relicId;
+      events.push({ type: 'relic', relicId });
+    }
     if (majorBossFloor === 100 || state.room >= (state.rooms?.length ?? TOTAL_TOWER_ROOMS) - 1) {
       state.phase = 'won';
       return state;
@@ -4836,7 +4909,7 @@ export function useBattleItem(original, beltIndex) {
   state.highestRoom ??= state.room;
   let effectText = '';
   const events = [];
-  const summary = { roomRecovery: 0 };
+  const summary = { roomRecovery: 0, revisit: isRoomRevisit(state), expGain: 0, goldGain: 0, levelUps: [] };
 
   function stripWard(enemy) {
     const amount = enemy.ward;
@@ -4846,13 +4919,9 @@ export function useBattleItem(original, beltIndex) {
     return amount;
   }
 
-  function dealAoeConsumable(amount, element, label, pierceArmor = false) {
+  function dealItemDamage(amount, element, { pierceArmor = false, targets = state.enemies } = {}) {
     let totalDmg = 0;
-    const revisit = isRoomRevisit(state, state.room);
-    const dropsCard = hasCardReward(state);
-    const skipBossBounty = dropsCard && cardRewardReplacesBounty(state);
-    const rate = revisit ? REVISIT_REWARD_RATE : 1;
-    for (const enemy of state.enemies) {
+    for (const enemy of targets) {
       if (enemy.hp <= 0) continue;
       const rawAmount = typeof amount === 'function' ? amount(enemy) : amount;
       const afterArmor = pierceArmor ? rawAmount : Math.max(1, rawAmount - enemy.armor);
@@ -4860,18 +4929,13 @@ export function useBattleItem(original, beltIndex) {
       enemy.hp -= dmg;
       totalDmg += dmg;
       events.push({ type: 'damage', target: enemy.id, amount: dmg, actual: dmg, element, killed: enemy.hp === 0 });
-      if (enemy.hp === 0) {
-        const base = ENEMIES[enemy.kind];
-        const bossEnemy = Boolean(base?.isBoss || isBossRoom(state));
-        if (!bossEnemy || revisit || !skipBossBounty) {
-          const expGain = Math.max(1, Math.floor((base?.exp ?? 8) * rate));
-          const goldGain = Math.max(1, Math.floor((base?.gold ?? 6) * rate));
-          applyExpAndGold(p, expGain, goldGain);
-        }
-      }
+      if (enemy.hp === 0) awardEnemyBounty(state, enemy, summary);
     }
+    state.stats.damage += totalDmg;
     checkNetherPhase2(state, summary, events);
+    checkNetherForgeExposed(state, summary);
     checkEternityPhase2(state, summary, events);
+    checkArmoryGodPhase(state, summary, events);
     if (state.enemies.every(e => e.hp <= 0)) {
       if (!state.cthulhuPhase && state.enemies.some(e => CTHULHU_TENTACLE_KINDS.includes(e.kind))) {
         triggerCthulhuPhase2(state, summary, events);
@@ -4883,64 +4947,7 @@ export function useBattleItem(original, beltIndex) {
         prepareEnemies(state);
         return totalDmg;
       }
-      if (state.rift) {
-        resolveRiftBattleVictory(state, summary, events);
-        return totalDmg;
-      }
-      delete state.magmaPuddles;
-      delete state.blackhole;
-      delete state.deathSpent;
-      delete state.legendaryTurns;
-      delete state.cthulhuPhase;
-      delete state.netherPhase;
-      delete state.eternityPhase;
-      clearPhase3BattleFlags(state);
-      if (!state.clearedRooms.includes(state.room)) state.clearedRooms.push(state.room);
-      recordClearedFloorProgress(state, state.room);
-      state.highestRoom = Math.max(state.highestRoom ?? 0, Math.min(state.rooms.length - 1, state.room + 1));
-      if (dropsCard) {
-        if ((!isBossRoom(state) || getFloorInfo(state.room, state.rooms.length).floor <= 4) && !isUpperCacheRoom(state.room)) summary.roomRecovery = recoverAfterRoom(state);
-        makeRewards(state);
-      } else if (revisit && (state.replayReturn || isSanctuaryUnlocked(state))) {
-        summary.roomRecovery = recoverAfterRoom(state);
-        completeRevisitVictoryToSanctuary(state, summary);
-      } else {
-        summary.roomRecovery = recoverAfterRoom(state);
-        const rel = state.room % 25;
-        const D = Math.floor(state.room / 25);
-        if (rel === 11) {
-          state.sanctuaryUnlocked = true;
-          state.sanctuaryFloor = D * 10 + 5;
-          state.sanctuaryRested = false;
-          state.highestRoom = Math.max(state.highestRoom ?? 0, state.room + 1);
-          state.phase = 'sanctuary';
-        } else if (rel === 23) {
-          state.sanctuaryUnlocked = true;
-          state.sanctuaryFloor = `pre${(D + 1) * 10}`;
-          state.sanctuaryRested = false;
-          state.highestRoom = Math.max(state.highestRoom ?? 0, state.room + 1);
-          state.phase = 'sanctuary';
-        } else if (rel === 24) {
-          const majorBossFloor = (D + 1) * 10;
-          const relicId = grantBossRelic(p, majorBossFloor);
-          if (relicId) {
-            summary.relicDropped = relicId;
-            events.push({ type: 'relic', relicId });
-          }
-          if (majorBossFloor === 100 || state.room >= (state.rooms?.length ?? TOTAL_TOWER_ROOMS) - 1) {
-            state.phase = 'won';
-          } else {
-            state.sanctuaryUnlocked = true;
-            state.sanctuaryFloor = `post${majorBossFloor}`;
-            state.sanctuaryRested = false;
-            state.highestRoom = Math.max(state.highestRoom ?? 0, state.room + 1);
-            state.phase = 'sanctuary';
-          }
-        } else {
-          state.room++;
-          enterRoom(state);
-        }
-      }
+      resolveBattleVictory(state, summary, events);
     }
     return totalDmg;
   }
@@ -5023,63 +5030,46 @@ export function useBattleItem(original, beltIndex) {
     openHand(state);
     effectText = 'โปรยผงเปลี่ยนชะตา · จั่วการ์ดในมือใหม่ 5 ใบ!';
   } else if (itemId === 'ember_scroll') {
-    const totalDmg = dealAoeConsumable(6, 'fire', 'ม้วนเพลิงกวาดล้าง');
+    const totalDmg = dealItemDamage(6, 'fire');
     effectText = `เปิดม้วนเพลิงกวาดล้าง · เผาศัตรูทุกตัวรวม ${totalDmg} ดาเมจ!`;
   } else if (itemId === 'volcanic_ash_bomb') {
-    const totalDmg = dealAoeConsumable(22, 'fire', 'ระเบิดเถ้าภูเขาไฟ');
+    const totalDmg = dealItemDamage(22, 'fire');
     effectText = `ขว้างระเบิดเถ้าภูเขาไฟ · สร้าง ${totalDmg} ดาเมจไฟใส่ศัตรูทั้งหมด!`;
   } else if (itemId === 'zenith_blade_sigil') {
-    const totalDmg = dealAoeConsumable(50, 'lightning', 'ตราดาบแห่งเซนิธ', true);
+    const totalDmg = dealItemDamage(50, 'lightning', { pierceArmor: true });
     effectText = `ปลดปล่อยตราดาบแห่งเซนิธ · ฟาดดาบดวงดาวทำลาย ${totalDmg} ดาเมจจริง!`;
   } else if (itemId === 'supernova_core') {
-    const totalDmg = dealAoeConsumable(35, 'fire', 'แกนซูเปอร์โนวา');
+    const totalDmg = dealItemDamage(35, 'fire');
     effectText = `ระเบิดแกนซูเปอร์โนวา · สร้างคลื่นทำลาย ${totalDmg} ดาเมจ!`;
   } else if (itemId === 'void_singularity_flask') {
-    const totalDmg = dealAoeConsumable(enemy => (ENEMIES[enemy.kind]?.isBoss ? 45 : enemy.hp), 'wind', 'ขวดสุญญากาศเอกภพ', true);
+    const totalDmg = dealItemDamage(enemy => (ENEMIES[enemy.kind]?.isBoss ? 45 : enemy.hp), 'wind', { pierceArmor: true });
     effectText = `เปิดมิติหลุมดำจากขวดสุญญากาศเอกภพ · ทำลายศัตรูทั่วไปและสร้างความเสียหายรวม ${totalDmg}!`;
   } else if (itemId === 'pure_lightning_rod') {
     const target = state.enemies.find(e => e.hp > 0);
     if (target) {
       stripWard(target);
-      const dmg = Math.min(eternityDamageLimit(state, target), 24);
-      target.hp -= dmg;
-      events.push({ type: 'damage', target: target.id, amount: dmg, actual: dmg, element: 'lightning', killed: target.hp === 0 });
+      const dmg = dealItemDamage(24, 'lightning', { pierceArmor: true, targets: [target] });
       effectText = `ฟาดสายล่อฟ้าทองคำ · ล้างม่านและทำ ${dmg} ดาเมจใส่ ${ENEMIES[target.kind]?.name ?? target.kind}!`;
-      if (state.enemies.every(e => e.hp <= 0)) dealAoeConsumable(0, 'lightning', '');
     }
   } else if (itemId === 'sea_serpent_fang') {
     const target = state.enemies.find(e => e.hp > 0);
     if (target) {
-      const dmg = Math.min(eternityDamageLimit(state, target), 18);
-      target.hp -= dmg;
-      events.push({ type: 'damage', target: target.id, amount: dmg, actual: dmg, element: 'water', killed: target.hp === 0 });
+      const dmg = dealItemDamage(18, 'water', { pierceArmor: true, targets: [target] });
       effectText = `ซัดเขี้ยวอสรพิษสมุทร · ทำ ${dmg} ดาเมจเจาะเกราะใส่ ${ENEMIES[target.kind]?.name ?? target.kind}!`;
-      if (state.enemies.every(e => e.hp <= 0)) dealAoeConsumable(0, 'water', '');
     }
   } else if (itemId === 'chain_lightning_orb') {
     const targets = state.enemies.filter(e => e.hp > 0).slice(0, 2);
-    let total = 0;
-    for (const t of targets) {
-      const dmg = Math.min(eternityDamageLimit(state, t), 18);
-      t.hp -= dmg;
-      total += dmg;
-      events.push({ type: 'damage', target: t.id, amount: dmg, actual: dmg, element: 'lightning', killed: t.hp === 0 });
-    }
+    const total = dealItemDamage(18, 'lightning', { pierceArmor: true, targets });
     effectText = `ปลดปล่อยลูกแก้วอสุนีบาตลูกโซ่ · ทำความเสียหายรวม ${total}`;
-    if (state.enemies.every(e => e.hp <= 0)) dealAoeConsumable(0, 'lightning', '');
   } else if (itemId === 'pyro_core_extract') {
     const target = state.enemies.find(e => e.hp > 0);
     if (target) {
-      const dmg = Math.min(eternityDamageLimit(state, target), 15);
-      target.hp -= dmg;
-      events.push({ type: 'damage', target: target.id, amount: dmg, actual: dmg, element: 'fire', killed: target.hp === 0 });
-      target.burn += 5;
+      const dmg = dealItemDamage(15, 'fire', { pierceArmor: true, targets: [target] });
+      if (target.hp > 0) target.burn += 5;
       effectText = `สาดสารสกัดแก่นเพลิงใส่ ${ENEMIES[target.kind]?.name ?? target.kind} · ${dmg} ดาเมจและเผาไหม้ 5!`;
-      if (state.enemies.every(e => e.hp <= 0)) dealAoeConsumable(0, 'fire', '');
     }
   }
 
-  checkEternityPhase2(state, summary, events);
   return { ok: true, state, item, effectText, events, summary };
 }
 

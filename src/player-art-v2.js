@@ -1,5 +1,7 @@
 // Spell Foundry — E8 R1. Hand-authored indexed procedural pixel art.
 // No image assets are used by this module. 48x44 native workspace, foot pivot [19,38].
+import { GEAR_ART } from './art/gear-designs.js';
+import { holdWeapon, wearArmor, wearAccessory } from './art/equipped-player.js';
 import { DEFAULT_APPEARANCE, isPlayerAppearance, ORIGINAL_OUTFIT_COLOR, PLAYER_OUTFIT_COLORS } from './player-appearance.js';
 
 const C = Object.freeze({ink:'#141c1c',deep:'#202a29',s0:'#263a32',s1:'#3d5540',s2:'#5a7651',s3:'#87a16a',s4:'#b3c48a',g0:'#59462d',g1:'#a88845',g2:'#e2c078',g3:'#fff0b0',skin0:'#704735',skin1:'#bd8863',skin2:'#e9bc8c',boot:'#372c2a',bootL:'#72533b',wood:'#654b35',woodL:'#b08b5c',gem0:'#235e65',gem1:'#4fa99b',gem2:'#a4ead6',gem3:'#e7fff0',scarf:'#a16c3e'});
@@ -11,7 +13,7 @@ function paint(g,dx=0,dy=0){
  return {r:rect,p:poly};
 }
 const P=(x,y)=>[x,y];
-function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false,style='runescribe'}={}){
+function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false,style='runescribe',weapon,armor,accessory}={}){
  const g=grid();let {p,r}=paint(g,lean,0);
  // Grounded boots, separated by a single dark seam.
  p('ink',P(12,29),P(24,29),P(26,35),P(29,36),P(29,38),P(20,38),P(18,36),P(17,38),P(9,38),P(9,35),P(12,34));
@@ -37,6 +39,7 @@ function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false,sty
  p('s2',P(14,16),P(21,16),P(24,19),P(22,20),P(18,19),P(15,20),P(13,19));
  p('s3',P(14,16),P(19,17),P(16,18),P(13,18));r('g2',14,19,2,1);r('g1',16,20,2,1);
  p('scarf',P(18,15),P(23,15),P(24,18),P(20,19),P(17,18));r('g2',20,16,3,1);
+ if(armor) wearArmor(g,armor,lean,cloth);
  // Visible right-facing head, under the brim. Head motion is independent of feet.
  ({p,r}=paint(g,lean,head));
  p('ink',P(15,9),P(23,9),P(26,12),P(26,14),P(28,16),P(25,17),P(24,20),P(18,19),P(15,16));
@@ -82,30 +85,52 @@ function make({head=0,cloth=0,arm=0,lean=0,blink=false,cast=false,hurt=false,sty
  // Staff (right hand); moves from upright to forward angle during cast.
  ({p,r}=paint(g,lean,0));const gripY=24-(cast?2:0);const tx=31+arm,ty=cast?14:12;const gripX=Math.round(tx+((cast?27:30)-tx)*(gripY-ty)/(37-ty))-2;
  const bx=cast?27:30,by=37;
- p('ink',P(tx-1,ty),P(tx+2,ty),P(bx+2,by),P(bx-1,by));
- p('wood',P(tx,ty+1),P(tx+1,ty+1),P(bx+1,by-1),P(bx,by-1));
- for(let y=ty+4;y<by-2;y+=4){const x=Math.round(tx+(bx-tx)*(y-ty)/(by-ty));r('woodL',x,y,1,2);}
- // Metal socket, faceted jade crystal, small emissive core.
- p('ink',P(tx-4,ty-5),P(tx-2,ty-9),P(tx+1,ty-11),P(tx+5,ty-6),P(tx+4,ty-2),P(tx+1,ty+2),P(tx-2,ty+1));
- p('g0',P(tx-3,ty-4),P(tx-2,ty-1),P(tx+1,ty+1),P(tx+3,ty-2),P(tx+4,ty-5),P(tx+2,ty-3),P(tx-1,ty-2));
- p('gem0',P(tx-3,ty-5),P(tx-1,ty-8),P(tx+1,ty-9),P(tx+4,ty-5),P(tx+1,ty-2),P(tx-1,ty-3));
- p('gem1',P(tx-2,ty-5),P(tx-1,ty-7),P(tx+1,ty-8),P(tx+2,ty-5),P(tx,ty-3));
- p('gem2',P(tx-1,ty-7),P(tx+1,ty-8),P(tx+1,ty-5),P(tx-1,ty-4));r('gem3',tx,ty-7,1,2);r('g2',tx-2,ty-2,2,1);
+ const put=(color,x,y)=>r(color,x,y,1,1);
+ if(weapon) holdWeapon(put,weapon,tx,ty,bx,by);
+ else {
+   p('ink',P(tx-1,ty),P(tx+2,ty),P(bx+2,by),P(bx-1,by));
+   p('wood',P(tx,ty+1),P(tx+1,ty+1),P(bx+1,by-1),P(bx,by-1));
+   for(let y=ty+4;y<by-2;y+=4){const x=Math.round(tx+(bx-tx)*(y-ty)/(by-ty));r('woodL',x,y,1,2);}
+   // Metal socket, faceted jade crystal, small emissive core.
+   p('ink',P(tx-4,ty-5),P(tx-2,ty-9),P(tx+1,ty-11),P(tx+5,ty-6),P(tx+4,ty-2),P(tx+1,ty+2),P(tx-2,ty+1));
+   p('g0',P(tx-3,ty-4),P(tx-2,ty-1),P(tx+1,ty+1),P(tx+3,ty-2),P(tx+4,ty-5),P(tx+2,ty-3),P(tx-1,ty-2));
+   p('gem0',P(tx-3,ty-5),P(tx-1,ty-8),P(tx+1,ty-9),P(tx+4,ty-5),P(tx+1,ty-2),P(tx-1,ty-3));
+   p('gem1',P(tx-2,ty-5),P(tx-1,ty-7),P(tx+1,ty-8),P(tx+2,ty-5),P(tx,ty-3));
+   p('gem2',P(tx-1,ty-7),P(tx+1,ty-8),P(tx+1,ty-5),P(tx-1,ty-4));r('gem3',tx,ty-7,1,2);r('g2',tx-2,ty-2,2,1);
+ }
  // Bent arm and hand drawn over shaft.
  p('ink',P(18,19),P(22,18),P(25,20),P(gripX+1,gripY-2),P(gripX+3,gripY),P(gripX+2,gripY+3),P(gripX-1,gripY+3),P(23,25),P(19,24));
- p('s1',P(20,19),P(23,20),P(24,22),P(gripX,gripY-1),P(gripX,gripY+2),P(23,24),P(20,23));r('s3',20,20,2,1);
+ p(armor?.base[1] ?? 's1',P(20,19),P(23,20),P(24,22),P(gripX,gripY-1),P(gripX,gripY+2),P(23,24),P(20,23));r(armor?.base[3] ?? 's3',20,20,2,1);
  p('g0',P(gripX-1,gripY-1),P(gripX+1,gripY-2),P(gripX+2,gripY+1),P(gripX,gripY+2));r('g2',gripX,gripY-1,1,2);r('skin1',gripX+1,gripY,2,2);r('skin2',gripX+2,gripY,1,1);
+ if(accessory) wearAccessory(put,accessory,gripX,gripY,head);
  return {grid:g,staff:{x:tx+1,y:ty-7}};
 }
 const FRAMES=Object.freeze({idle:[{}, {cloth:1},{head:-1,cloth:1},{cloth:0},{cloth:-1,blink:true},{cloth:-1}],cast:[{}, {head:-1,cloth:-1,lean:-1},{head:-1,cloth:-1,lean:-1,arm:2,cast:true},{head:0,cloth:1,lean:1,arm:5,cast:true},{cloth:1,lean:1,arm:4,cast:true},{arm:1,cast:true},{}],hurt:[{}, {head:1,cloth:-1,lean:-2,hurt:true},{head:1,cloth:1,lean:-1,hurt:true},{}]});
 const cache=new Map();
-function resolve(pose,time,progress,reduced,style){let kind=FRAMES[pose]?pose:'idle',seq=FRAMES[kind];let n=kind==='idle'?Math.floor(time/310)%seq.length:Math.min(seq.length-1,Math.floor(Math.max(0,Math.min(.99999,progress))*seq.length));if(reduced)n=kind==='cast'?3:0;const key=style+':'+kind+':'+n;if(!cache.has(key))cache.set(key,make({...seq[n],style}));return cache.get(key);}
-export function drawPlayerV2(ctx,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1,appearance=DEFAULT_APPEARANCE}={}){
+function resolve(pose,time,progress,reduced,style,gear) {
+ const kind = Object.hasOwn(FRAMES,pose) ? pose : 'idle';
+ const seq = FRAMES[kind];
+ let n = kind==='idle' ? Math.floor(time/310)%seq.length : Math.min(seq.length-1,Math.floor(Math.max(0,progress)*seq.length));
+ if(reduced) n = kind==='cast' ? 3 : 0;
+ const equipped = slot => {
+   const art = GEAR_ART.get(gear?.[slot]);
+   return art?.slot===slot ? art : null;
+ };
+ const weapon=equipped('weapon'), armor=equipped('armor'), accessory=equipped('accessory');
+ const key=[style,kind,n,weapon?.id,armor?.id,accessory?.id].join(':');
+ if(!cache.has(key)) {
+   // Keep enough for several outfits, without retaining the entire wardrobe.
+   if(cache.size>=96) cache.delete(cache.keys().next().value);
+   cache.set(key,make({...seq[n],style,weapon,armor,accessory}));
+ }
+ return cache.get(key);
+}
+export function drawPlayerV2(ctx,x,baseline,{pose='idle',time=0,progress=0,reducedMotion=false,scale=1,appearance=DEFAULT_APPEARANCE,equippedGear=null}={}){
  if(pose==='dead')return false;
  const { style, color } = isPlayerAppearance(appearance) ? appearance : DEFAULT_APPEARANCE;
  const shades = PLAYER_OUTFIT_COLORS[color === 'original' ? ORIGINAL_OUTFIT_COLOR[style] : color].shades;
- const f=resolve(pose,time,progress,reducedMotion,style),left=Math.round(x-PX*scale),top=Math.round(baseline-PY*scale);
- for(let y=0;y<H;y++){const row=f.grid[y];for(let i=0;i<W;){let k=row[i],j=i+1;while(j<W&&row[j]===k)j++;if(k){ctx.fillStyle=k[0]==='s' && k.length===2 ? shades[Number(k[1])] : C[k];const x0=Math.round(left+i*scale),x1=Math.round(left+j*scale),y0=Math.round(top+y*scale),y1=Math.round(top+(y+1)*scale);if(x1>x0&&y1>y0)ctx.fillRect(x0,y0,x1-x0,y1-y0);}i=j;}}
+ const f=resolve(pose,time,progress,reducedMotion,style,equippedGear),left=Math.round(x-PX*scale),top=Math.round(baseline-PY*scale);
+ for(let y=0;y<H;y++){const row=f.grid[y];for(let i=0;i<W;){let k=row[i],j=i+1;while(j<W&&row[j]===k)j++;if(k){ctx.fillStyle=k[0]==='s' && k.length===2 ? shades[Number(k[1])] : C[k] ?? k;const x0=Math.round(left+i*scale),x1=Math.round(left+j*scale),y0=Math.round(top+y*scale),y1=Math.round(top+(y+1)*scale);if(x1>x0&&y1>y0)ctx.fillRect(x0,y0,x1-x0,y1-y0);}i=j;}}
  return {staffX:Math.round(left+f.staff.x*scale),staffY:Math.round(top+f.staff.y*scale)};
 }
 export const PLAYER_V2_METRICS=Object.freeze({width:W,height:H,pivot:[PX,PY],colors:C});

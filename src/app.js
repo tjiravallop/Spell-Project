@@ -1,8 +1,10 @@
+import { createEncounterArt, loadDefeats, recordDefeats } from './ui/encounters.js';
+import { createSpellDesk, loadFavorites } from './ui/spell-desk.js';
 import { withCastGlyph } from './player-cast-vfx.js';
 import { withBlastImpactMaterials } from './blast-impact-vfx.js';
 import { withApprovedSpellVfx } from './approved-spell-vfx.js';
 import { shieldProtection } from './shields.js';
-import { WORDS, CREATURE_WORDS, STANDALONE_WORDS, FUSED_ELEMENTS, fireShieldLayers, parseSpell } from './words.js';
+import { WORDS, CREATURE_WORDS, STANDALONE_WORDS, fireShieldLayers, parseSpell } from './words.js';
 import {
   getHandLimit,
   MAX_CARD_UPGRADE,
@@ -80,6 +82,8 @@ import {
   preserveFocus,
 } from './ui/dom.js';
 import {
+  castAchievements,
+  victoryAchievement,
   loadTurnLogs,
   saveTurnLogs as storeTurnLogs,
   loadAccountDiscovered,
@@ -161,7 +165,7 @@ function configureBattleHudV3(enabled) {
   if (enabled && view && !$('hud-arena')) {
     const arena = document.createElement('div'); arena.id = 'hud-arena'; arena.className = 'hud-arena';
     const left = document.createElement('aside'); left.className = 'hud-rail hud-left'; left.innerHTML = '<h2 class="hud-rail-heading">ผู้พิทักษ์ <small>แนวหน้า</small></h2><div id="summon-panel" aria-label="สถานะผู้พิทักษ์"></div>';
-    const stage = document.createElement('main'); stage.className = 'hud-stage'; stage.innerHTML = '<div class="hud-stage-caption"><span>สนามต่อสู้</span><button id="mobile-inspect-open" type="button" class="hud-inspect-open">สถานะเป้าหมาย</button></div>';
+    const stage = document.createElement('div'); stage.className = 'hud-stage'; stage.innerHTML = '<div class="hud-stage-caption"><span>สนามต่อสู้</span><button id="mobile-inspect-open" type="button" class="hud-inspect-open">สถานะเป้าหมาย</button></div>';
     const right = document.createElement('aside'); right.className = 'hud-rail hud-right'; right.innerHTML = '<h2 class="hud-rail-heading">สถานะและเป้าหมาย</h2>';
     const [wrap, bossHud, enemyList] = [$('battlefield-wrap'), $('major-boss-hud'), $('enemy-list')];
     const elements = [wrap, bossHud, enemyList].filter(Boolean);
@@ -207,7 +211,7 @@ let lastEvents = [];
 let turnLogs = [];
 let toastTimer;
 let dismissedRoom = -1;
-const collapsedStoryIds = new Set();
+const storyCollapsed = new Map();
 let recentRelicDropId = null;
 let newSeed = null;
 let suppressNextClick = false;
@@ -398,7 +402,26 @@ function renderLog() {
   renderCombatLog({ state, turnLogs, lastEvents, lastEnemies });
 }
 
+const favorites = loadFavorites();
+const defeats = loadDefeats();
+const encounters = createEncounterArt(battlefield, settings);
+const renderSpellDesk = createSpellDesk({
+  getState: () => state,
+  getScreen: () => screen,
+  getWords: () => words,
+  favorites, settings,
+  drawPortrait: encounters.drawPortrait,
+  refresh() {
+    const scroll = $('tools-tome').scrollTop;
+    modals.renderGrimoire();
+    $('tools-tome').scrollTop = scroll;
+    if (screen === 'battle') renderBattle();
+  },
+});
+
 const modals = createModalsController({
+  favorites, defeats, renderSpellDesk,
+  observeBestiary: encounters.observeBestiary,
   getState: () => state,
   getScreen: () => screen,
   getBusy: () => busy,
@@ -620,6 +643,7 @@ function renderSanctuary() {
 function render() {
   if (!state) { showHome(); return; }
   const previous = screen;
+  encounters.enter(state);
   if (state.phase === 'battle') {
     changeScreen('battle');
     preserveFocus(renderBattle);
@@ -627,6 +651,7 @@ function render() {
   } else if (state.phase === 'reward') {
     changeScreen('reward');
     renderRewards(state, previous !== 'reward');
+    if (previous !== 'reward') encounters.chest(state.rewards.map(id => WORDS[id].rarity));
     if (previous !== 'reward') { scrollTo({ top: 0, behavior: 'instant' }); focusAfterRender(`reward-${state.rewards[0]}`); }
   } else if (state.phase === 'loadout') {
     changeScreen('loadout');
@@ -734,7 +759,7 @@ function renderBattle() {
   renderEnemies({ state, battlefield, targetId, busy }, forecast);
   renderCastFxBanner(busy, castFxState);
   renderSlots({ state, words, selectedSlot, busy, castFxState }, parsed, knownSpell);
-  renderQuickCombos({ state, words, busy, accountDiscovered, getPlayableCombos, lastJustUnlockedKey }, parsed, knownSpell);
+  renderQuickCombos({ state, words, busy, favorites, accountDiscovered, getPlayableCombos, lastJustUnlockedKey }, parsed, knownSpell);
   renderWordBank({ state, words, busy, settings });
   const handLimit = getHandLimit(p);
   if (p.hand.length <= handLimit) {
@@ -757,7 +782,7 @@ function renderBattle() {
   for (const id of ['map-open', 'log-open', 'guide-open', 'inventory-open', 'combos-open']) $(id).disabled = busy;
   $('settings-open').disabled = busy;
   $('animation-controls').hidden = !busy;
-  renderBattleStory(state, collapsedStoryIds);
+  renderBattleStory(state, storyCollapsed);
   renderTutorial({ state, settings, dismissedRoom, words });
   renderLog();
   requestWorkerPreview(knownSpell);
@@ -966,6 +991,7 @@ function commit(guard = false) {
     enemies: state.enemies.map(e => ({ id: e.id, kind: e.kind, slot: e.slot })),
     events: result.events,
   };
+  recordDefeats(defeats, state.enemies, result.events);
   turnLogs.unshift(turnEntry);
   if (turnLogs.length > 30) turnLogs.length = 30;
   playTurn(result, parsed, !guard && isKnownValidSpell(words), newlyDiscovered);
@@ -996,6 +1022,7 @@ function showRiftRewardDialog(info) {
   } catch {
     dialog.setAttribute('open', '');
   }
+  encounters.chest([word.rarity]);
 }
 
 function showGearRiftRewardDialog(info = state?.pendingGearReward) {
@@ -1051,6 +1078,7 @@ function showGearRiftRewardDialog(info = state?.pendingGearReward) {
   } catch {
     dialog.setAttribute('open', '');
   }
+  encounters.chest(info.choices.map(id => getGearById(id)?.rarity));
 }
 
 function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = false) {
@@ -1072,30 +1100,12 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
   saveTurnLogs();
   if (newlyDiscovered) saveAccountDiscovered();
   battleFx.beginTurnAnimation(state, result);
-  if (parsed?.ok && parsed.spell && result.events.some(e => ['projectile', 'blast', 'damage'].includes(e.type))) {
-    const s = parsed.spell;
-    unlockAchievement('first_spell');
-    if ((s.elements?.length ?? 0) >= 2 || s.secondElement || s.elements?.some(id => Boolean(FUSED_ELEMENTS[id]))) {
-      unlockAchievement('dual_fusion');
-    }
-    if (s.grand) unlockAchievement('grand_spell');
-    if (s.form === 'chakram') unlockAchievement('chakram_blade');
-    if (s.barrage) unlockAchievement('barrage_burst');
-  }
+  for (const id of castAchievements(parsed, result.summary)) unlockAchievement(id);
   if (result.events.some(e => e.type === 'shield-counter' || (e.type === 'shield' && e.element))) {
     unlockAchievement('shield_fortress');
   }
-  if (isBossRoom(state) && (result.state.phase === 'reward' || result.state.phase === 'won' || result.state.phase === 'sanctuary')) {
-    if (state.room === 24) unlockAchievement('boss_10');
-    else if (state.room === 49) unlockAchievement('boss_20');
-    else if (state.room === 124) unlockAchievement('boss_50');
-    else if (state.room === 199) unlockAchievement('boss_80');
-    else if (state.room === 224) unlockAchievement('boss_90');
-    else if (state.room === 249) unlockAchievement('boss_100');
-  }
-  if (state.rift && (result.summary?.riftStageCleared === 3 || result.summary?.riftCleared || result.summary?.gearRiftCleared)) {
-    unlockAchievement('rift_clear');
-  }
+  const achievement = victoryAchievement(result.summary);
+  if (achievement) unlockAchievement(achievement);
   try {
     lastEvents = result.events;
     lastEnemies = state.enemies;
@@ -1121,9 +1131,11 @@ function playTurn(result, parsed = null, knownSpell = false, newlyDiscovered = f
 
 function playItemAnimation(result) {
   if (state.phase !== 'battle') return false;
+  recordDefeats(defeats, state.enemies, result.events);
   const eternityEvent = result.summary?.eternityPhase || (state.eternityPhase === 3 && result.state.phase === 'won');
   const wardHit = result.events.some(event => event.type === 'dispel');
-  if (!wardHit && !eternityEvent && (isBossRoom(state) || (state.room === result.state.room && result.state.phase !== 'reward'))) return false;
+  const finishedBattle = result.state.phase !== 'battle' || state.room !== result.state.room;
+  if (!wardHit && !eternityEvent && !finishedBattle) return false;
   $('battle-tools').close();
   playTurn(result);
   return true;
@@ -1285,6 +1297,8 @@ function refreshActiveScreen() {
   else if (screen === 'loadout' && state.phase === 'loadout') renderLoadout(state, equipped);
 }
 
+$('home-arrow').innerHTML = icon('arrow');
+$('home-book').innerHTML = icon('book');
 $('hp-icon').innerHTML = icon('heart');
 $('mana-icon').innerHTML = icon('mana');
 $('tutorial-icon').innerHTML = icon('book');
@@ -1682,10 +1696,9 @@ document.addEventListener('click', event => {
   }
   if (button.dataset.toggleStory) {
     const storyId = button.dataset.toggleStory;
-    if (collapsedStoryIds.has(storyId)) collapsedStoryIds.delete(storyId);
-    else collapsedStoryIds.add(storyId);
+    storyCollapsed.set(storyId, button.getAttribute('aria-expanded') === 'true');
     audio.play('place');
-    renderBattleStory(state, collapsedStoryIds);
+    renderBattleStory(state, storyCollapsed);
     return;
   }
   if (busy) return;
@@ -1884,13 +1897,23 @@ document.addEventListener('click', event => {
     preserveFocus(renderBattle);
   }
   if (button.dataset.target) {
+    if (button.closest('#inspect-content')) $('inspect-sheet').close();
     targetId = button.dataset.target;
     audio.play('place');
     preserveFocus(renderBattle);
   }
   if (button.dataset.reward && state.phase === 'reward') {
+    for (const option of $('reward-list').querySelectorAll('[data-reward]')) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+    $('claim-reward').disabled = false;
+    $('claim-reward').textContent = `รับรางวัล · ${WORDS[button.dataset.reward].label}`;
+    return;
+  }
+  if (button.id === 'claim-reward' && state.phase === 'reward') {
     try {
-      const id = button.dataset.reward;
+      const id = $('reward-list').querySelector('[aria-pressed="true"]')?.dataset.reward;
+      if (!state.rewards.includes(id)) return;
       const duplicate = ownsRewardWord(state, id);
       const previousLevel = getCardUpgradeLevel(state, id);
       state = chooseReward(state, id);

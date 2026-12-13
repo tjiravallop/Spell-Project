@@ -204,7 +204,7 @@ export function syncManaPipsPreview(state, pendingCost = 0) {
   renderPlayerMana(p.mana, maxMana, { pendingCost, animate: !(Number(pendingCost) > 0) });
 }
 
-export function renderBattleStory(state, collapsedStoryIds) {
+export function renderBattleStory(state, storyCollapsed) {
   const banner = $('story-banner');
   if (!banner) return;
   if (state?.rift) {
@@ -218,17 +218,17 @@ export function renderBattleStory(state, collapsedStoryIds) {
     banner.innerHTML = '';
     return;
   }
-  const collapsed = collapsedStoryIds.has(story.id);
+  const collapsed = storyCollapsed.get(story.id) ?? matchMedia('(max-width: 700px), (max-height: 720px)').matches;
   banner.hidden = false;
   banner.classList.toggle('is-collapsed', collapsed);
   if (collapsed) {
-    banner.innerHTML = `<div><span class="story-kicker">${escape(story.kicker)}</span> · <strong class="story-title">${escape(story.title)}</strong></div><button type="button" class="story-toggle-btn" data-toggle-story="${escape(story.id)}">อ่านเนื้อเรื่อง</button>`;
+    banner.innerHTML = `<div><span class="story-kicker">${escape(story.kicker)}</span> · <strong class="story-title">${escape(story.title)}</strong></div><button type="button" class="story-toggle-btn" aria-expanded="${!collapsed}" data-toggle-story="${escape(story.id)}">อ่านเนื้อเรื่อง</button>`;
     return;
   }
   const milestonesHtml = story.milestones?.length
     ? `<ul class="story-milestones">${story.milestones.map(m => `<li><strong>${escape(m.floor)}</strong><span><em>${escape(m.name)}</em> — ${escape(m.detail)}</span></li>`).join('')}</ul>`
     : '';
-  banner.innerHTML = `<div class="story-banner-head"><div><div class="story-kicker">${escape(story.kicker)}</div><h2 class="story-title">${escape(story.title)}</h2></div><button type="button" class="story-toggle-btn" data-toggle-story="${escape(story.id)}">ย่อ</button></div><p class="story-body">${escape(story.body)}</p>${milestonesHtml}${story.hint ? `<p class="story-hint">${escape(story.hint)}</p>` : ''}`;
+  banner.innerHTML = `<div class="story-banner-head"><div><div class="story-kicker">${escape(story.kicker)}</div><h2 class="story-title">${escape(story.title)}</h2></div><button type="button" class="story-toggle-btn" aria-expanded="${!collapsed}" data-toggle-story="${escape(story.id)}">ย่อ</button></div><p class="story-body">${escape(story.body)}</p>${milestonesHtml}${story.hint ? `<p class="story-hint">${escape(story.hint)}</p>` : ''}`;
 }
 
 export function renderCastFxBanner(busy, castFxState) {
@@ -309,10 +309,14 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     }
     // Show slot number from Floor 11+ so slot-targeted intents (ฮีล #N, ม่าน #N, เข้าช่อง N) are legible at a glance
     if (state.room >= FLOOR11_START_ROOM) badges.push(`<span class="enemy-badge">#${enemy.slot + 1}</span>`);
-    const projectedArmor = forecast?.ok ? forecast.summary.enemyArmorAfterTurn?.[enemy.id] ?? enemy.armor : enemy.armor;
+    // Next-turn preparation can reset armor and wards after the last hit.
+    const nextEnemy = forecast?.ok && forecast.state?.phase === 'battle' && forecast.state.room === state.room
+      ? forecast.state.enemies.find(next => next.id === enemy.id && next.kind === enemy.kind && next.hp > 0)
+      : null;
+    const projectedArmor = nextEnemy?.armor ?? forecast?.summary?.enemyArmorAfterTurn?.[enemy.id] ?? enemy.armor;
     const armorText = projectedArmor !== enemy.armor ? `${enemy.armor} → ${projectedArmor}` : enemy.armor;
     if (enemy.armor > 0 || projectedArmor > 0 || enemy.permanentArmorShred) badges.push(`<span class="enemy-badge badge-armor badge-armor-value" title="เกราะลดความเสียหายต่อการโจมตีหนึ่งครั้ง${enemy.permanentArmorShred ? ` · ถูกทุบถาวร ${enemy.permanentArmorShred} หน่วยในศึกนี้` : ''}">🛡 เกราะ ${armorText}</span>`);
-    const projectedWard = forecast?.summary?.enemyWardAfterTurn?.[enemy.id] ?? status.ward ?? enemy.ward;
+    const projectedWard = nextEnemy?.ward ?? forecast?.summary?.enemyWardAfterTurn?.[enemy.id] ?? status.ward ?? enemy.ward;
     const wardText = projectedWard !== enemy.ward ? `${enemy.ward} → ${projectedWard}` : enemy.ward;
     if (enemy.ward > 0 || projectedWard > 0) badges.push(`<span class="enemy-badge badge-ward" data-ward-layers title="ม่านกันกระสุน 1 ลูกต่อชั้น ลำแสงทะลุม่านได้">🔮 ม่าน ${wardText}</span>`);
     const exposedPct = RIFT_EXPOSED_BONUS;
@@ -505,9 +509,9 @@ export function renderEnemies({ state, battlefield, targetId, busy }, forecast) 
     const hpPct = `${Math.max(0, Math.min(100, enemy.hp / enemy.maxHp * 100))}%`;
     const isBossV2Hud = Boolean(hudEl && resolveEnemyBossV2Art(enemy.kind));
     if (isBossV2Hud) {
-      hudCards.push(`<button type="button" id="target-${enemy.id}" class="major-boss-hud enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" data-target="${enemy.id}" aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${enemy.ward}"><span class="major-boss-hud-title"><strong>${escape(base.name)}</strong><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span></span><span class="major-boss-hud-hp"><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span></span><span class="enemy-info">${badges.join('')}</span></button>`);
+      hudCards.push(`<button type="button" id="target-${enemy.id}" class="major-boss-hud enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" data-target="${enemy.id}" aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${wardText}"><span class="major-boss-hud-title"><strong>${escape(base.name)}</strong><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span></span><span class="major-boss-hud-hp"><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span></span><span class="enemy-info">${badges.join('')}</span></button>`);
     } else {
-      cardHtml.push(`<button type="button" id="target-${enemy.id}" class="enemy-card enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" style="--enemy-x:${cardX / 3.2}%;--enemy-y:${cardY}%" data-target="${enemy.id}"${middleLane}${crowdLane}${rearMinionAttr} aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${enemy.ward}"><span class="enemy-mobile-heading"><strong>${escape(base.name)}</strong><small data-enemy-slot-label>ช่อง ${enemy.slot + 1}</small></span><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span><span class="enemy-info">${badges.join('')}</span></button>`);
+      cardHtml.push(`<button type="button" id="target-${enemy.id}" class="enemy-card enemy-kind-${enemy.kind} ${targetId === enemy.id ? 'target' : ''}" style="--enemy-x:${cardX / 3.2}%;--enemy-y:${cardY}%" data-target="${enemy.id}"${middleLane}${crowdLane}${rearMinionAttr} aria-pressed="${targetId === enemy.id}" ${busy ? 'disabled' : ''} title="${escape(description)}" aria-label="${escape(description)}${escape(projectedLabel)} เกราะ ${armorText} ม่าน ${wardText}"><span class="enemy-mobile-heading"><strong>${escape(base.name)}</strong><small data-enemy-slot-label>ช่อง ${enemy.slot + 1}</small></span><span class="enemy-intent intent-${intentClass}">${intentLabel}${projectedLabel}</span><span class="enemy-hp-text">${enemy.hp}/${enemy.maxHp}${predicted !== null && predicted !== enemy.hp ? ` <em>→ ${predicted}</em>` : ''}</span><span class="enemy-hp"><i class="enemy-hp-trail" style="width:${hpPct}"></i><i class="enemy-hp-fill" style="width:${hpPct}"></i></span><span class="enemy-info">${badges.join('')}</span></button>`);
     }
   }
 
@@ -735,7 +739,7 @@ export function renderQuickCombos(ctx, parsed, knownSpell = false) {
   const barEl = $('known-formulas-bar');
   const scrollLeft = shortcuts.scrollLeft;
   const selected = words.filter(Boolean).join(' ');
-  const { castable, shortMana, cardsOnlyCount, totalDiscovered } = getKnownCastableInHand(state, accountDiscovered);
+  const { castable, shortMana, cardsOnlyCount, totalDiscovered } = getKnownCastableInHand(state, [...accountDiscovered, ...(ctx.favorites ?? [])]);
 
   if (labelEl) labelEl.innerHTML = `สูตรที่รู้ · พร้อมร่าย <span class="known-formulas-count">${castable.length}</span>`;
   if (barEl) barEl.classList.toggle('has-formulas', castable.length > 0);
@@ -761,16 +765,18 @@ export function renderQuickCombos(ctx, parsed, knownSpell = false) {
     }
   }
 
+  const favorites = ctx.favorites ?? new Set();
+  castable.sort((a, b) => Number(favorites.has(b.key)) - Number(favorites.has(a.key)));
   const readyHtml = castable.map(item => {
     const active = item.key === selected;
     const label = escape(item.expression);
     const desc = item.effectDesc ? `${item.effectDesc} · คลิกเพื่อวางลงแท่นร่าย` : 'คลิกเพื่อวางลงแท่นร่าย';
-    return `<button type="button" id="shortcut-${item.phrase.join('-')}" class="known-chip ${item.kindClass} ${active ? 'is-active' : ''}" data-combo="${item.key}" aria-pressed="${active}" aria-label="วางสูตร ${label} ใช้ ${item.cost} มานา" title="${escape(desc)}" ${busy ? 'disabled' : ''}><span class="known-chip-cat">${item.category}</span><span class="known-chip-name">${label}</span><small class="known-chip-cost">${item.cost} MP</small>${active ? '<span class="known-chip-badge">✓ บนแท่น</span>' : ''}</button>`;
+    return `<button type="button" id="shortcut-${item.phrase.join('-')}" class="known-chip ${item.kindClass} ${active ? 'is-active' : ''}" data-combo="${item.key}" aria-pressed="${active}" aria-label="วางสูตร ${label} ใช้ ${item.cost} มานา" title="${escape(desc)}" ${busy ? 'disabled' : ''}><span class="known-chip-cat">${item.category}</span><span class="known-chip-name">${favorites.has(item.key) ? '★ ' : ''}${label}</span><small class="known-chip-cost">${item.cost} MP</small>${active ? '<span class="known-chip-badge">✓ บนแท่น</span>' : ''}</button>`;
   }).join('');
   const shortHtml = shortMana.slice(0, 4).map(item => {
     const label = escape(item.expression);
     const missing = Math.max(1, item.cost - state.player.mana);
-    return `<button type="button" class="known-chip is-short-mana ${item.kindClass}" disabled aria-label="สูตร ${label} ใช้ ${item.cost} มานา ขาดอีก ${missing} มานา" title="มีไพ่ครบแล้ว แต่มานาขาดอีก ${missing} หน่วย (ต้องใช้ ${item.cost} MP)"><span class="known-chip-cat">${item.category}</span><span class="known-chip-name">${label}</span><small class="known-chip-cost is-short">${item.cost} MP · ขาด ${missing}</small></button>`;
+    return `<button type="button" class="known-chip is-short-mana ${item.kindClass}" disabled aria-label="สูตร ${label} ใช้ ${item.cost} มานา ขาดอีก ${missing} มานา" title="มีไพ่ครบแล้ว แต่มานาขาดอีก ${missing} หน่วย (ต้องใช้ ${item.cost} MP)"><span class="known-chip-cat">${item.category}</span><span class="known-chip-name">${favorites.has(item.key) ? '★ ' : ''}${label}</span><small class="known-chip-cost is-short">${item.cost} MP · ขาด ${missing}</small></button>`;
   }).join('');
   shortcuts.innerHTML = readyHtml + shortHtml;
   shortcuts.hidden = !(castable.length || shortMana.length);

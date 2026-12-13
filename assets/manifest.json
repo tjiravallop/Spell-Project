@@ -12,6 +12,7 @@
     ]
   },
   "assets": [
+    { "id": "adventure-panels", "files": ["assets/armory.webp", "assets/trail.webp", "assets/book.webp", "assets/vault.webp", "assets/treasure.webp"], "source": "Original Spell Foundry pixel backgrounds and two chest frames generated with OpenAI ImageGen, exported as WebP", "size": [764, 508] },
     { "id": "relic-sprites", "files": ["assets/relic-sprites.png"], "source": "48×48 HTML Canvas pixel art by drop floor, drawn in src/art/relic-sprites.js from the concepts in dev/relic-redraw", "size": [480, 48] },
     {
       "id": "tower-room-backgrounds",
@@ -88,6 +89,7 @@
       "size": [460, 504]
     },
     { "id": "word-card-icons", "files": ["src/art/word-card-icons.js", "src/art/word-card-pixels.js"], "source": "64 spell illustrations drawn on HTML Canvas from reference artwork in dev/word-card-redraw/references", "size": [40, 40] },
+    { "id": "gear-icons", "files": ["assets/gear-icons.png"], "source": "120 equipment icons drawn on HTML Canvas by dev/gear-art/draw-gear.js", "size": [400, 480] },
     { "id": "item-icons", "files": ["assets/item-icons.png"], "source": "178 individual 48×48 icons drawn on HTML Canvas from the item references in dev/item-redraw", "size": [768, 576] },
     { "id": "shop-sprites", "files": ["assets/shop-sprites.png"], "source": "Original 16×16 pixel sprites drawn for the sanctuary shop", "size": [128, 32] },
     {

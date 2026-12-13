@@ -1,3 +1,4 @@
+import { GEAR_ART, GEAR_COLUMNS, GEAR_ROWS } from '../art/gear-designs.js';
 import { ITEM_ICON_COLUMNS, ITEM_ICON_INDEX, ITEM_ICON_ROWS } from './item-icon-index.js';
 
 // Indices into assets/shop-sprites.png. Each cell is 16 × 16.
@@ -17,11 +18,15 @@ function itemSpriteIndex(item) {
 }
 
 export function itemSpriteStyle(item) {
-  if (item.id && Object.hasOwn(ITEM_ICON_INDEX, item.id)) {
-    const index = ITEM_ICON_INDEX[item.id];
-    const x = (index % ITEM_ICON_COLUMNS) * 100 / (ITEM_ICON_COLUMNS - 1);
-    const y = Math.floor(index / ITEM_ICON_COLUMNS) * 100 / (ITEM_ICON_ROWS - 1);
-    return `--sprite-x:${x}%;--sprite-y:${y}%;--sprite-sheet:url(assets/item-icons.png);--sprite-size:${ITEM_ICON_COLUMNS * 100}% ${ITEM_ICON_ROWS * 100}%`;
+  const gear = GEAR_ART.get(item.id);
+  if (gear || Object.hasOwn(ITEM_ICON_INDEX, item.id)) {
+    const index = gear?.index ?? ITEM_ICON_INDEX[item.id];
+    const columns = gear ? GEAR_COLUMNS : ITEM_ICON_COLUMNS;
+    const rows = gear ? GEAR_ROWS : ITEM_ICON_ROWS;
+    const sheet = gear ? 'gear-icons' : 'item-icons';
+    const x = (index % columns) * 100 / (columns - 1);
+    const y = Math.floor(index / columns) * 100 / (rows - 1);
+    return `--sprite-x:${x}%;--sprite-y:${y}%;--sprite-sheet:url(assets/${sheet}.png);--sprite-size:${columns * 100}% ${rows * 100}%`;
   }
 
   const index = itemSpriteIndex(item);

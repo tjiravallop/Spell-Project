@@ -1154,13 +1154,14 @@ export class Battlefield {
     for (let i = 0; i < 9; i++) r(22 + i * 7, 146 + (i % 2 ? -4 : 5), 2, 2, C[5]);
     r(309, 10, 2, 28, C[3]); r(301, 16, 8, 2, C[3]); r(301, 18, 2, 5, C[3]);
   }
-  sprite(kind, x, baseline, frame, pose = 'idle', hitElement = null, progress = 0, alternate = false, bossAnimContext = null, timeMs = performance.now()) {
-    const g = this.ctx;
+  sprite(kind, x, baseline, frame, pose = 'idle', hitElement = null, progress = 0, alternate = false, bossAnimContext = null, timeMs = performance.now(), portrait = null) {
+    const g = portrait?.ctx ?? this.ctx;
+    const scene = portrait?.state ?? this.state;
     const boss = LARGE_BOSS_KINDS.has(kind);
     const originalKind = kind;
     kind = Object.hasOwn(middleSprites, kind) ? kind : (ENEMIES[kind]?.sprite ?? kind);
     const scale = boss ? 2 : 1;
-    const bossV2 = resolveCanvasBossArt(originalKind, this.state, this.bossVisuals);
+    const bossV2 = resolveCanvasBossArt(originalKind, scene, this.bossVisuals);
     const suppressBob = Boolean(bossV2 && this.isFloor90NetherActor(originalKind));
     const bob = (this.settings.reducedMotion || suppressBob) ? 0 : [0, -1, 0, 1][frame % 4];
     const baseY = baseline - (boss ? 64 : 32) + bob;
@@ -1169,7 +1170,8 @@ export class Battlefield {
     if (originalKind === 'wizard' && this.summonVisuals?.playerArtV2) {
       const playerPose = drawPlayerV2(g, x, baseline, {
         pose, time: timeMs, progress, reducedMotion: Boolean(this.settings.reducedMotion), scale: 1,
-        appearance: this.state?.player?.appearance,
+        appearance: scene?.player?.appearance,
+        equippedGear: scene?.player?.equippedGear,
       });
       if (playerPose !== false) return playerPose;
     }
@@ -1274,7 +1276,7 @@ export class Battlefield {
       }
       return;
     }
-    if (this.enemyArtV2 && this.state?.rift?.type === 'gear'
+    if (this.enemyArtV2 && scene?.rift?.type === 'gear'
       && drawGearRiftActor(g, originalKind, x, baseline, {
         pose, progress, time: timeMs, reducedMotion: this.settings.reducedMotion,
       })) return;

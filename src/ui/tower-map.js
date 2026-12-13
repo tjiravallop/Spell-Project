@@ -79,13 +79,19 @@ export function renderTowerMap(root, state, busy = false) {
     const end = Math.min((index + 1) * 10, lastFloor);
     return `<option value="${index}" ${index === zone ? 'selected' : ''}>ชั้น ${start}–${end}</option>`;
   }).join('');
-  const stopButtons = stops.map(stop => {
+  const stopButtons = stops.map((stop, index) => {
+    const row = Math.floor(index / 3);
+    const column = row % 2 ? 3 - index % 3 : 1 + index % 3;
+    const trail = index % 3 === 2 ? 'up' : row % 2 ? 'left' : 'right';
+    const rest = stop.rooms ? '' : String(stop.key);
+    const shortLabel = rest.startsWith('pre') ? 'ก่อนบอส' : rest.startsWith('post') ? 'หลังบอส' : rest ? 'จุดพัก' : stop.label;
     const status = stop.current ? 'อยู่ที่นี่' : stop.done ? 'ผ่านแล้ว' : stop.unlocked ? 'ไปได้' : 'ล็อก';
     const style = stop.current ? 'current' : stop.done ? 'done' : stop.unlocked ? 'open' : 'locked';
-    return `<li><button type="button" id="${root.id}-${stop.id}" data-map-destination="${stop.id}" data-status="${style}"
+    return `<li style="grid-row:${Math.ceil(stops.length / 3) - row};grid-column:${column}" data-trail="${trail}">
+      <button type="button" aria-label="${stop.label} · ${status}" title="${stop.label}" id="${root.id}-${stop.id}" data-map-destination="${stop.id}" data-status="${style}"
       aria-pressed="${stop === selected}" ${stop.current ? 'aria-current="location"' : ''}>
       ${icon(stop.rooms ? (stop.rooms[0].info.isBoss ? 'sword' : 'map') : 'fire')}
-      <span><strong>${stop.label}</strong><small>${status}</small></span>
+      <span><strong>${shortLabel}</strong><small>${status}</small></span>
     </button></li>`;
   }).join('');
 
