@@ -1561,24 +1561,9 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
    } = SpecialPreview.helpers;
 
    const ember = ['#381c1a', '#6e291d', '#a3421d', '#e46220', '#ff8c27', '#ffc358', '#fff1b6'];
-   const smokePal = ['#2a1d24', '#38252c', '#4b2e33', '#613636'];
 
    const TX = 196;
    const IMPACT_T = 0.58;
-
-   // Deterministic flying boulder specs matching Panel 2 composition.
-   const BOULDERS = [
-    { a: -2.48, dist: 102, rx: 13, ry: 11, rot0: 0.35, spin: -1.3, seed: 11, g: 16 },
-    { a: -2.68, dist: 124, rx: 4.5, ry: 3.5, rot0: 1.1, spin: -2.1, seed: 23, g: 18 },
-    { a: -2.06, dist: 96, rx: 3.5, ry: 3, rot0: 0.8, spin: -1.7, seed: 37, g: 14 },
-    { a: -0.94, dist: 98, rx: 13, ry: 16, rot0: -0.45, spin: 1.2, seed: 53, g: 16 },
-    { a: -0.42, dist: 96, rx: 8.5, ry: 6.5, rot0: 0.3, spin: 1.6, seed: 67, g: 18 },
-    { a: -0.68, dist: 100, rx: 4.5, ry: 3.5, rot0: 1.7, spin: 2.0, seed: 79, g: 15 },
-    { a: -0.58, dist: 120, rx: 3, ry: 2.5, rot0: 2.2, spin: 2.4, seed: 91, g: 16 },
-    { a: -1.34, dist: 96, rx: 3.5, ry: 3, rot0: -1.2, spin: 1.4, seed: 103, g: 13 },
-    { a: -1.78, dist: 106, rx: 3, ry: 2.5, rot0: 0.2, spin: -1.4, seed: 119, g: 14 },
-    { a: -2.86, dist: 78, rx: 5, ry: 4, rot0: 0.6, spin: -1.8, seed: 131, g: 15 }
-   ];
 
    // Compact volcanic crater rim rubble mound parted around the bright blast core.
    const RUBBLE = Array.from({ length: 12 }, (_, i) => {
@@ -1799,124 +1784,6 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     }
    }
 
-   function drawImpactPlume(cx, cy, u, flash, alpha) {
-    if (alpha <= 0) return;
-    const expand = ease(step(u, 0, 0.50));
-    const fadeOut = fade(u, 0.58, 0.98);
-    const pAlpha = alpha * fadeOut;
-
-    // 1. Thick central volumetric ash-smoke V-plume & outer pointed spires.
-    for (let i = 0; i < 18; i++) {
-     const frac = (i / 17) * 2 - 1;
-     const central = 1 - Math.abs(frac);
-     const a = -Math.PI / 2 + frac * 1.08 + (rnd(i, 101) - 0.5) * 0.12;
-     const len = (48 + central * 22 + rnd(i, 102) * 44) * (0.45 + 0.62 * expand);
-     const baseW = 6 + central * 5 + rnd(i, 103) * 4.5;
-     const base = [cx + frac * 9, cy - 1];
-     const tip = at(cx, cy - 2, len, len * 0.92, a);
-     const midPt = mixPoint(base, tip, 0.58);
-     const perp = [-Math.sin(a) * baseW, Math.cos(a) * baseW];
-     poly([
-      [base[0] - perp[0] * 0.55, base[1] - perp[1] * 0.55],
-      [midPt[0] - perp[0] * 0.95, midPt[1] - perp[1] * 0.95],
-      tip,
-      [midPt[0] + perp[0] * 0.90, midPt[1] + perp[1] * 0.90],
-      [base[0] + perp[0] * 0.55, base[1] + perp[1] * 0.55]
-     ], smokePal[i % 4], pAlpha * (0.76 + 0.18 * central));
-     if (i % 2 === 0) {
-      line(base, midPt, ember[2], pAlpha * 0.50, 2);
-     }
-    }
-
-    // 2. Pointed fiery flame tongues erupting upward from crater core.
-    for (let i = 0; i < 21; i++) {
-     const frac = (i / 20) * 2 - 1;
-     const a = -Math.PI / 2 + frac * 1.15 + (rnd(i, 121) - 0.5) * 0.08;
-     const len = (24 + rnd(i, 122) * 36) * (0.55 + 0.45 * expand) * (1 - u * 0.25);
-     const baseW = (2.6 + rnd(i, 123) * 3.6) * (1 - u * 0.22);
-     const base = [cx + frac * 6, cy - 1];
-     const tip = at(cx, cy - 1, len, len * 0.94, a);
-     const perp = [-Math.sin(a) * baseW, Math.cos(a) * baseW];
-     poly([
-      [base[0] - perp[0], base[1] - perp[1]],
-      [base[0] + perp[0], base[1] + perp[1]],
-      tip
-     ], ember[3 + (i % 2)], pAlpha * 0.90);
-     if (i % 2 === 0) {
-      const innerTip = mixPoint(base, tip, 0.72);
-      poly([
-       [base[0] - perp[0] * 0.48, base[1] - perp[1] * 0.48],
-       [base[0] + perp[0] * 0.48, base[1] + perp[1] * 0.48],
-       innerTip
-      ], ember[5], pAlpha * 0.92);
-     }
-    }
-
-    // 3. Spiky golden-white starburst crater flare.
-    const coreScale = (0.75 + 0.65 * flash) * fade(u, 0.55, 0.98);
-    if (coreScale > 0.05) {
-     for (let i = 0; i < 9; i++) {
-      const frac = (i / 8) * 2 - 1;
-      const a = -Math.PI / 2 + frac * 1.15;
-      const len = (14 + (i % 2 ? 9 : 4)) * coreScale;
-      const tip = at(cx, cy - 2, len, len * 0.92, a);
-      const perp = [-Math.sin(a) * 3.2 * coreScale, Math.cos(a) * 3.2 * coreScale];
-      poly([
-       [cx - perp[0], cy - 1 - perp[1]],
-       [cx + perp[0], cy - 1 + perp[1]],
-       tip
-      ], i % 2 === 0 ? ember[6] : ember[5], pAlpha * 0.96);
-     }
-     poly([
-      [cx - 12 * coreScale, cy],
-      [cx - 7 * coreScale, cy - 9 * coreScale],
-      [cx, cy - 13 * coreScale],
-      [cx + 7 * coreScale, cy - 9 * coreScale],
-      [cx + 12 * coreScale, cy]
-     ], ember[6], pAlpha * 0.95);
-     spark(cx, cy - 4, Math.round(5 + 7 * flash), ember, pAlpha);
-    }
-
-    // 4. Compact volcanic crater rubble mound around base.
-    for (const r of RUBBLE) {
-     const rx = cx + r.ox * (0.82 + 0.18 * expand);
-     const ry = cy + r.oy;
-     const towardCore = Math.atan2(cy - 3 - ry, cx - rx);
-     drawMagmaRock(rx, ry, r.rx, r.ry, towardCore, r.seed, 0.55 * fadeOut, pAlpha, false);
-    }
-
-    // 5. Flying faceted magma boulders & ember sparks.
-    const flight = ease(step(u, 0.0, 0.94));
-    for (const b of BOULDERS) {
-     const dist = b.dist * (0.28 + 0.72 * flight);
-     const bx = cx + Math.cos(b.a) * dist;
-     const by = cy - 4 + Math.sin(b.a) * dist * 0.88 + u * u * b.g;
-     if (by > floor + 3) continue;
-     const bFade = fade(u, 0.62, 0.98);
-     const blastDir = Math.atan2(cy - 4 - by, cx - bx);
-     if (b.rx > 6) {
-      const tail = [bx - Math.cos(b.a) * 14, by - Math.sin(b.a) * 12];
-      line([bx, by], tail, ember[2], alpha * bFade * 0.42, 2);
-     }
-     drawMagmaRock(bx, by, b.rx, b.ry, blastDir + b.spin * u * 0.18, b.seed, 0.85 * bFade, alpha * bFade, false);
-    }
-
-    // 6. Hot flying spark motes & debris flecks.
-    for (let i = 0; i < 44; i++) {
-     const a = -Math.PI + 0.12 + rnd(i, 141) * (Math.PI - 0.24);
-     const sp = (26 + rnd(i, 142) * 102) * (0.25 + 0.75 * flight);
-     const sx = cx + Math.cos(a) * sp;
-     const sy = cy - 4 + Math.sin(a) * sp * 0.90 + u * u * 26;
-     if (sy > floor + 2) continue;
-     const sAlpha = alpha * fade(u, 0.36 + rnd(i, 143) * 0.44, 0.98);
-     if (i % 7 === 0) spark(sx, sy, 1, ember, sAlpha);
-     else {
-      const tail = [sx - Math.cos(a) * (2 + rnd(i, 144) * 3), sy - Math.sin(a) * 2];
-      line([sx, sy], tail, ember[3 + (i % 3)], sAlpha * 0.9);
-     }
-    }
-   }
-
    function surfaceWave(x, y, radius, depth, t, alpha, warning=false) {
     if (alpha <= 0) return;
     for(let i=0;i<21;i++){
@@ -1997,16 +1864,7 @@ export function registerAdditionalSpellVfx(SpecialPreview) {
     }
     if(preImpact)return;
     const spread=ease(step(u,0,.55));
-    const flash=fade(u,.065,.38);
-    const ringRadius=17+80*spread;
     drawFloorFissures(TX,floor,spread,fade(u,.30,.92),fade(u,.58,.98)*.88);
-    surfaceWave(TX,floor+2,ringRadius,3+8*spread,t,fade(u,.24,.95));
-    g.save();
-    g.translate(0,floor);
-    g.scale(1,.70);
-    g.translate(0,-floor);
-    drawImpactPlume(TX,floor,u,flash,.85);
-    g.restore();
    }
 
    SpecialPreview.register('meteor',{draw});

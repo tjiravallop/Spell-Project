@@ -480,13 +480,13 @@ test('canvas pixel VFX scales geometry ~2x for large and ~5x for grand across al
   }
 });
 
-test('CSS impact overlay separates is-compact (1x), is-boosted, is-large (2x), and is-grand (5x)', () => {
-  const layer = { innerHTML: '' };
+test('pixel impact dispatch preserves spell theme and strength', () => {
+  const impacts = [];
   const dummyClassList = { remove() {}, add() {}, toggle() {} };
   const dummyEl = { classList: dummyClassList, textContent: '', style: { setProperty() {} }, dataset: {}, closest: () => dummyEl, querySelector: () => null, querySelectorAll: () => [], appendChild() {} };
   const old = { document: globalThis.document, requestAnimationFrame: globalThis.requestAnimationFrame };
   globalThis.document = {
-    getElementById(id) { return id === 'canvas-impact-layer' ? layer : dummyEl; },
+    getElementById() { return dummyEl; },
     querySelector() { return dummyEl; },
     createElement() { return dummyEl; },
   };
@@ -497,27 +497,27 @@ test('CSS impact overlay separates is-compact (1x), is-boosted, is-large (2x), a
       getTargetId: () => 'enemy-0',
       getSettings: () => ({ reducedMotion: false }),
       getAudio: () => ({ combat() {}, play() {} }),
-      getBattlefield: () => ({ enemyX: () => 210, puddleX: () => 210 }),
+      getBattlefield: () => ({ addImpact: fx => impacts.push(fx), enemyX: () => 210, puddleX: () => 210 }),
     });
     fx.beginTurnAnimation({ enemies: [{ id: 'enemy-0', hp: 30, maxHp: 30 }], player: { hp: 30, maxHp: 30 } });
 
     fx.handleCombatStep({ type: 'projectile', target: 'enemy-0', form: 'shot', element: 'fire', elements: ['fire'] });
-    assert.match(layer.innerHTML, /class="canvas-impact-node is-compact elem-fire"/);
+    assert.deepEqual(impacts.at(-1), { x: 210, y: 119, theme: 'fire', grand: false, large: false, boosted: false });
 
     fx.handleCombatStep({ type: 'projectile', target: 'enemy-0', form: 'shot', element: 'fire', elements: ['fire'], shellBlast: true });
-    assert.match(layer.innerHTML, /class="canvas-impact-node is-boosted elem-fire"/);
+    assert.deepEqual(impacts.at(-1), { x: 210, y: 119, theme: 'fire', grand: false, large: false, boosted: true });
 
     fx.handleCombatStep({ type: 'projectile', target: 'enemy-0', form: 'shot', element: 'fire', elements: ['fire'], large: true });
-    assert.match(layer.innerHTML, /class="canvas-impact-node is-large elem-fire"/);
+    assert.deepEqual(impacts.at(-1), { x: 210, y: 119, theme: 'fire', grand: false, large: true, boosted: false });
 
     fx.handleCombatStep({ type: 'projectile', target: 'enemy-0', form: 'shot', element: 'fire', elements: ['fire'], grand: true });
-    assert.match(layer.innerHTML, /class="canvas-impact-node is-grand elem-fire"/);
+    assert.deepEqual(impacts.at(-1), { x: 210, y: 119, theme: 'fire', grand: true, large: false, boosted: false });
 
     fx.handleCombatStep({ type: 'shield', shieldKind: 'shield', elements: ['ice'], large: true, amount: 8 });
-    assert.match(layer.innerHTML, /class="canvas-impact-node is-large elem-ice"/);
+    assert.deepEqual(impacts.at(-1), { x: 51, y: 119, theme: 'ice', grand: false, large: true, boosted: false });
 
     fx.handleCombatStep({ type: 'heal', target: 'player', healKind: 'grand', grand: true, amount: 12 });
-    assert.match(layer.innerHTML, /class="canvas-impact-node is-grand elem-grand"/);
+    assert.deepEqual(impacts.at(-1), { x: 51, y: 119, theme: 'grand', grand: true, large: false, boosted: false });
   } finally {
     Object.assign(globalThis, old);
   }

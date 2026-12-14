@@ -1,3 +1,6 @@
+import { drawFusionEffect } from './fusion-effects.js';
+import { drawImpact, drawDisplacement, drawMagneticField } from './impact-art.js';
+import { drawWellLip } from './spell-presentation.js';
 import { drawRadiance, drawRadiantTrail, drawEliteMark } from './art/upgrade-vfx.js';
 import { drawFreezePrison, drawStatusVfx } from './art/status-vfx.js';
 import { RELIC_TILE_SIZE } from './art/relic-sprites.js';
@@ -201,6 +204,7 @@ const ELEMENT_IMPACT = Object.freeze({
     summonTint: '#65d56e', summonMark: ['..+++', '.+#..', '+###+', '...#+', '.+++.'],
   },
 });
+const impactTheme = id => FUSION_COMPONENTS[id] ? id : vfxFamily(id);
 const normalizeElement = elem => (Array.isArray(elem) ? elem[0] : elem);
 const elementColor = Object.fromEntries(Object.entries(ELEMENT_IMPACT).map(([id, palette]) => [id, palette.primary]));
 const fusedSummonMarks = {
@@ -310,6 +314,7 @@ export class Battlefield {
   constructor(canvas, settings, summonVisuals, bossVisuals = null) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d', { alpha: false });
     this.hpNumbersInHud = Boolean(canvas.closest?.('.battle-scene'));
+    this.impacts = [];
     this.settings = settings; this.state = null; this.target = null; this.events = []; this.started = 0; this.duration = 0;
     this.summonVisuals = summonVisuals;
     this.bossVisuals = bossVisuals;
@@ -338,6 +343,7 @@ export class Battlefield {
     this.raf = requestAnimationFrame(this.frame);
   }
   set(state, target) {
+    if (this.state?.room !== state?.room) this.impacts = [];
     this.state = state;
     this.target = target;
     const floorInfo = state ? getFloorInfo(state.room, state.rooms?.length) : null;
@@ -791,6 +797,9 @@ export class Battlefield {
     if (this.settings.reducedMotion) return 0;
     const event = this.events[index];
     const duration = this.eventEnds[index] - this.eventStart(index);
+    if (event.spellVfx === 'meteor' || event.spellVfx === 'meteorDevastation') {
+      return duration * approvedSpellVfxContact(event, 0);
+    }
     if (event.spellVfx === 'death' || event.spellVfx === 'deathDevastation') {
       return duration * approvedSpellVfxContact(event, 0.48);
     }
@@ -815,7 +824,13 @@ export class Battlefield {
       : event.type === 'attack' ? ENEMY_ATTACK_CONTACT : 0;
     return duration * contact;
   }
+  addImpact(fx) {
+    if (this.settings.reducedMotion) return;
+    if (this.impacts.length >= 16) this.impacts.shift();
+    this.impacts.push({ ...fx, at: performance.now(), duration: 270 / (this.settings.combatSpeed || 1) });
+  }
   stop() {
+    this.impacts = [];
     this.events = [];
     this.duration = 0;
     this.onEvent = null;
@@ -1106,6 +1121,9 @@ export class Battlefield {
     if (!bossV2) return null;
     const artKind = bossV2 === ETERNITY_AVATAR_ART ? 'eternity_avatar' : enemy.kind;
     return getBossVisualBounds(artKind, x, baseline, bob, bossV2, this.bossVisuals);
+  }
+  impactPoint(enemy, x) {
+    return this.getEnemyVisualMetrics(enemy, x, 146, 0)?.chest ?? { x, y: 122 };
   }
   hitTest(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
@@ -1574,16 +1592,21 @@ export class Battlefield {
     }
   }
 
-  drawMagmaPuddle(x) {
+  drawMagmaPuddle(x, now) {
     const g = this.ctx;
-    g.fillStyle = ELEMENT_IMPACT.magma.secondary;
-    g.fillRect(x - 10, 151, 20, 4);
-    g.fillRect(x - 7, 149, 14, 2);
-    g.fillStyle = ELEMENT_IMPACT.magma.primary;
-    g.fillRect(x - 6, 151, 13, 2);
-    g.fillStyle = ELEMENT_IMPACT.magma.core;
-    g.fillRect(x - 3, 151, 4, 1);
-    g.fillRect(x + 4, 152, 2, 1);
+    const phase = this.settings.reducedMotion ? 0 : now / 240;
+    for (let i = -13; i <= 13; i++) {
+      const depth = Math.round((1 - (i/13)**2)*4 + Math.sin(i*2)*.8);
+      const y = 151 - Math.floor(depth/2);
+      g.fillStyle = '#422433';
+      g.fillRect(x+i, y-1, 1, depth+2);
+      g.fillStyle = Math.cos(i*.8+phase) > .3 ? '#ff9329' : '#dd4119';
+      g.fillRect(x+i, y, 1, depth);
+      if (depth > 2 && Math.sin(i*1.3-phase) > .4) {
+        g.fillStyle = '#ffec86';
+        g.fillRect(x+i, y, 1, 1);
+      }
+    }
   }
 
   drawGravityWell(x, scale, now = 0) {
@@ -1920,9 +1943,15 @@ export class Battlefield {
     const localTime = elapsed - eventStart;
     const contactDelay = event ? this.eventContactDelay(eventIndex) : 0;
     const impact = playing && localTime >= contactDelay;
-    const hitStop = !this.settings.reducedMotion && impact && event?.type === 'attack' && event.isBoss && event.heavy
-      ? Math.min(event.ultimate ? 70 : 50, (segment - contactDelay) / 2)
-      : 0;
+    const meteorPower = event?.spellVfx === 'meteor' || event?.spellVfx === 'meteorDevastation'
+      ? event.meteorVfx?.power ?? 1 : 0;
+    let hitStop = 0;
+    if (!this.settings.reducedMotion && impact) {
+      if (meteorPower) hitStop = Math.min(18 + 16 * meteorPower, (segment - contactDelay) / 4);
+      else if (event.type === 'attack' && event.isBoss && event.heavy) {
+        hitStop = Math.min(event.ultimate ? 70 : 50, (segment - contactDelay) / 2);
+      }
+    }
     const held = hitStop > 0 && localTime < contactDelay + hitStop;
     const animationTime = hitStop
       ? contactDelay + Math.max(0, localTime - contactDelay - hitStop) * (segment - contactDelay) / (segment - contactDelay - hitStop)
@@ -1935,6 +1964,7 @@ export class Battlefield {
     let shakeY = 0;
     if (!this.settings.reducedMotion && event) {
       let mag = 0;
+      if (impact && meteorPower) mag = 1 + Math.ceil(meteorPower);
       if (impact && event.type === 'attack' && event.isBoss && event.heavy) mag = event.ultimate ? 5 : 2;
       if (mag > 0) {
         const sinceHit = localTime - contactDelay;
@@ -1986,9 +2016,10 @@ export class Battlefield {
     const eventX = positions[eventTargetIndex] ?? 230;
     const blastX = this.blastX(event, this.state?.enemies[eventTargetIndex], eventX);
     for (const slot of snap?.puddles ?? this.state?.magmaPuddles ?? []) {
-      this.drawMagmaPuddle(this.puddleX(slot));
+      this.drawMagmaPuddle(this.puddleX(slot), now);
     }
-    const blackholes = snap?.blackholes?.values() ?? (this.state?.blackhole ? [this.state.blackhole] : []);
+    const blackholes = snap ? [...snap.blackholes.values()] : this.state?.blackhole ? [this.state.blackhole] : [];
+    const frontLabels = [];
     const opening = event?.type === 'blackhole-open' ? event : null;
     for (const well of blackholes) {
       const wellX = this.puddleX(well.slot);
@@ -2507,9 +2538,9 @@ export class Battlefield {
         if (wardHit) {
           if (!this.settings.reducedMotion) this.drawWardImpact(wardX, top, width, wardBroke, wardProgress);
           const label = event.type === 'dispel' ? `สลายม่าน −${event.amount} ชั้น` : wardLabel(remaining);
-          this.barrierLabel(wardX, top - 6, label, wardBroke ? '#f9eeff' : '#d6a2ff');
+          frontLabels.push([wardX, top - 6, label, wardBroke ? '#f9eeff' : '#d6a2ff']);
         } else if (impact && event?.type === 'projectile' && event.target === enemy.id && event.form === 'beam') {
-          this.barrierLabel(wardX, top - 6, 'ทะลุม่าน', '#d6a2ff');
+          frontLabels.push([wardX, top - 6, 'ทะลุม่าน', '#d6a2ff']);
         }
       }
 
@@ -2587,6 +2618,13 @@ export class Battlefield {
         }
       }
     });
+    if (!this.settings.reducedMotion) {
+      for (const well of blackholes) {
+        if (well.slot === opening?.slot || (event?.spellVfx === 'blackholeCollapse' && event.originSlot === well.slot)) continue;
+        drawWellLip(g, this.puddleX(well.slot), well, now/1550, 1);
+      }
+      if (opening) drawWellLip(g, this.puddleX(opening.slot), opening, progress, progress/.32);
+    }
     drawGrandHealth?.();
 
     if (!this.settings.reducedMotion) {
@@ -2600,6 +2638,32 @@ export class Battlefield {
 
     if (event) {
       const x = eventX;
+      if (!this.settings.reducedMotion && impact && event.type !== 'blast') {
+        const age = (animationTime - contactDelay) / Math.max(1, segment - contactDelay);
+        const seen = new Set();
+        for (const cue of event.waveEvents ?? [event]) {
+          const payload = cue.damage ?? cue;
+          const id = payload.fusionVfx ?? payload.element ?? cue.element;
+          if (!FUSION_COMPONENTS[id] || cue.blocked || cue.type === 'push') continue;
+          const actor = payload.target ?? cue.target;
+          const idx = this.state.enemies.findIndex(e => e.id === actor);
+          const guard = cue.type === 'shield' && cue.secondary;
+          if (idx < 0 && !guard) continue;
+          const key = id + '/' + actor;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const point = guard ? { x: 51, y: 122 } : this.impactPoint(this.state.enemies[idx], positions[idx]);
+          const src = this.state.enemies.findIndex(e => e.id === (payload.fusionOrigin ?? cue.source));
+          const origin = src < 0 ? null : this.impactPoint(this.state.enemies[src], positions[src]);
+          drawFusionEffect(g, id, point, age, origin);
+          for (const target of payload.fusionSpread ?? []) {
+            const neighbor = this.state.enemies.findIndex(e => e.id === target);
+            if (neighbor < 0 || seen.has(id + '/' + target)) continue;
+            seen.add(id + '/' + target);
+            drawFusionEffect(g, id, this.impactPoint(this.state.enemies[neighbor], positions[neighbor]), age);
+          }
+        }
+      }
       if (event.type === 'shield-delay' || (event.type === 'shield' && event.delayed)) {
         this.drawDelaySigil(51, event.delayed ? 91 : 109, progress, event.delayed);
       }
@@ -2678,6 +2742,21 @@ export class Battlefield {
           if (empowered.length) drawEmpoweredRelease(g, empowered, startX, startX + (farX - startX) * travel, startY, travel);
           if (impact) {
             const sinceHit = this.settings.reducedMotion ? 0 : Math.max(0, (fraction - 0.65) / 0.35);
+            // Wave rounds group their secondary blasts into the projectile frame.
+            if (!this.settings.reducedMotion) {
+              for (const blast of event.waveEvents) {
+                if (blast.type !== 'blast') continue;
+                const idx = this.state.enemies.findIndex(enemy => enemy.id === blast.target);
+                const center = this.blastX(blast, this.state.enemies[idx], positions[idx] ?? farX);
+                drawBlastImpact(g, blast, center, 146, sinceHit, blast.hits);
+                for (const { damage, x: hitX } of blast.hits) {
+                  const enemy = this.state.enemies.find(actor => actor.id === damage.target);
+                  if (!enemy) continue;
+                  const chest = this.impactPoint(enemy, hitX);
+                  drawImpact(g, { ...chest, theme: impactTheme(blast.element) }, sinceHit);
+                }
+              }
+            }
             for (const target of targets) {
               if (!target.damage) continue;
               if (!labShape && !this.settings.reducedMotion && target.damage.amount > 0) {
@@ -2851,16 +2930,24 @@ export class Battlefield {
         const sourceIndex = this.state.enemies.findIndex(enemy => enemy.id === event.source);
         const palette = ELEMENT_IMPACT[event.element] ?? ELEMENT_IMPACT.asani;
         const chainScale = vfxScale(event);
+        const chestAt = idx => {
+          const enemy = this.state.enemies[idx];
+          return this.impactPoint(enemy, positions[idx] ?? x);
+        };
+        const target = chestAt(eventTargetIndex);
         if (!this.settings.reducedMotion) {
-          this.pixelBolt(positions[sourceIndex], 120, x, 120, now * 0.04, palette.primary, palette.core, Math.min(5, chainScale));
+          const source = chestAt(sourceIndex);
+          this.pixelBolt(source.x, source.y, target.x, target.y, now * 0.04, palette.primary, palette.core, Math.min(5, chainScale));
+          drawImpact(g, { ...target, theme: impactTheme(event.element ?? 'lightning'), boosted: true }, fraction);
         }
-        this.drawDamagePopup(x, this.settings.reducedMotion ? 0 : fraction, event.damage, palette.primary);
+        this.drawDamagePopup(target.x, this.settings.reducedMotion ? 0 : fraction, event.damage, palette.primary, 0, Math.max(20, target.y - 24));
       }
 
       if (event.type === 'magma-puddle' || event.type === 'magma-erupt') {
         const center = this.puddleX(event.slot);
-        this.drawMagmaPuddle(center);
+        this.drawMagmaPuddle(center, now);
         if (event.type === 'magma-erupt' && !this.settings.reducedMotion) {
+          drawFusionEffect(g, 'magma', { x: center, y: 123 }, fraction);
           this.drawElementalImpactFlash(center, 143 - Math.round(Math.sin(fraction * Math.PI) * 15), 'magma', fraction);
         }
         if (event.damage) this.drawDamagePopup(center, this.settings.reducedMotion ? 0 : fraction, event.damage, elementColor.magma);
@@ -2912,7 +2999,6 @@ export class Battlefield {
         } else if (elem === 'fire' && !event.devastation && !event.radius && !event.grand) {
           this.drawFireBurst(center, fraction, event.targets, positions, blastMult, elem);
         } else {
-          if (!this.settings.reducedMotion) this.drawElementalImpactFlash(center, 126, elem, fraction, blastMult);
           const scale = blastMult * (event.devastation ? 1.35 : !event.grand && event.radius === 2 ? 1.5 : 1) * (event.scale === 0.6 ? 0.8 : 1);
           this.drawExplosionVfx(center, 126, fraction, event.targets, positions, elem, scale, event.elements?.[1], Boolean(event.devastation));
           if (!this.settings.reducedMotion && elem === 'meteor') this.drawSpecialVfx('meteor', center, 140, (fraction - 0.38) / 0.62, blastMult);
@@ -2926,6 +3012,10 @@ export class Battlefield {
           const hitIdx = damage.target === 'player' ? -1 : this.state.enemies.findIndex(e => e.id === damage.target);
           const hitEnemy = hitIdx >= 0 ? this.state.enemies[hitIdx] : null;
           const hitMetrics = hitEnemy ? this.getEnemyVisualMetrics(hitEnemy, hitX, 146, 0) : null;
+          if (hitEnemy && !this.settings.reducedMotion && (elem !== 'meteor' || Math.abs(hitX-center)>12)) {
+            drawFusionEffect(g, damage.fusionVfx ?? elem, this.impactPoint(hitEnemy, hitX), sinceHit);
+            drawImpact(g, { x: hitMetrics?.chest.x ?? hitX, y: hitMetrics?.chest.y ?? 122, theme: impactTheme(elem), boosted: event.devastation }, sinceHit*1.35);
+          }
           this.drawDamagePopup(hitMetrics?.chest?.x ?? hitX, sinceHit, damage, elementColor[elem] ?? ELEMENT_IMPACT.blast.primary, labelLift, hitMetrics ? Math.max(20, hitMetrics.chest.y - 24) : 96);
         }
       }
@@ -3458,9 +3548,15 @@ export class Battlefield {
         const slamMetrics = slamEnemy ? this.getEnemyVisualMetrics(slamEnemy, slamBaseX, 146, 0) : null;
         const slamX = slamMetrics?.chest?.x ?? slamBaseX;
         const slamY = slamMetrics?.chest?.y ?? 122;
-        if (!this.settings.reducedMotion) {
-          this.drawElementalImpactFlash(slamX, slamY, 'earth', fraction, 1.15);
-          this.pixelCircle(slamX + 6, slamY, Math.round(4 + fraction * 12), C[14], false);
+        if (!this.settings.reducedMotion && event.damage?.element === 'magnet' && event.collider) {
+          const other = this.state.enemies.findIndex(enemy => enemy.id === event.collider);
+          if (other >= 0) {
+            const source = this.impactPoint(this.state.enemies[other], positions[other]);
+            drawMagneticField(g, source, { x: slamX, y: slamY }, fraction);
+          }
+        }
+        if (impact && !this.settings.reducedMotion) {
+          drawImpact(g, { x: slamX, y: slamY, theme: impactTheme(event.damage?.element ?? 'earth'), boosted: true }, (fraction-.35)/.65);
         }
         if (impact && event.damage) {
           const sinceHit = this.settings.reducedMotion ? 0 : Math.max(0, (fraction - 0.35) / 0.65);
@@ -3503,18 +3599,19 @@ export class Battlefield {
       }
 
       if (event.type === 'push' && !this.settings.reducedMotion) {
-        const direction = event.pulled ? -1 : 1;
-        const fade = Math.sin(Math.PI * fraction);
-        g.save();
-        g.globalAlpha = Math.max(0, fade);
-        for (let i = 0; i < 3; i++) {
-          const cx = Math.round(x + direction * (4 + i * 6 + fraction * 8));
-          const cy = 123 - i * 4;
-          g.fillStyle = event.pulled ? C[23] : C[26];
-          g.fillRect(cx, cy, 7, 2);
-          g.fillRect(cx + (direction > 0 ? 5 : 0), cy - 2, 2, 6);
+        const idx = this.state.enemies.findIndex(enemy => enemy.id === event.target);
+        if (idx >= 0) {
+          const enemy = this.state.enemies[idx];
+          const dest = this.enemyX(enemy, event.slot);
+          if (event.sourceElement === 'magnet') {
+            drawMagneticField(g, this.impactPoint(enemy, positions[idx]), this.impactPoint(enemy, dest), fraction);
+          } else {
+            if (event.sourceElement) {
+              const movingX = positions[idx] + (dest - positions[idx]) * fraction;
+              drawFusionEffect(g, event.sourceElement, this.impactPoint(enemy, movingX), fraction);
+            } else drawDisplacement(g, positions[idx], dest, fraction, event.pulled);
+          }
         }
-        g.restore();
       }
 
       if (event.type === 'charge') {
@@ -3752,10 +3849,15 @@ export class Battlefield {
       const point = radianceImpact ?? { x: attackTargetX ?? (self ? 51 : eventX), y: self ? 124 : attackTargetY };
       drawRadiance(g, event.castGlyph, progress, contact, point.x, point.y);
     }
+    if (this.impacts.length) this.impacts = this.impacts.filter(fx => !this.settings.reducedMotion && now - fx.at < fx.duration);
+    for (const fx of this.impacts) drawImpact(g, fx, (now - fx.at) / fx.duration);
+    for (const label of frontLabels) this.barrierLabel(...label);
     g.restore();
 
     if (hadEvents) {
-      while (this.contacts[this.playedIndex]?.at <= elapsed) {
+      // Secondary damage and status cues follow the same paused clock as the artwork.
+      const contactTime = meteorPower ? eventStart + animationTime : elapsed;
+      while (this.contacts[this.playedIndex]?.at <= contactTime) {
         const { event: landed, index } = this.contacts[this.playedIndex++];
         try { this.onEvent?.(landed, index, this.events.length); } catch { /* Keep animation loop resilient */ }
       }
@@ -3824,85 +3926,10 @@ export class Battlefield {
 
   drawElementalImpactFlash(targetX, targetY, element = 'fire', fraction = 0, scale = 1) {
     if (this.settings.reducedMotion) return;
-    const pal = ELEMENT_IMPACT[element] ?? ELEMENT_IMPACT.fire;
-    const fam = vfxFamily(element);
-    const g = this.ctx;
-    const flashWindow = Math.max(0, 1 - fraction / 0.72);
-    if (flashWindow <= 0) return;
-    const stroke = Math.max(1, Math.min(4, Math.round(scale)));
-
-    g.save();
-    if (fam === 'ice') {
-      // Crystalline Prism Spires rising around impact point
-      for (const [dx, w, maxH] of [[-12, 6, 26], [0, 8, 36], [12, 6, 24]]) {
-        const sw = Math.round(w * scale);
-        const h = Math.min(144, Math.max(4, Math.round(maxH * scale * Math.sin((1 - flashWindow * 0.4) * Math.PI * 0.85))));
-        const sx = Math.round(targetX + dx * scale - sw / 2);
-        const sy = Math.max(0, 146 - h);
-        const drawH = 146 - sy;
-        g.globalAlpha = flashWindow * 0.55;
-        g.fillStyle = pal.secondary;
-        g.fillRect(sx - stroke, Math.min(145, sy + 2), sw + stroke * 2, Math.max(1, drawH - 2));
-        g.globalAlpha = flashWindow * 0.88;
-        g.fillStyle = pal.primary;
-        g.fillRect(sx, sy, sw, drawH);
-        g.globalAlpha = flashWindow * 0.96;
-        g.fillStyle = pal.core;
-        g.fillRect(sx + Math.floor(sw / 2) - stroke, Math.max(0, sy - 2), stroke * 2, Math.min(146 - Math.max(0, sy - 2), drawH + 2));
-      }
-    } else if (fam === 'earth' || element === 'magma') {
-      // Jagged tectonic rock spires & seismic ground crack
-      for (const [dx, w, maxH] of [[-13, 6, 22], [-4, 8, 32], [6, 7, 27], [14, 5, 18]]) {
-        const sw = Math.round(w * scale);
-        const h = Math.min(144, Math.max(4, Math.round(maxH * scale * Math.sin((1 - flashWindow * 0.35) * Math.PI * 0.85))));
-        const sx = Math.round(targetX + dx * scale - sw / 2);
-        const sy = Math.max(0, 146 - h);
-        const drawH = 146 - sy;
-        g.globalAlpha = flashWindow * 0.9;
-        g.fillStyle = pal.secondary;
-        g.fillRect(sx - stroke, sy, sw + stroke * 2, drawH);
-        g.fillStyle = pal.primary;
-        g.fillRect(sx, sy + 2, sw, Math.max(2, drawH - 2));
-        g.fillStyle = pal.core;
-        g.fillRect(sx + stroke, sy, Math.max(1, sw - stroke * 2), Math.min(drawH, 2 * stroke));
-      }
-    } else if (fam === 'water') {
-      // Rising geyser splash column & spreading pool
-      const splashH = Math.min(144, Math.round(30 * scale * Math.sin((1 - flashWindow * 0.3) * Math.PI * 0.85)));
-      const sy = Math.max(0, 146 - splashH);
-      const drawH = 146 - sy;
-      g.globalAlpha = flashWindow * 0.72;
-      g.fillStyle = pal.secondary;
-      g.fillRect(targetX - Math.round(9 * scale), sy, Math.round(18 * scale), drawH);
-      g.fillStyle = pal.primary;
-      g.fillRect(targetX - Math.round(5 * scale), Math.max(0, sy - 3), Math.round(10 * scale), Math.min(146 - Math.max(0, sy - 3), drawH + 3));
-      g.fillStyle = pal.core;
-      g.fillRect(targetX - Math.round(2 * scale), Math.max(0, sy - 5), Math.round(4 * scale), Math.max(3, drawH));
-    } else if (fam === 'wind') {
-      // Sweeping vortex rings lifting from ground
-      g.globalAlpha = flashWindow * 0.78;
-      this.pixelEllipse(targetX, Math.max(6, 134 - Math.round((1 - flashWindow) * 14 * scale)), Math.round((14 + (1 - flashWindow) * 10) * scale), Math.min(24, Math.round(5 * scale)), pal.primary, false, stroke);
-      this.pixelEllipse(targetX, Math.max(4, 120 - Math.round((1 - flashWindow) * 18 * scale)), Math.round((9 + (1 - flashWindow) * 8) * scale), Math.min(18, Math.round(3 * scale)), pal.core, false, stroke);
-    } else if (element === 'blackhole') {
-      // Dark singularity flash core
-      g.globalAlpha = flashWindow * 0.88;
-      this.pixelCircle(targetX, targetY, Math.round((22 * flashWindow + 4) * scale), pal.secondary, true);
-      this.pixelCircle(targetX, targetY, Math.round((14 * flashWindow + 2) * scale), C[0], true);
-      this.pixelCircle(targetX, targetY, Math.round((22 + (1 - flashWindow) * 16) * scale), pal.rim, false, stroke);
-    } else if (fam === 'fire' || element === 'blast' || element === 'meteor') {
-      g.globalAlpha = flashWindow * 0.52;
-      this.pixelCircle(targetX, targetY, Math.round((24 + (1 - flashWindow) * 16) * scale), pal.secondary, true);
-      g.globalAlpha = flashWindow * 0.78;
-      this.pixelCircle(targetX, targetY, Math.round((16 + (1 - flashWindow) * 10) * scale), pal.primary, true);
-    }
-
-    g.globalAlpha = flashWindow * 0.48;
-    this.pixelCircle(targetX, targetY, Math.round((18 + (1 - flashWindow) * 14) * scale), pal.primary, true);
-    g.globalAlpha = flashWindow * 0.82;
-    this.pixelCircle(targetX, targetY, Math.round((9 + (1 - flashWindow) * 6) * scale), element === 'blackhole' ? C[0] : pal.core, true);
-    this.pixelEllipse(targetX, 146, Math.round((24 + (1 - flashWindow) * 12) * scale), Math.min(20, Math.round(5 * scale)), pal.primary, true);
-    this.pixelEllipse(targetX, 146, Math.round((14 + (1 - flashWindow) * 5) * scale), Math.min(12, Math.round(2 * scale)), pal.core, true);
-    g.restore();
+    drawImpact(this.ctx, {
+      x: targetX, y: targetY, theme: impactTheme(element),
+      grand: scale >= 3, large: scale >= 1.5, boosted: scale > 1,
+    }, fraction / .72);
   }
 
   drawNeutralStormVfx(x, progress, scale) {
@@ -4855,41 +4882,7 @@ export class Battlefield {
   }
 
   drawFireBurst(centerX, fraction, targets, positions, scale = 1, elem = 'blast') {
-    const g = this.ctx;
-    const pal = ELEMENT_IMPACT[elem] ?? ELEMENT_IMPACT.blast;
-    const reduced = this.settings.reducedMotion;
-    const stroke = Math.min(4, scale);
-    g.save();
-    if (!reduced) {
-      g.globalAlpha = Math.min(1, (1 - fraction) / 0.35);
-      if (!drawCombatSprite(g, combatSpriteSheets.fireBurst, fraction, centerX, 145, 0.7 * scale)) {
-        this.drawExplosionVfx(centerX, 126, fraction, [], [], elem, scale);
-      }
-    } else {
-      this.pixelEllipse(centerX, 145, Math.round(20 * scale), Math.min(18, Math.round(5 * scale)), pal.primary, false, stroke);
-      this.pixelCircle(centerX, 126, Math.round(14 * scale), pal.secondary, false, stroke);
-      this.pixelCircle(centerX, 126, Math.round(10 * scale), pal.primary, true);
-      this.pixelDiamond(centerX, 126, Math.max(3, Math.round(5 * scale)), pal.rim, pal.core);
-    }
-    g.globalAlpha = reduced ? 1 : Math.min(1, (1 - fraction) / 0.22);
-    const satScale = Math.min(3, scale);
-    for (const [index, enemy] of this.state.enemies.entries()) {
-      const x = positions[index];
-      if (x === centerX || !targets?.includes(enemy.id)) continue;
-      const arrival = this.blastArrival(x, centerX);
-      if (fraction < arrival) {
-        const edge = Math.round(centerX + (x - centerX) * fraction / arrival);
-        this.pixelEllipse(edge, 146, Math.round(7 * satScale), Math.min(10, Math.round(2 * satScale)), pal.rim, false, stroke);
-      } else {
-        const local = reduced ? 0.45 : (fraction - arrival) / (1 - arrival);
-        const lift = Math.round(Math.sin(local * Math.PI) * 11 * satScale);
-        this.pixelEllipse(x, 146, Math.round((7 + local * 7) * satScale), Math.min(12, Math.round(3 * satScale)), pal.rim, false, stroke);
-        for (const dx of [-6, 0, 6]) {
-          this.pixelDiamond(x + Math.round(dx * satScale), Math.max(6, 141 - lift + Math.round(Math.abs(dx) * satScale)), Math.round((dx === 0 ? 3 : 2) * satScale), pal.primary, pal.core);
-        }
-      }
-    }
-    g.restore();
+    this.drawExplosionVfx(centerX, 126, fraction, targets, positions, elem, scale);
   }
 
   blastArrival(x, centerX) {
@@ -4898,58 +4891,16 @@ export class Battlefield {
   }
 
   drawExplosionVfx(centerX, centerY, fraction, targets = [], positions = [], elem = 'blast', scale = 1, secondElement, devastation = false) {
-    const g = this.ctx;
-    const f = this.settings.reducedMotion ? 0.5 : fraction;
-    const fam = vfxFamily(elem);
-    const pal = ELEMENT_IMPACT[elem] ?? ELEMENT_IMPACT.blast;
-    const stroke = Math.max(1, Math.min(4, Math.round(scale)));
-    const outerR = Math.round((8 + f * 28) * scale);
-    const innerR = Math.round((5 + Math.sin(f * Math.PI) * 16) * scale);
-    this.pixelEllipse(centerX, 146, outerR + Math.round(6 * scale), Math.min(24, Math.round(6 * Math.min(3, scale))), pal.secondary, false, stroke);
-    this.pixelEllipse(centerX, 146, outerR, Math.min(18, Math.round(4 * Math.min(3, scale))), pal.primary, false, stroke);
-    this.pixelCircle(centerX, centerY, outerR, pal.primary, false, stroke);
-    this.pixelCircle(centerX, centerY, Math.max(2, outerR - Math.round(3 * Math.min(3, scale))), ELEMENT_IMPACT[secondElement]?.primary ?? pal.rim, false, stroke);
-    if (devastation) {
-      this.pixelCircle(centerX, centerY, Math.round(outerR * 1.25), C[31], false, stroke);
-    }
-    if (f < 0.78) {
-      this.pixelCircle(centerX, centerY, innerR, elem === 'blackhole' ? C[0] : pal.primary, true);
-      this.pixelCircle(centerX, centerY, Math.max(2, Math.round(innerR * 0.55)), elem === 'blackhole' ? pal.secondary : pal.core, true);
-    }
-    const rayBoltThick = Math.max(1, Math.min(5, Math.round(scale)));
-    const rayDiamSize = Math.round((f < 0.5 ? 3 : 2) * Math.min(2.5, Math.max(1, scale)));
-    for (let i = 0; i < 12; i++) {
-      const ang = (i * Math.PI) / 6 + f * 1.25;
-      const dist = Math.round(f * 30 * scale);
-      const ex = Math.round(centerX + Math.cos(ang) * dist);
-      const ey = Math.round(centerY + Math.sin(ang) * dist * 0.75);
-      if (fam === 'lightning' && i % 3 === 0) {
-        this.pixelBolt(centerX, centerY, ex, ey, i + fraction * 6, pal.primary, pal.core, rayBoltThick);
-      } else {
-        this.pixelDiamond(ex, ey, rayDiamSize, pal.primary, pal.core);
-      }
-    }
-    const pScale = Math.min(3.5, Math.max(1, scale));
-    const pwOuter = Math.round(8 * Math.min(3, scale));
-    const pwMid = Math.round(5 * Math.min(3, scale));
-    const pwCore = Math.max(2, Math.round(2 * Math.min(3, scale)));
+    const age = this.settings.reducedMotion ? .38 : fraction;
+    const fx = { x: centerX, y: centerY, theme: impactTheme(elem), grand: devastation || scale >= 3, large: scale >= 1.5 };
+    drawImpact(this.ctx, fx, age);
+    if (secondElement) drawImpact(this.ctx, { ...fx, theme: impactTheme(secondElement) }, age*.78);
+    // Animated splash contacts use event.hits in draw(). Static mode needs all targets at once.
+    if (!this.settings.reducedMotion) return;
     for (const id of targets ?? []) {
       const idx = this.state?.enemies.findIndex(enemy => enemy.id === id) ?? -1;
-      const hitX = positions[idx];
-      if (!hitX) continue;
-      const arrival = this.blastArrival(hitX, centerX);
-      if (fraction < arrival) continue;
-      const pillarH = Math.min(144, Math.round(Math.sin((fraction - arrival) / (1 - arrival) * Math.PI) * 34 * pScale));
-      if (pillarH > 2) {
-        const py = Math.max(0, 146 - pillarH);
-        const drawH = 146 - py;
-        g.fillStyle = pal.secondary;
-        g.fillRect(hitX - pwOuter, py, pwOuter * 2, drawH);
-        g.fillStyle = pal.primary;
-        g.fillRect(hitX - pwMid, py, pwMid * 2, drawH);
-        g.fillStyle = elem === 'blackhole' ? C[0] : pal.core;
-        g.fillRect(hitX - pwCore, py, pwCore * 2, drawH);
-      }
+      const x = positions[idx];
+      if (Number.isFinite(x) && x !== centerX) drawImpact(this.ctx, { x, y: centerY, theme: fx.theme }, age);
     }
   }
 

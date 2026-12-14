@@ -24300,12 +24300,13 @@ const VFXComposer = (() => {
     standardColors.set(key,lut);
     return lut;
   }
-  function recolor(ctx,elements){
+  function recolor(ctx,elements,coverage){
     const image=ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height),data=image.data;
     const lut=standardLut(elements);
     for(let i=0;i<data.length;i+=4){
       if(!data[i+3])continue;
       const r=data[i],g=data[i+1],b=data[i+2];
+      if(coverage)data[i+3]=coverage(data[i+3],(i/4)%image.width);
       // Ward contact uses a neutral lavender accent in the compositional renderer.
       if(Math.abs(r-231)<=1&&Math.abs(g-213)<=1&&Math.abs(b-255)<=1)continue;
       const bin=Math.round(.2126*r+.7152*g+.0722*b)*3;

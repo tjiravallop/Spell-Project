@@ -1,3 +1,4 @@
+import { drawPulse, spellScale, tier } from './spell-presentation.js';
 import { AURA_PROFILES } from './summon-aura-v2.js';
 import { getElementComponents, getFusedElementFromComponents } from './words.js';
 
@@ -141,13 +142,14 @@ export function drawBlastImpact(g, event, x, y, fraction, hits) {
   const start = event.spellVfx === 'blast' ? .43 : 0;
   const age = clamp((fraction - start) / (1 - start));
   const pulse = fade(age, .08, .37);
-  const scale = (event.grand ? 3 : event.large ? 1.8 : 1) * (event.scale === .6 ? .8 : 1);
+  const scale = spellScale(event) * (event.scale === .6 ? .8 : 1);
   const span = hits.reduce((max, hit) => Math.max(max, Math.abs(hit.x - x)), 0);
   const extent = Math.min(155, Math.max(56 * scale, span + 12));
   const radius = 6 + (extent - 6) * ease(age / .82);
   const height = Math.min(13, 3 + radius * .095);
   g.save();
   try {
+    if (fraction >= start) drawPulse(g, x, y-12, tier(event), age/.42, primary.light);
     g.lineJoin = 'round';
     g.lineCap = 'round';
     if (fraction < start) {
@@ -181,14 +183,6 @@ export function drawBlastImpact(g, event, x, y, fraction, hits) {
       }
     }
     rim(g, x, y, radius, height, age, pulse, palettes, true);
-    for (const hit of hits) {
-      if (hit.damage.amount <= 0 || Math.abs(hit.x - x) < 4 || fraction < hit.arrival) continue;
-      const life = fade(fraction - hit.arrival, 0, .20);
-      for (let i = 0; i < 4; i++) {
-        const side = i % 2 ? 1 : -1;
-        materialDebris(g, families[i % (families.length || 1)], hit.x + side*(3+i*2), y - 2 - i*2, side, 1, primary, life*.87);
-      }
-    }
   } finally {
     g.restore();
   }

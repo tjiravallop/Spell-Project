@@ -432,20 +432,6 @@ body.reduced-motion .turn-label{animation:none!important}
 .enemy-floating-pop.pop-status{background:#152833f2;border:1.5px solid var(--ice);color:#ccf2ff}
 
 /* Elemental VFX Burst Overlay on Enemy Cards */
-.enemy-vfx-burst{position:absolute;inset:-4px;border-radius:10px;pointer-events:none;z-index:4;overflow:hidden;animation:vfxBurstFade .56s cubic-bezier(.16,1,.3,1) forwards}
-.enemy-vfx-burst::before,.enemy-vfx-burst::after{content:"";position:absolute;inset:0;pointer-events:none}
-.enemy-vfx-burst.vfx-fire{background:radial-gradient(circle at 50% 45%,#fff4c2cc 0%,#ff8c4288 38%,#b3291900 72%);box-shadow:inset 0 0 18px #ff6e27aa,0 0 24px #ff552266}
-.enemy-vfx-burst.vfx-fire::before{inset:10% 18%;border:2px solid #ffd27a;border-radius:50%;animation:vfxRingExpand .5s ease-out forwards}
-.enemy-vfx-burst.vfx-ice{background:radial-gradient(circle at 50% 45%,#ffffffdd 0%,#7ce6ff88 42%,#1d6b8c00 74%);box-shadow:inset 0 0 20px #8ff0ffaa,0 0 24px #5bc8f566}
-.enemy-vfx-burst.vfx-ice::before{inset:14% 24%;border:2px solid #d4faff;transform:rotate(45deg);animation:vfxDiamondShatter .52s ease-out forwards}
-.enemy-vfx-burst.vfx-lightning{background:linear-gradient(135deg,#fffbe000 25%,#ffe66daa 48%,#ffffffdd 50%,#9b72ff88 54%,#0000 75%);box-shadow:inset 0 0 22px #ffe066aa,0 0 26px #ffd43b77}
-.enemy-vfx-burst.vfx-lightning::before{inset:8% 14%;border:2px dashed #fff5b8;border-radius:50%;animation:vfxRingExpand .46s ease-out forwards}
-.enemy-vfx-burst.vfx-blast{background:radial-gradient(circle at 50% 50%,#fff8d6ee 0%,#ff9233aa 35%,#d9381e66 58%,#0000 78%);box-shadow:inset 0 0 28px #ff7b29cc,0 0 32px #ff521b88}
-.enemy-vfx-burst.vfx-blast::before{inset:4% 8%;border:3px solid #ffe08a;border-radius:50%;animation:vfxRingExpand .54s cubic-bezier(.12,.9,.28,1) forwards}
-.enemy-vfx-burst.vfx-ward{background:radial-gradient(circle at 50% 45%,#f3e5ffaa 0%,#a774e866 48%,#0000 74%);box-shadow:inset 0 0 20px #b98effaa,0 0 22px #9c6ade66}
-.enemy-vfx-burst.vfx-ward::before{inset:8% 16%;border:2px solid #e4c9ff;border-radius:50% 50% 42% 42%;animation:vfxRingExpand .5s ease-out forwards}
-.enemy-vfx-burst.vfx-slash{background:linear-gradient(128deg,#0000 36%,#ff4d4daa 46%,#fff0f0ee 50%,#ff4d4daa 54%,#0000 64%);box-shadow:inset 0 0 18px #ff4d4d88}
-.enemy-vfx-burst.vfx-heal{background:radial-gradient(circle at 50% 55%,#e3ffe6cc 0%,#63d47177 45%,#0000 75%);box-shadow:inset 0 0 18px #7ae582aa}
 
 /* Spell Slots & Player HUD Combat Pulses */
 .spell-slots.cast-elem-fire{box-shadow:0 0 0 2px #ff844b88,0 0 28px #ff622944!important;transition:box-shadow .25s ease}
@@ -467,66 +453,7 @@ body.reduced-motion .turn-label{animation:none!important}
 #shield-status.shield-active-glow{background:#173b40;border-color:#7ef5e8;color:#e6fffc;box-shadow:0 0 14px #5ce6d688;animation:shieldBadgePop .48s cubic-bezier(.18,1.25,.32,1)}
 #shield-status.shield-absorb-flash{background:#23474d;border-color:#fff3b0;color:#fffbe6;box-shadow:0 0 18px #ffd97d99;animation:shieldBadgePop .48s ease-out}
 
-/* #battle-canvas Vibrant Elemental Impact Flashes & Direct Overlay Layer */
 #battle-canvas{border-radius:4px;transition:box-shadow .22s ease,filter .22s ease}
-#battle-canvas.canvas-impact-fire,#battle-canvas.canvas-impact-meteor{animation:canvasImpactFire .52s cubic-bezier(.16,1,.3,1)}
-#battle-canvas.canvas-impact-ice,#battle-canvas.canvas-impact-water{animation:canvasImpactIce .52s cubic-bezier(.16,1,.3,1)}
-#battle-canvas.canvas-impact-lightning{animation:canvasImpactLightning .48s cubic-bezier(.16,1,.3,1)}
-#battle-canvas.canvas-impact-blast,#battle-canvas.canvas-impact-earth,#battle-canvas.canvas-impact-brace{animation:canvasImpactBlast .56s cubic-bezier(.16,1,.3,1)}
-#battle-canvas.canvas-impact-ward,#battle-canvas.canvas-impact-blackhole,#battle-canvas.canvas-impact-death,#battle-canvas.canvas-impact-veil{animation:canvasImpactWard .48s cubic-bezier(.16,1,.3,1)}
-#battle-canvas.canvas-impact-shield,#battle-canvas.canvas-impact-wind{animation:canvasImpactIce .48s cubic-bezier(.16,1,.3,1)}
-#battle-canvas.canvas-impact-heal,#battle-canvas.canvas-impact-grand{animation:canvasImpactHeal .48s cubic-bezier(.16,1,.3,1)}
-body.reduced-motion .canvas-impact-layer{display:none!important}
-
-.canvas-impact-layer{position:absolute;inset:8px;border-radius:4px;pointer-events:none;overflow:hidden;z-index:2}
-.canvas-impact-vignette{position:absolute;inset:0;opacity:0;animation:canvasVignetteFlash .52s cubic-bezier(.16,1,.3,1) forwards}
-.canvas-impact-vignette.elem-fire{background:radial-gradient(circle at 62% 64%,#ff772255 0%,#ff4d002e 48%,#ff6a0066 100%);box-shadow:inset 0 0 36px #ff6a14aa}
-.canvas-impact-vignette.elem-ice{background:radial-gradient(circle at 62% 64%,#29d6ff55 0%,#0088cc2e 48%,#1ec8ff66 100%);box-shadow:inset 0 0 36px #29d6ffaa}
-.canvas-impact-vignette.elem-lightning{background:radial-gradient(circle at 62% 60%,#ffe53b55 0%,#9b5de533 50%,#ffe53b66 100%);box-shadow:inset 0 0 38px #ffe53baa}
-.canvas-impact-vignette.elem-earth{background:radial-gradient(circle at 62% 64%,#e0a84d55 0%,#74481e2e 48%,#c9944c66 100%);box-shadow:inset 0 0 36px #c9944caa}
-.canvas-impact-vignette.elem-water{background:radial-gradient(circle at 62% 64%,#3cb9f555 0%,#14629c2e 48%,#44d0ff66 100%);box-shadow:inset 0 0 36px #3cb9f5aa}
-.canvas-impact-vignette.elem-wind{background:radial-gradient(circle at 62% 64%,#86e3b655 0%,#2d7f6e2e 48%,#94e7ae66 100%);box-shadow:inset 0 0 36px #86e3b6aa}
-.canvas-impact-vignette.elem-blast,.canvas-impact-vignette.elem-meteor{background:radial-gradient(circle at 62% 64%,#ff571966 0%,#d5000038 52%,#ff6d0077 100%);box-shadow:inset 0 0 42px #ff4d14bb}
-.canvas-impact-vignette.elem-ward,.canvas-impact-vignette.elem-veil{background:radial-gradient(circle at 62% 64%,#c77dff4d 0%,#7b2cbf29 52%,#c77dff59 100%);box-shadow:inset 0 0 32px #c77dff99}
-.canvas-impact-vignette.elem-death{background:radial-gradient(circle at 62% 64%,#e679af59 0%,#6722453b 50%,#b8337266 100%);box-shadow:inset 0 0 40px #e679afaa}
-.canvas-impact-vignette.elem-blackhole{background:radial-gradient(circle at 62% 64%,#bd75fa59 0%,#230d3d4a 52%,#7a32c966 100%);box-shadow:inset 0 0 44px #bd75faaa}
-.canvas-impact-vignette.elem-shield{background:radial-gradient(circle at 18% 66%,#5ce6d64d 0%,#0000 68%);box-shadow:inset 0 0 28px #5ce6d688}
-.canvas-impact-vignette.elem-brace{background:radial-gradient(circle at 18% 66%,#f5db874d 0%,#0000 68%);box-shadow:inset 0 0 28px #e0a84d88}
-.canvas-impact-vignette.elem-heal{background:radial-gradient(circle at 18% 66%,#7ae5824d 0%,#0000 68%);box-shadow:inset 0 0 28px #7ae58288}
-.canvas-impact-vignette.elem-grand{background:radial-gradient(circle at 18% 66%,#f5db8759 0%,#8bb7a02e 50%,#0000 72%);box-shadow:inset 0 0 36px #f5db8799}
-
-.canvas-impact-node{position:absolute;left:var(--impact-x,62%);top:var(--impact-y,66%);width:104px;height:104px;--impact-scale:1.25;transform:translate(-50%,-50%) scale(var(--impact-scale));pointer-events:none}
-.canvas-impact-node.is-compact{width:104px;height:104px;--impact-scale:1}
-.canvas-impact-node.is-boosted{width:104px;height:104px;--impact-scale:1.4}
-.canvas-impact-node.is-large{width:104px;height:104px;--impact-scale:2}
-.canvas-impact-node.is-grand{width:104px;height:104px;--impact-scale:5}
-.canvas-impact-node.elem-fire{--imp-core:#fff8dc;--imp-main:#ff7722;--imp-sub:#e63917;--imp-rim:#ffad42}
-.canvas-impact-node.elem-ice{--imp-core:#f2ffff;--imp-main:#29d6ff;--imp-sub:#0077c2;--imp-rim:#a6f4ff}
-.canvas-impact-node.elem-lightning{--imp-core:#ffffff;--imp-main:#ffe53b;--imp-sub:#9b5de5;--imp-rim:#fff59d}
-.canvas-impact-node.elem-earth{--imp-core:#fff2cf;--imp-main:#c9944c;--imp-sub:#6b4725;--imp-rim:#e8c17d}
-.canvas-impact-node.elem-water{--imp-core:#ebffff;--imp-main:#3cb9f5;--imp-sub:#175a94;--imp-rim:#8ee3ff}
-.canvas-impact-node.elem-wind{--imp-core:#f3fff6;--imp-main:#86e3b6;--imp-sub:#2d7f6e;--imp-rim:#c2fae0}
-.canvas-impact-node.elem-blast,.canvas-impact-node.elem-meteor{--imp-core:#fff8dc;--imp-main:#ff5719;--imp-sub:#c62828;--imp-rim:#ffb74d}
-.canvas-impact-node.elem-ward,.canvas-impact-node.elem-veil{--imp-core:#f9eeff;--imp-main:#c77dff;--imp-sub:#7b2cbf;--imp-rim:#e0aaff}
-.canvas-impact-node.elem-death{--imp-core:#fff3fa;--imp-main:#e679af;--imp-sub:#672245;--imp-rim:#ffacca}
-.canvas-impact-node.elem-blackhole{--imp-core:#f8e0ff;--imp-main:#bd75fa;--imp-sub:#46236b;--imp-rim:#d9b1ff}
-.canvas-impact-node.elem-shield{--imp-core:#e8fffc;--imp-main:#48cae4;--imp-sub:#0096c7;--imp-rim:#90e0ef}
-.canvas-impact-node.elem-brace{--imp-core:#fff8dc;--imp-main:#e0a84d;--imp-sub:#74481e;--imp-rim:#f5db87}
-.canvas-impact-node.elem-heal{--imp-core:#f0fff1;--imp-main:#6ede8a;--imp-sub:#2dc653;--imp-rim:#b7efc5}
-.canvas-impact-node.elem-grand{--imp-core:#ffffff;--imp-main:#f5db87;--imp-sub:#53857b;--imp-rim:#fff2b2}
-
-.impact-core-flare{position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle,var(--imp-core) 0%,var(--imp-main) 46%,#0000 74%);filter:drop-shadow(0 0 14px var(--imp-main));animation:impactCoreBurst .48s cubic-bezier(.16,1,.3,1) forwards}
-.impact-shock-ring{position:absolute;inset:18%;border-radius:50%;border:3px solid var(--imp-main);box-shadow:0 0 18px var(--imp-main),inset 0 0 12px var(--imp-rim);animation:impactShockExpand .52s cubic-bezier(.16,1,.3,1) forwards}
-.impact-shock-ring.ring-secondary{inset:28%;border-width:2px;border-color:var(--imp-rim);animation-duration:.6s;animation-delay:.04s}
-.canvas-impact-node.elem-blackhole .impact-shock-ring{animation-name:impactVoidImplode}
-.canvas-impact-node.elem-ice .impact-shock-ring{border-radius:14%;transform:rotate(45deg);animation-name:impactIcePrismExpand}
-.canvas-impact-node.elem-ice .impact-prism-crest{position:absolute;inset:22%;border:2px solid var(--imp-core);transform:rotate(0deg);box-shadow:0 0 16px #29d6ff;animation:impactIceCrestSpin .54s cubic-bezier(.16,1,.3,1) forwards}
-.canvas-impact-node.elem-fire .impact-prism-crest,.canvas-impact-node.elem-blast .impact-prism-crest,.canvas-impact-node.elem-meteor .impact-prism-crest{position:absolute;left:32%;right:32%;bottom:18%;height:68%;border-radius:50% 50% 25% 25%;background:linear-gradient(180deg,var(--imp-core) 0%,var(--imp-main) 48%,var(--imp-sub) 85%,#0000 100%);filter:drop-shadow(0 0 14px var(--imp-main));animation:impactFirePillar .5s cubic-bezier(.16,1,.3,1) forwards}
-.impact-shards{position:absolute;inset:0}
-.impact-shards i{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--imp-core);border:1.5px solid var(--imp-main);box-shadow:0 0 8px var(--imp-main);transform:rotate(var(--ang,0deg)) translateY(-8px) rotate(45deg);animation:impactShardFly .52s cubic-bezier(.16,1,.3,1) forwards}
-.canvas-impact-node.elem-fire .impact-shards i,.canvas-impact-node.elem-blast .impact-shards i,.canvas-impact-node.elem-meteor .impact-shards i{border-radius:50% 50% 50% 0}
-.impact-callout{position:absolute;left:50%;top:8%;transform:translate(-50%,0);white-space:nowrap;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#0e171acc;border:1.5px solid var(--imp-main);color:var(--imp-core);text-shadow:0 1px 4px #000;box-shadow:0 4px 14px #000a,0 0 12px var(--imp-main);animation:impactCalloutPop .58s cubic-bezier(.16,1,.3,1) forwards}
-
 .animation-controls{z-index:3;gap:10px;border:1px solid #2e4549;border-radius:6px;background:#0d1618eb;box-shadow:0 4px 14px #0009;padding:3px 10px}
 .animation-live-status{display:inline-flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .animation-live-status strong{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis}
@@ -540,56 +467,11 @@ body.reduced-motion .canvas-impact-layer{display:none!important}
 .animation-elem-pill.elem-ward{background:#2a183b;border-color:#c77dff;color:#f0d6ff}
 .animation-elem-pill.elem-shield,.animation-elem-pill.elem-heal{background:#12302b;border-color:#5ce6d6;color:#d4fff9}
 
-@keyframes canvasVignetteFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
-@keyframes impactCoreBurst{0%{transform:scale(.35);opacity:1}35%{transform:scale(1.25);opacity:1}100%{transform:scale(1.65);opacity:0}}
-@keyframes impactShockExpand{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.45);opacity:0}}
-@keyframes impactVoidImplode{0%{transform:scale(1.55);opacity:.95}55%{transform:scale(.45);opacity:1}100%{transform:scale(.15);opacity:0}}
-@keyframes impactIcePrismExpand{0%{transform:rotate(45deg) scale(.3);opacity:1}60%{transform:rotate(45deg) scale(1.18);opacity:.92}100%{transform:rotate(45deg) scale(1.42);opacity:0}}
-@keyframes impactIceCrestSpin{0%{transform:rotate(0deg) scale(.35);opacity:1}100%{transform:rotate(60deg) scale(1.38);opacity:0}}
-@keyframes impactFirePillar{0%{transform:scaleY(.25) translateY(18px);opacity:.95}38%{transform:scaleY(1.15) translateY(-6px);opacity:1}100%{transform:scaleY(1.35) translateY(-18px);opacity:0}}
-@keyframes impactShardFly{0%{transform:rotate(var(--ang,0deg)) translateY(-6px) scale(.6);opacity:1}100%{transform:rotate(var(--ang,0deg)) translateY(-56px) scale(1.15);opacity:0}}
-@keyframes impactCalloutPop{0%{opacity:0;transform:translate(-50%,10px) scale(.82)}24%{opacity:1;transform:translate(-50%,-4px) scale(1.06)}82%{opacity:1;transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-16px) scale(.94)}}
-
-@keyframes canvasImpactFire{
-  0%{box-shadow:0 0 0 0 #ff772200;filter:brightness(1) saturate(1)}
-  22%{box-shadow:0 0 0 2px #ff8c3b,0 0 36px #ff6219bb,inset 0 0 28px #ff772288;filter:brightness(1.24) saturate(1.38)}
-  100%{box-shadow:0 0 0 0 #ff772200;filter:brightness(1) saturate(1)}
-}
-@keyframes canvasImpactIce{
-  0%{box-shadow:0 0 0 0 #29d6ff00;filter:brightness(1) saturate(1)}
-  22%{box-shadow:0 0 0 2px #6be5ff,0 0 36px #1ec8ffbb,inset 0 0 28px #29d6ff88;filter:brightness(1.26) saturate(1.42)}
-  100%{box-shadow:0 0 0 0 #29d6ff00;filter:brightness(1) saturate(1)}
-}
-@keyframes canvasImpactLightning{
-  0%{box-shadow:0 0 0 0 #ffe53b00;filter:brightness(1) contrast(1)}
-  18%{box-shadow:0 0 0 2px #fff176,0 0 38px #ffe033bb,0 0 20px #9b5de599;filter:brightness(1.34) contrast(1.14) saturate(1.38)}
-  42%{box-shadow:0 0 0 1px #b388ff,0 0 22px #9b5de588;filter:brightness(1.08)}
-  100%{box-shadow:0 0 0 0 #ffe53b00;filter:brightness(1) contrast(1)}
-}
-@keyframes canvasImpactBlast{
-  0%{box-shadow:0 0 0 0 #ff571900;filter:brightness(1) saturate(1)}
-  20%{box-shadow:0 0 0 3px #ffab40,0 0 44px #ff4d14cc,inset 0 0 30px #ff571988;filter:brightness(1.3) saturate(1.45)}
-  100%{box-shadow:0 0 0 0 #ff571900;filter:brightness(1) saturate(1)}
-}
-@keyframes canvasImpactWard{
-  0%{box-shadow:0 0 0 0 #c77dff00;filter:brightness(1)}
-  24%{box-shadow:0 0 0 2px #e0aaff,0 0 32px #b565f2aa;filter:brightness(1.2) saturate(1.28)}
-  100%{box-shadow:0 0 0 0 #c77dff00;filter:brightness(1)}
-}
-@keyframes canvasImpactHeal{
-  0%{box-shadow:0 0 0 0 #6ede8a00;filter:brightness(1)}
-  24%{box-shadow:0 0 0 2px #80ed99,0 0 30px #57cc9999;filter:brightness(1.18) saturate(1.25)}
-  100%{box-shadow:0 0 0 0 #6ede8a00;filter:brightness(1)}
-}
-
 @keyframes enemyTargetPulse{0%{transform:scale(1)}45%{transform:scale(1.03)}100%{transform:scale(1)}}
 @keyframes enemyHitShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-1.2deg)}40%{transform:translateX(7px) rotate(1.2deg)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
 @keyframes enemyActingLunge{0%{transform:translateY(0) scale(1)}40%{transform:translateY(8px) scale(1.04)}100%{transform:translateY(0) scale(1)}}
 @keyframes hpNumberBump{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes enemyPopFloat{0%{opacity:0;transform:translateX(-50%) translateY(6px) scale(.82)}20%{opacity:1;transform:translateX(-50%) translateY(-4px) scale(1.1)}78%{opacity:1;transform:translateX(-50%) translateY(-10px) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-18px) scale(.95)}}
-@keyframes vfxBurstFade{0%{opacity:0;transform:scale(.82)}24%{opacity:1;transform:scale(1.03)}100%{opacity:0;transform:scale(1.08)}}
-@keyframes vfxRingExpand{0%{transform:scale(.45);opacity:1}100%{transform:scale(1.35);opacity:0}}
-@keyframes vfxDiamondShatter{0%{transform:rotate(45deg) scale(.4);opacity:1}60%{transform:rotate(45deg) scale(1.15);opacity:.9}100%{transform:rotate(45deg) scale(1.35);opacity:0}}
 @keyframes hudShieldPulse{0%{transform:scale(1)}40%{transform:scale(1.015)}100%{transform:scale(1)}}
 @keyframes shieldBadgePop{0%{transform:scale(.88)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
 
@@ -603,14 +485,6 @@ body.reduced-motion .canvas-impact-layer{display:none!important}
 #battle-view.battle-shake-damage{animation:battleViewShakeDamage .42s cubic-bezier(.36,.07,.19,.97) both}
 #battle-view.battle-shake-boss-heavy{animation:battleViewShakeBossHeavy .6s cubic-bezier(.22,.9,.3,1) both}
 #battle-view.battle-shake-boss-ultimate{animation:battleViewShakeBossUltimate .78s cubic-bezier(.2,.95,.28,1) both}
-
-.canvas-impact-vignette.elem-player-hit{background:radial-gradient(circle at 22% 66%,#ff3b3059 0%,#b71c1c38 48%,#ff174477 100%);box-shadow:inset 0 0 44px #ff2a2acc}
-.canvas-impact-vignette.elem-boss-heavy{background:radial-gradient(circle at 26% 64%,#ffab4066 0%,#e639174d 45%,#b71c1c88 100%);box-shadow:inset 0 0 58px #ff5722dd,inset 0 0 24px #ffd166aa}
-.canvas-impact-vignette.elem-boss-ultimate-fire{background:radial-gradient(circle at 24% 66%,#fff8dc77 0%,#ff772255 34%,#b71c1c88 78%,#ff3d00aa 100%);box-shadow:inset 0 0 72px #ff5719ee,inset 0 0 32px #ffd166cc;animation:canvasUltimateFlash .78s cubic-bezier(.16,1,.3,1) forwards}
-.canvas-impact-vignette.elem-boss-ultimate-storm{background:radial-gradient(circle at 24% 62%,#ffffff88 0%,#ffe53b55 32%,#1976d277 72%,#00e5ff99 100%);box-shadow:inset 0 0 72px #ffe53bee,inset 0 0 32px #29d6ffcc;animation:canvasUltimateFlash .78s cubic-bezier(.16,1,.3,1) forwards}
-.canvas-impact-node.elem-boss-ultimate-fire{--imp-core:#fff8dc;--imp-main:#ff5719;--imp-sub:#b71c1c;--imp-rim:#ffad42;width:186px;height:186px;--impact-scale:1}
-.canvas-impact-node.elem-boss-ultimate-storm{--imp-core:#ffffff;--imp-main:#ffe53b;--imp-sub:#29d6ff;--imp-rim:#fff59d;width:186px;height:186px;--impact-scale:1}
-.canvas-impact-node.elem-boss-ultimate-fire .impact-shock-ring,.canvas-impact-node.elem-boss-ultimate-storm .impact-shock-ring{border-width:4px}
 
 @keyframes cameraShakeDamage{
   0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
@@ -671,13 +545,6 @@ body.reduced-motion .canvas-impact-layer{display:none!important}
   60%{transform:translate3d(-4px,-2px,0)}
   74%{transform:translate3d(3px,1.5px,0)}
   88%{transform:translate3d(-1.5px,.5px,0)}
-}
-@keyframes canvasUltimateFlash{
-  0%{opacity:0}
-  12%{opacity:1}
-  26%{opacity:.45}
-  40%{opacity:.95}
-  100%{opacity:0}
 }
 body.reduced-motion .battlefield-wrap,body.reduced-motion #battle-view{animation:none!important;transform:none!important}
 

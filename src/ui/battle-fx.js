@@ -1,4 +1,4 @@
-import { WORDS, elementFamily, ELEMENT_ICONS, ELEMENT_LABELS } from '../words.js';
+import { WORDS, FUSION_COMPONENTS, elementFamily, ELEMENT_ICONS, ELEMENT_LABELS } from '../words.js';
 import { shieldProtection } from '../shields.js';
 import { ETERNITY_PHASE_HP, ETERNITY_FIRST_FORM_HP, eternityHealth, ENEMIES, RELIC_DRAFT_CATALOG, getMaxMana } from '../run.js';
 import { damageLabel, fizzleLabel, getSummonBounds, wardLabel } from '../render.js';
@@ -187,19 +187,11 @@ export function pulsePlayerHud(kind = 'shield') {
 
 const CAST_ELEM_CLASSES = ['cast-elem-fire', 'cast-elem-ice', 'cast-elem-lightning', 'cast-elem-earth', 'cast-elem-water', 'cast-elem-wind', 'cast-elem-shield', 'cast-elem-heal'];
 const CAST_BURST_CLASSES = ['cast-burst-fire', 'cast-burst-ice', 'cast-burst-lightning'];
-const CANVAS_IMPACT_CLASSES = [
-  'canvas-impact-fire', 'canvas-impact-ice', 'canvas-impact-lightning',
-  'canvas-impact-earth', 'canvas-impact-water', 'canvas-impact-wind',
-  'canvas-impact-blast', 'canvas-impact-ward', 'canvas-impact-shield',
-  'canvas-impact-heal', 'canvas-impact-death', 'canvas-impact-meteor',
-  'canvas-impact-blackhole', 'canvas-impact-veil', 'canvas-impact-brace',
-  'canvas-impact-grand',
-];
-const DIRECT_OVERLAY_THEMES = new Set(['death', 'meteor', 'blackhole', 'veil', 'brace', 'grand', 'blast', 'ward', 'shield', 'heal']);
+const DIRECT_IMPACT_THEMES = new Set(['death', 'meteor', 'blackhole', 'veil', 'brace', 'grand', 'blast', 'ward', 'shield', 'heal']);
 
-function resolveOverlayTheme(elem, fallback = 'fire') {
+function resolveImpactTheme(elem, fallback = 'fire') {
   if (!elem) return fallback;
-  if (DIRECT_OVERLAY_THEMES.has(elem)) return elem;
+  if (FUSION_COMPONENTS[elem] || DIRECT_IMPACT_THEMES.has(elem)) return elem;
   return elementFamily(elem);
 }
 
@@ -393,66 +385,23 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     }
   }
 
-  function pulseBossUltimateImpact(bossKind, mode = 'attack', sourceId = 'enemy-0', targetXOverride = null) {
-    const layer = $('canvas-impact-layer');
-    if (!layer || getSettings().reducedMotion) return;
-    const state = getState();
-    const battlefield = getBattlefield();
-    const isStorm = bossKind === 'tempest_archon' || bossKind === 'thunder_drake_emperor' || bossKind === 'abyssal_cthulhu';
-    const themeClass = isStorm ? 'elem-boss-ultimate-storm' : 'elem-boss-ultimate-fire';
-    let impactX = targetXOverride ?? 16;
-    let impactY = 66;
-    if (mode === 'charge') {
-      const enemy = state?.enemies?.find(candidate => candidate.id === sourceId);
-      impactX = enemy ? battlefield.enemyX(enemy) / 3.2 : 70;
-      impactY = 58;
-    }
-    const shards = Array.from({ length: 8 }, (_, idx) => `<i style="--ang:${idx * 45}deg"></i>`).join('');
-    layer.innerHTML = `
-      <span class="canvas-impact-vignette ${themeClass}"></span>
-      <span class="canvas-impact-node ${themeClass}" style="--impact-x:${impactX}%;--impact-y:${impactY}%">
-        <span class="impact-core-flare"></span>
-        <span class="impact-shock-ring"></span>
-        <span class="impact-shock-ring ring-secondary"></span>
-        <span class="impact-shards">${shards}</span>
-      </span>`;
+  function emitImpact(elem, impactX, impactY, { grand = false, large = false, boosted = false } = {}) {
+    if (getSettings().reducedMotion) return;
+    getBattlefield()?.addImpact?.({
+      theme: resolveImpactTheme(elem), x: Math.round(impactX * 3.2), y: Math.round(impactY * 1.8),
+      grand, large, boosted,
+    });
+  }
+
+  function pulseBossUltimateImpact(kind, mode, sourceId, targetX) {
+    const storm = ['tempest_archon', 'thunder_drake_emperor', 'abyssal_cthulhu'].includes(kind);
+    const { x, y } = mode === 'charge' ? enemyImpactCoords(sourceId) : { x: targetX ?? 16, y: 66 };
+    emitImpact(storm ? 'lightning' : 'fire', x, y, { grand: true });
   }
 
   function pulseBattleCanvasImpact() {
-    const layer = $('canvas-impact-layer');
-    const state = getState();
-    const targetId = getTargetId();
-    const enemy = state?.enemies?.find(candidate => candidate.id === targetId);
-    if (!layer || !enemy || getSettings().reducedMotion) return;
-    const x = getBattlefield().enemyX(enemy) / 3.2;
-    const y = ENEMIES[enemy.kind]?.isBoss ? 58 : 66;
-    layer.innerHTML = `<span class="canvas-impact-node elem-fire" style="--impact-x:${x}%;--impact-y:${y}%"><span class="impact-shock-ring"></span></span>`;
-  }
-
-  function pulseElementalOverlay(elem, impactX = 64, impactY = 64, { grand = false, large = false, boosted = false, withVignette = false } = {}) {
-    if (getSettings().reducedMotion) return;
-    const theme = resolveOverlayTheme(elem, 'fire');
-    const canvas = $('battle-canvas');
-    if (canvas) queueFxClassRestart(canvas, CANVAS_IMPACT_CLASSES, `canvas-impact-${theme}`);
-    const layer = $('canvas-impact-layer');
-    if (!layer) return;
-    const isGrand = Boolean(grand);
-    const isLarge = Boolean(!isGrand && large);
-    const isBoosted = Boolean(!isGrand && !isLarge && boosted);
-    const hasSecondaryRing = isGrand || isLarge || isBoosted;
-    const shardCount = isGrand ? 8 : (isLarge || isBoosted) ? 6 : 4;
-    const shards = Array.from({ length: shardCount }, (_, idx) => `<i style="--ang:${Math.round(idx * (360 / shardCount))}deg"></i>`).join('');
-    const sizeClass = isGrand ? 'is-grand' : isLarge ? 'is-large' : isBoosted ? 'is-boosted' : 'is-compact';
-    const hasCrest = theme === 'ice' || theme === 'fire' || theme === 'blast' || theme === 'meteor';
-    layer.innerHTML = `
-      ${withVignette ? `<span class="canvas-impact-vignette elem-${theme}"></span>` : ''}
-      <span class="canvas-impact-node ${sizeClass} elem-${theme}" style="--impact-x:${impactX}%;--impact-y:${impactY}%">
-        <span class="impact-core-flare"></span>
-        <span class="impact-shock-ring"></span>
-        ${hasSecondaryRing ? '<span class="impact-shock-ring ring-secondary"></span>' : ''}
-        ${hasCrest ? '<span class="impact-prism-crest"></span>' : ''}
-        <span class="impact-shards">${shards}</span>
-      </span>`;
+    const { x, y } = enemyImpactCoords(getTargetId());
+    emitImpact('fire', x, y, { boosted: true });
   }
 
   function enemyImpactCoords(enemyId, fallbackX = 64, index = null) {
@@ -550,11 +499,10 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         if (event.element !== 'storm') pulseSpellSlotsElem(event.element ?? 'fire');
         if (!event.blocked && !event.waveFollowup) {
           const { x, y } = enemyImpactCoords(event.target, 64, index);
-          pulseElementalOverlay(event.element ?? 'fire', x, y, {
+          emitImpact(event.element ?? 'fire', x, y, {
             grand: Boolean(event.grand),
             large: Boolean(event.large),
             boosted: Boolean(event.shellBlast),
-            withVignette: Boolean(event.grand),
           });
         }
         if (event.blocked) {
@@ -583,11 +531,10 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       case 'damage': {
         if (event.element === 'death' && event.amount > 0) {
           const { x, y } = enemyImpactCoords(event.target);
-          pulseElementalOverlay('death', x, y, {
+          emitImpact('death', x, y, {
             grand: Boolean(event.grand),
             large: Boolean(event.large),
             boosted: true,
-            withVignette: true,
           });
         }
         if (event.amount > 0) {
@@ -619,24 +566,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         pulseSpellSlotsElem(event.element ?? 'fire');
         const label = event.element === 'blackhole' ? 'หลุมดำยุบ' : event.element === 'meteor' ? 'อุกกาบาตตก' : event.devastation ? 'ทำลายล้าง' : event.radius === 2 ? 'มหาระเบิด' : 'ระเบิด';
         const elements = (event.elements ?? []).map(id => WORDS[id]?.label ?? id).join('+');
-        const targetXs = (event.targets ?? [])
-          .filter(id => state?.enemies?.some(candidate => candidate.id === id))
-          .map(id => enemyImpactCoords(id, 64, index).x);
-        const blastX = event.target === 'player'
-          ? 51 / 3.2
-          : targetXs.length
-            ? targetXs.reduce((sum, val) => sum + val, 0) / targetXs.length
-            : event.slot !== undefined
-              ? battlefield.puddleX(event.slot) / 3.2
-              : 64;
-        const blastTheme = event.element ?? 'blast';
-        const isBoostedBlast = Boolean(event.devastation || event.radius === 2 || blastTheme === 'meteor' || blastTheme === 'blackhole');
-        pulseElementalOverlay(blastTheme, blastX, 64, {
-          grand: Boolean(event.grand),
-          large: Boolean(event.large),
-          boosted: isBoostedBlast,
-          withVignette: Boolean(event.grand || isBoostedBlast),
-        });
+        if (event.target === 'player') emitImpact(event.element ?? 'blast', 51 / 3.2, 64, event);
         for (const id of event.wardedTargets ?? []) spawnEnemyPop(id, 'กันม่าน', 'ward');
         status.textContent = `${[label, elements].filter(Boolean).join(' ')} · ${event.targets?.length ?? 0} เป้า`;
         break;
@@ -663,7 +593,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         triggerEnemyCardFx(event.target, 'enemy-hit-shake');
         spawnEnemyPop(event.target, `ผลึกแตก +${event.amount}`, 'weak');
         const { x, y } = enemyImpactCoords(event.target, 64, index);
-        pulseElementalOverlay(event.element ?? 'lightning', x, y, { boosted: true });
+        emitImpact(event.element ?? 'lightning', x, y, { boosted: true });
         if (event.damage) handleCombatStep(event.damage, index);
         status.textContent = `✨ ทลายผลึกธาตุ! +${event.amount} ดาเมจแท้`;
         break;
@@ -684,7 +614,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       case 'brace':
         status.textContent = `โล่ยืนหยัด · กันเพิ่ม ${event.amount}`;
         pulsePlayerHud('shield');
-        pulseElementalOverlay('brace', 16, 66);
+        emitImpact('brace', 16, 66);
         break;
       case 'shield-delay':
         status.textContent = 'ตั้งหน่วงโล่ · กางต้นเทิร์นถัดไป';
@@ -700,12 +630,11 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
               : event.shieldKind === 'brace'
                 ? 'brace'
                 : event.elements?.[0]
-                  ? resolveOverlayTheme(event.elements[0], 'shield')
+                  ? resolveImpactTheme(event.elements[0], 'shield')
                   : 'shield';
-          pulseElementalOverlay(shieldTheme, 16, 66, {
+          emitImpact(shieldTheme, 16, 66, {
             grand: Boolean(event.grand),
             large: Boolean(event.large),
-            withVignette: Boolean(event.grand),
           });
         }
         status.textContent = event.delayed
@@ -721,10 +650,9 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
           if (event.amount > 0 && event.healKind !== 'bonus') {
             const isGrandHeal = Boolean(event.grand || event.healKind === 'grand' || event.healKind === 'regen');
             const isLargeHeal = Boolean(!isGrandHeal && (event.large || event.healKind === 'large'));
-            pulseElementalOverlay(isGrandHeal ? 'grand' : 'heal', 16, 66, {
+            emitImpact(isGrandHeal ? 'grand' : 'heal', 16, 66, {
               grand: isGrandHeal,
               large: isLargeHeal,
-              withVignette: isGrandHeal,
             });
           }
         } else {
@@ -732,7 +660,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
           triggerEnemyCardFx(event.target, 'enemy-targeted-pulse');
           if (event.amount > 0) {
             const { x, y } = enemyImpactCoords(event.target);
-            pulseElementalOverlay('ward', x, y);
+            emitImpact('ward', x, y);
           }
         }
         const action = event.target !== 'player' ? 'ศัตรูฟื้น' : event.nextTurn ? 'ต้นเทิร์นถัดไปฟื้น' : 'ฟื้น';
@@ -761,8 +689,6 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
       }
       case 'wall-slam': {
         triggerEnemyCardFx(event.target, 'enemy-hit-shake');
-        const { x, y } = enemyImpactCoords(event.target, 64, index);
-        pulseElementalOverlay('earth', x, y);
         spawnEnemyPop(event.target, event.collision ? 'ชนกระแทก!' : 'กระแทกขอบ!', 'status');
         if (event.damage) handleCombatStep(event.damage, index);
         status.textContent = event.collision
@@ -852,7 +778,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
           : (['nether_dread_lord', 'nether_forge_overlord'].includes(sourceKind))
             ? 'death'
             : 'water';
-        pulseElementalOverlay(phaseTheme, 65, 58, { grand: true, withVignette: true });
+        emitImpact(phaseTheme, 65, 58, { grand: true });
         status.textContent = event.label ?? (event.type === 'armory-phase'
           ? `คลังศาสตรานิรันดร์เข้าสู่เฟส ${event.phase}` : 'ร่างจริงของบอสปรากฏตัว!');
         break;
@@ -868,7 +794,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         changeAnimatedPlayerHp(-event.amount);
         triggerCameraScreenShake(event.amount > 0 ? 'boss-heavy' : 'tremor', event.sourceKind ?? 'eternity_overlord');
         triggerEnemyCardFx(event.source, 'enemy-targeted-pulse');
-        pulseElementalOverlay('grand', 16, 66);
+        emitImpact('grand', 16, 66);
         pulsePlayerHud(event.amount > 0 ? 'hit' : 'shield');
         status.textContent = event.amount > 0
           ? `🌌 ม่านดาราจักรสะท้อน · เสีย ${event.amount} HP`
@@ -894,7 +820,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         changeAnimatedPlayerHp(-event.amount);
         triggerCameraScreenShake(event.amount > 0 ? 'boss-heavy' : 'tremor', 'nether_dread_lord');
         triggerEnemyCardFx(event.source, 'enemy-targeted-pulse');
-        pulseElementalOverlay('death', 16, 66);
+        emitImpact('death', 16, 66);
         pulsePlayerHud(event.amount > 0 ? 'hit' : 'shield');
         status.textContent = event.amount > 0
           ? `💀 คำสาปห้ามร่ายซ้ำย้อนศร · เสีย ${event.amount} HP`
@@ -902,7 +828,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         break;
       case 'buff': {
         pulsePlayerHud('shield');
-        pulseElementalOverlay(event.element ?? event.families?.[0] ?? 'fire', 16, 66, {
+        emitImpact(event.element ?? event.families?.[0] ?? 'fire', 16, 66, {
           grand: Boolean(event.grand),
           large: Boolean(event.large),
         });
@@ -978,7 +904,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
         existingCard?.remove();
         syncAnimatedSummonCard('enemy-targeted-pulse');
         pulseSpellSlotsElem(event.element ?? 'shield');
-        pulseElementalOverlay(event.element ?? 'shield', 28, 66, { grand: Boolean(event.isGrand) });
+        emitImpact(event.element ?? 'shield', 28, 66, { grand: Boolean(event.isGrand) });
         const elemName = event.element ? `ธาตุ${ELEMENT_LABELS[event.element] || WORDS[event.element]?.label || event.element}` : '';
         status.textContent = `✨ อัญเชิญ ${animSummon.name}${elemName} (${animSummon.hp} HP) ยืนแนวหน้า`;
         break;
@@ -1077,7 +1003,7 @@ export function createBattleFxController({ getState, getTargetId, getSettings, g
     triggerEnemyCardFx(event.target, 'enemy-targeted-pulse');
     spawnEnemyPop(event.target, label, 'ward');
     const { x, y } = enemyImpactCoords(event.target);
-    pulseElementalOverlay('ward', x, y, { boosted: remaining === 0 });
+    emitImpact('ward', x, y, { boosted: remaining === 0 });
   }
 
   return {

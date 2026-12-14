@@ -1,3 +1,4 @@
+import { drawEruption } from './impact-art.js';
 import { registerAdditionalSpellVfx } from './additional-spell-vfx.js';
 import { AURA_PROFILES } from './summon-aura-v2.js';
 
@@ -134,6 +135,11 @@ export function drawApprovedSpellVfx(ctx, kind, x, y, t, presentation) {
     paint[kind](Math.min(1, Math.max(0, t)), localPresentation);
   } finally {
     ctx.restore();
+  }
+  // Rasterize after restoring the fractional preview transform to avoid seams between pixel rows.
+  if (kind === "meteor" && t >= visuals.meteor.peak && t < 1) {
+    const age = (t - visuals.meteor.peak) / (1 - visuals.meteor.peak);
+    drawEruption(ctx, x, y, age, Math.sqrt(presentation?.power ?? 1));
   }
 }
 

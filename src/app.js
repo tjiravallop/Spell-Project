@@ -1149,7 +1149,6 @@ function playItemAnimation(result) {
 function finishTurn() {
   clearTimeout(animationTimer);
   cancelAnimationFrame(castRafBatch1);
-  if ($('canvas-impact-layer')) $('canvas-impact-layer').innerHTML = '';
   if ($('battlefield-wrap')) $('battlefield-wrap').classList.remove(...CAMERA_SHAKE_CLASSES);
   if ($('battle-view')) $('battle-view').classList.remove(...BATTLE_VIEW_SHAKE_CLASSES);
   if (!pending) {

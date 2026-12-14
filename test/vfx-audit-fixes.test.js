@@ -384,14 +384,12 @@ describe('VFX audit Batch 1-3 regression fixes', () => {
   it('shows block in #shield-status, preserves elementBuffs, centers player-target blastX at 51/3.2, and fixes enemyImpactCoords division', () => {
     const shieldStatus = createFakeElement('div', 'shield-status');
     const animStatus = createFakeElement('div', 'animation-status-text');
-    const overlay = createFakeElement('div', 'canvas-impact-layer');
     const combatNumbers = createFakeElement('div', 'combat-numbers');
     const spellSlots = createFakeElement('div', 'spell-slots');
 
     withFakeGlobals({
       'shield-status': shieldStatus,
       'animation-status-text': animStatus,
-      'canvas-impact-layer': overlay,
       'combat-numbers': combatNumbers,
       'spell-slots': spellSlots,
     }, ({ canvas }) => {
@@ -438,7 +436,7 @@ describe('VFX audit Batch 1-3 regression fixes', () => {
       bf.animate([detonateEv]);
       assert.ok(bf.eventContactDelay(0) > 0, 'detonate must have non-zero contactDelay');
       ctrl.handleCombatStep(detonateEv, 0);
-      assert.match(overlay.innerHTML, /--impact-x:15\.9375%/);
+      assert.equal(bf.impacts.at(-1).x, 51);
 
       // 4. showCombatNumber uses single / 3.2 division (even without snapshots) and honors snapshot push positions
       bf.snapshots = [{ positions: [260, 268] }];

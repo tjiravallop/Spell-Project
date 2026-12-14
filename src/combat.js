@@ -677,13 +677,13 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     return { actual, amount, killed, overkill };
   }
 
-  function applyEarthArmorShred(enemy, amount) {
+  function applyEarthArmorShred(enemy, amount, fusionVfx) {
     if (enemy.hp <= 0 || amount <= 0) return;
     const actual = Math.min(enemy.armor, amount);
     enemy.armor = Math.max(0, enemy.armor - amount);
     enemy.permanentArmorShred = Math.min(10, (enemy.permanentArmorShred ?? 0) + amount);
     if (actual > 0) {
-      events.push({ type: 'armor-shred', target: enemy.id, amount: actual, armor: enemy.armor });
+      events.push({ type: 'armor-shred', target: enemy.id, amount: actual, armor: enemy.armor, ...(fusionVfx ? { fusionVfx } : {}) });
       summary.sequence.push(`ทุบเกราะช่อง ${enemy.slot + 1} ถาวร −${actual} (เหลือ ${enemy.armor})`);
     }
   }
@@ -725,7 +725,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (strippedAny) gearWariWardStripped = true;
   }
 
-  function applyMoisture(enemy, elements) {
+  function applyMoisture(enemy, elements, spread = null) {
     if (elements.includes('hail')) {
       let hailFroze = false;
       if (enemy.wetUntil >= turn) {
@@ -770,6 +770,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
           if (secondaryMistSpreadMode === 'all' || Math.abs(candidate.slot - enemy.slot) === 1) {
             candidate.wetUntil = turn + 1;
             candidate.obscured = true;
+            spread?.push(candidate.id);
           }
         }
       }
@@ -812,6 +813,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
     if (elements.includes('monsoon')) {
       for (const candidate of live()) {
+        if (candidate !== enemy) spread?.push(candidate.id);
         candidate.wetUntil = Math.max(candidate.wetUntil ?? 0, wetExpiry);
       }
     }
@@ -905,7 +907,30 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     }
   }
 
+  // Attach visual provenance without inserting beats into the combat timeline.
+  function markFusionEffects(start, fusion, origin) {
+    if (!fusion || fusion === 'magnet') return;
+    for (let i = start; i < events.length; i++) {
+      const effect = events[i];
+      if (!['damage', 'status', 'armor-shred'].includes(effect.type)) continue;
+      effect.fusionVfx ??= fusion;
+      if (effect.target !== origin) effect.fusionOrigin ??= origin;
+    }
+  }
+
   function hit(enemy, strength, pierce, elements) {
+    const start = events.length;
+    const spread = elements.includes('monsoon') || elements.includes('mist') ? [] : null;
+    resolveHit(enemy, strength, pierce, elements, spread);
+    if (spread?.length) {
+      const direct = events.slice(start).find(e => e.type === 'damage' && e.target === enemy.id);
+      if (direct) direct.fusionSpread = spread;
+    }
+    const fusion = elements.length > 1 && getFusedElementFromComponents(elements[0], elements[1]);
+    markFusionEffects(start, fusion || elements.find(id => FUSED_ELEMENTS[id]), enemy.id);
+  }
+
+  function resolveHit(enemy, strength, pierce, elements, spread) {
     const fusedReaction = elements.length > 1 ? getFusedElementFromComponents(elements[0], elements[1]) : null;
     const effectiveElements = fusedReaction ? [...elements, fusedReaction] : elements;
     const families = effectiveElements.map(elementFamily);
@@ -1212,7 +1237,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       applyEarthArmorShred(enemy, secondaryDispelArmorShred);
     }
     applyBossElementEffects(enemy, elements);
-    applyMoisture(enemy, elements);
+    applyMoisture(enemy, elements, spread);
     if (elements.includes('magma') && secondaryMagmaBurnBonus > 0 && enemy.hp > 0) {
       newBurn.set(enemy.id, (newBurn.get(enemy.id) ?? 0) + secondaryMagmaBurnBonus * fusionBonusMult);
       events.push({ type: 'status', status: 'burn', target: enemy.id });
@@ -1373,10 +1398,10 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
       if (element === 'frostvolt' && neighbor.hp > 0) {
         neighbor.chill += 4 + Math.floor((upgrades.frostvolt ?? 0) / 2);
-        events.push({ type: 'status', status: 'chill', target: neighbor.id });
+        events.push({ type: 'status', status: 'chill', target: neighbor.id, fusionVfx: element });
         if (gear.frostvoltFreezeAdjacent || ((secondaryFrostvoltChainFreezeChilled || gear.frostvoltChainFreezeChilled) && neighborWasChilled)) {
           neighbor.freeze += 1;
-          events.push({ type: 'status', status: 'freeze', target: neighbor.id });
+          events.push({ type: 'status', status: 'freeze', target: neighbor.id, fusionVfx: element });
           onEnemyFrozen(neighbor);
           summary.sequence.push(`ผลึกช็อตชิ่งแช่แข็งช่อง ${neighbor.slot + 1}!`);
         }
@@ -1495,14 +1520,14 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
             }
           }
           if (usesDust && secondaryDustCollideDebuff && blocker.hp > 0) {
-            applyEarthArmorShred(blocker, 1);
+            applyEarthArmorShred(blocker, 1, 'dust');
             blocker.obscured = true;
           }
           if (usesChillgale && secondaryChillgaleCollideFreeze) {
             for (const victim of [enemy, blocker]) {
               if (victim.hp > 0 && victim.chill > 0) {
                 victim.freeze += 1;
-                events.push({ type: 'status', status: 'freeze', target: victim.id });
+                events.push({ type: 'status', status: 'freeze', target: victim.id, fusionVfx: 'chillgale' });
                 onEnemyFrozen(victim);
                 summary.sequence.push(`ไอหนาวชนแช่แข็งช่อง ${victim.slot + 1}!`);
               }
@@ -1544,7 +1569,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
       }
       enemy.slot = slot;
       slidCleanly = true;
-      events.push({ type: 'push', target: enemy.id, slot, ...(direction < 0 ? { pulled: true } : {}) });
+      events.push({ type: 'push', target: enemy.id, slot, ...(FUSED_ELEMENTS[sourceElement] ? { sourceElement } : {}), ...(direction < 0 || sourceElement === 'magnet' ? { pulled: true } : {}) });
     }
     if (ENEMIES[enemy.kind]?.isBoss && enemy.hp > 0 && ((slidCleanly && !collided) || (!slidCleanly && collided && isSpecialEpicWind))) {
       const pushLv = fromPushCard ? (upgrades.push ?? 0) : fromPullCard ? (upgrades.pull ?? 0) : 0;
@@ -2416,6 +2441,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
 
   function applySummonFusion(enemy, unit, fusion, strength, kind = 'strike') {
     if (!enemy || enemy.hp <= 0) return;
+    const effectStart = events.length;
     const parts = getElementComponents(fusion);
     if (parts.includes('fire') && fusion !== 'mist') {
       newBurn.set(enemy.id, (newBurn.get(enemy.id) ?? 0) + 3);
@@ -2471,6 +2497,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
         summonHit(unit, neighbor, Math.ceil(strength / 2), fusion, 2, false, kind);
       }
     }
+    markFusionEffects(effectStart, fusion, enemy.id);
     summary.sequence.push(`ผสานธาตุ ${WORDS[fusion].label}`);
   }
 

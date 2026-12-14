@@ -1,3 +1,4 @@
+import { coverage, drawPulse, envelope, spellScale } from './spell-presentation.js';
 import { createLabShapeArt } from './lab-shape-art.js';
 import { getElementComponents, getFusedElementFromComponents } from './words.js';
 import { prepareSummonAuraV2, drawSummonAuraLayerV2 } from './summon-aura-v2.js';
@@ -38,6 +39,7 @@ function neutralize(ctx, width, height) {
   const rgba = pixels.data;
   for (let i = 0; i < rgba.length; i += 4) {
     if (!rgba[i + 3]) continue;
+    rgba[i+3] = coverage(rgba[i+3], (i/4)%width);
     const luma = Math.round(rgba[i] * .2126 + rgba[i + 1] * .7152 + rgba[i + 2] * .0722);
     rgba[i] = rgba[i + 1] = rgba[i + 2] = luma;
   }
@@ -81,17 +83,19 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
   const element = neutralArt ? 'fire' : fused ?? elements[0] ?? event.element;
   const blend = elements.length > 1 && !fused ? elements : null;
   const list = sweepTargets ?? (back ? [target, back] : [target]);
-  const battleScene = { start, main:target, next:back, list, ts:list,
+  const origin = { x: Math.round(start.x + 8), y: Math.round(start.y) };
+  const battleScene = { start:origin, main:target, next:back, list, ts:list,
     contact: actor => actor.contactX ?? actor.x,
     hitAt: back ? event.backContactFrac ?? .72 : .65,
     frontAt: back ? event.frontContactFrac ?? .45 : null,
     simultaneous: Boolean(sweepTargets),
   };
+  const t = clamp(progress);
+  const beat = envelope(event, t, battleScene.frontAt ?? battleScene.hitAt);
   const options = {
     shape:shapeFor(event), element, power:powerFor(event), palette:'spell', battleScene,
-    reduced:false, settings:{ ...VFX.defaults, size:event.lightPenalty ? .72 : 1 },
+    reduced:false, settings:{ ...VFX.defaults, size:beat.size / spellScale(event) },
   };
-  const t = clamp(progress);
   context.clearRect(0, 0, 320, 180);
   if (blend && !back && !['wave', 'storm'].includes(options.shape)) {
     if (event.form === 'axe') options.settings.size *= .6;
@@ -101,12 +105,21 @@ export function drawBattleShape(ctx, event, start, target, progress, back = null
   }
   if (!(target.ward && !back && !sweepTargets && t >= battleScene.hitAt)) {
     if (neutralArt) neutralize(context, canvas.width, canvas.height);
-    else VFXComposer.recolor(context, blend ?? [element]);
+    else VFXComposer.recolor(context, blend ?? [element], coverage);
   }
   ctx.save();
   try {
     ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha *= beat.opacity;
     ctx.drawImage(canvas, 0, 0);
+    const tint = VFX_DATA.elements[element]?.aura?.light ?? '#ffe5ac';
+    if (t < beat.release) drawPulse(ctx,origin.x,origin.y,beat.rank,t/beat.release,tint,true);
+    for (const actor of list) {
+      const contact = actor === target && back ? battleScene.frontAt : battleScene.hitAt;
+      if (t >= contact && !actor.ward) {
+        drawPulse(ctx, battleScene.contact(actor), actor.y, beat.rank, (t-contact)/.18, tint);
+      }
+    }
   } finally {
     ctx.restore();
   }

@@ -4067,6 +4067,7 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   for (const e of dustState.enemies) { e.hp = e.maxHp = 150; }
   dustState.player.cardUpgrades = { dust: 10 };
   const dustRes = cast(dustState, 'shot dust', 'enemy-0');
+  assert.ok(dustRes.events.some(e => e.type === 'armor-shred' && e.target === 'enemy-1' && e.fusionVfx === 'dust'));
   // enemy-0: (48 - 3 = 45) + 30 collision = 75 -> 75 HP; armor 3->0; obscured; slides 0->1
   // enemy-1: 30 collision -> 120 HP; armor 3->2; obscured
   assert.equal(dustRes.state.enemies[0].slot, 1);
@@ -4097,6 +4098,7 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   const magRes = cast(magState, 'shot magnet', 'enemy-0');
   // enemy-0: 48 (armor pierced by 7) + 38 collision = 86 -> 64 HP; enemy-1 slides 2->1 then collides into slot 0 for 38 -> 112 HP; both armor 3->2 & chill +11
   assert.equal(magRes.state.enemies[1].slot, 1);
+  assert.ok(magRes.events.some(e => e.type === 'push' && e.sourceElement === 'magnet' && e.pulled));
   assert.equal(magRes.summary.enemyHp['enemy-0'], 64);
   assert.equal(magRes.summary.enemyHp['enemy-1'], 112);
   assert.equal(magRes.state.enemies[0].armor, 2);
@@ -4113,6 +4115,7 @@ test('Batch 4 first 10 Epic Fusion cards: tailored main scaling and +7/+9/+10 se
   mistState.enemies[0].wetUntil = 5;
   mistState.player.cardUpgrades = { mist: 10 };
   const mistRes = cast(mistState, 'shot mist', 'enemy-0');
+  assert.deepEqual(mistRes.events.find(e => e.type === 'damage').fusionSpread, ['enemy-1', 'enemy-2']);
   // 48 + 15 true scald = 63 dmg; burn 10; chill 11; ALL enemies wet & obscured; +12 sec shield
   assert.equal(mistRes.summary.damage, 63);
   assert.equal(mistRes.state.enemies[0].burn, 10);
@@ -4221,6 +4224,7 @@ test('Batch 5 (Cards 41–53: remaining Epic & all Legendary) upgrade scaling an
   cgState.enemies[1].chill = 3;
   cgState.player.cardUpgrades = { chillgale: 10 };
   const cgRes = cast(cgState, 'shot chillgale', 'enemy-0');
+  assert.equal(cgRes.events.filter(e => e.status === 'freeze' && e.fusionVfx === 'chillgale').length, 2);
   assert.equal(cgRes.state.enemies[0].slot, 1);
   assert.equal(cgRes.summary.enemyHp['enemy-0'], 200 - 48 - 28);
   assert.equal(cgRes.summary.enemyHp['enemy-1'], 200 - 28);

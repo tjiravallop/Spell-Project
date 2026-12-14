@@ -463,7 +463,6 @@ body.reduced-motion .combat-number { animation-name: combat-number-fade; filter:
 .battlefield-wrap .tutorial .icon { width: 15px; height: 15px; }
 .battlefield-wrap .tutorial .text-button { min-width: 34px; min-height: 36px; padding: 0; flex: none; font-size: 20px; }
 #battle-view:has(.animation-controls:not([hidden])) .tutorial { visibility: hidden; }
-#battle-view .canvas-impact-node { width: 64px; height: 64px; }
 
 .combat-command {
   display: grid;
