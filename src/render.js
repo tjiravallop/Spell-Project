@@ -2648,11 +2648,12 @@ export class Battlefield {
           const actor = payload.target ?? cue.target;
           const idx = this.state.enemies.findIndex(e => e.id === actor);
           const guard = cue.type === 'shield' && cue.secondary;
-          if (idx < 0 && !guard) continue;
+          const playerTarget = actor === 'player';
+          if (idx < 0 && !guard && !playerTarget) continue;
           const key = id + '/' + actor;
           if (seen.has(key)) continue;
           seen.add(key);
-          const point = guard ? { x: 51, y: 122 } : this.impactPoint(this.state.enemies[idx], positions[idx]);
+          const point = guard || playerTarget ? { x: 51, y: 122 } : this.impactPoint(this.state.enemies[idx], positions[idx]);
           const src = this.state.enemies.findIndex(e => e.id === (payload.fusionOrigin ?? cue.source));
           const origin = src < 0 ? null : this.impactPoint(this.state.enemies[src], positions[src]);
           drawFusionEffect(g, id, point, age, origin);

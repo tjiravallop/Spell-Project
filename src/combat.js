@@ -912,7 +912,7 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (!fusion || fusion === 'magnet') return;
     for (let i = start; i < events.length; i++) {
       const effect = events[i];
-      if (!['damage', 'status', 'armor-shred'].includes(effect.type)) continue;
+      if (!['damage', 'status', 'armor-shred', 'shield', 'heal'].includes(effect.type)) continue;
       effect.fusionVfx ??= fusion;
       if (effect.target !== origin) effect.fusionOrigin ??= origin;
     }
@@ -2441,6 +2441,8 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
 
   function applySummonFusion(enemy, unit, fusion, strength, kind = 'strike') {
     if (!enemy || enemy.hp <= 0) return;
+    const impact = [...events].reverse().find(event => event.type === 'damage' && event.target === enemy.id && event.summonImpact);
+    if (impact) impact.fusionVfx = fusion;
     const effectStart = events.length;
     const parts = getElementComponents(fusion);
     if (parts.includes('fire') && fusion !== 'mist') {
@@ -2478,7 +2480,9 @@ export function simulateTurn(original, spellInput, targetId, secondTargetId = ta
     if (enemy.freeze === 0 || fusion !== 'hail') {
       const before = live().map(target => ({ target, wetUntil: target.wetUntil ?? 0, chill: target.chill ?? 0 }));
       const start = events.length;
-      applyMoisture(enemy, [fusion]);
+      const spread = fusion === 'mist' || fusion === 'monsoon' ? [] : null;
+      applyMoisture(enemy, [fusion], spread);
+      if (spread?.length && impact) impact.fusionSpread = spread;
       const announced = events.slice(start).filter(event => event.type === 'status');
       for (const event of announced) event.source = 'summon';
       for (const { target, wetUntil, chill } of before) {
