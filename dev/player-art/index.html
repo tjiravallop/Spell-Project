@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8">
+<title>Spell Foundry · Battle sprites</title>
+<p>Compile the five picker portraits and cloth masks. Save the result in src/art/ and check the rig landmarks if any silhouette changed.</p>
+<button>Export player-sprites.js</button>
+<script type="module">
+import {compile} from './compile.js';
+document.querySelector('button').onclick = async () => {
+  const link = document.createElement('a');
+  link.download = 'player-sprites.js';
+  link.href = URL.createObjectURL(new Blob([await compile()],{type:'text/javascript'}));
+  link.click();
+};
+</script>

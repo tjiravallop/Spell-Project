@@ -116,7 +116,7 @@ const body = { width:22, height:36, rows:Array.from({length:36},(_,y) => [[0,...
   y<2?[8,14]:y<9?[6,16]:y<12?[7,15]:y<16?[4,18]:y<21?[3,21]:y<30?[4,18]:[2,19]
 )]]) };
 
-export function drawBattleShield(ctx, x, baseline, protection, { cast, progress, hit, now, reducedMotion }) {
+export function drawBattleShield(ctx, x, baseline, protection, { cast, progress, hit, now, reducedMotion, tallCaster = false }) {
   const layerEffects = Array.from({ length: protection.layers ?? 0 }, (_, i) => protection.layerEffects?.[i] ?? [protection.element]);
   if (!protection.layers || protection.shieldKind === 'guard' || protection.shieldKind === 'brace'
     || protection.element === 'brace' || layerEffects.some(effects => effects.includes('brace'))) {
@@ -147,8 +147,8 @@ export function drawBattleShield(ctx, x, baseline, protection, { cast, progress,
         const isGrand = Boolean(detail ? detail.grand : protection.grand);
         const isLarge = Boolean(detail ? detail.large : protection.large);
         const veilScale = isGrand ? 2.2 : isLarge ? 1.5 : 1;
-        const width = Math.min(maxRx * 2, Math.round(38 * veilScale) + order * 6);
-        const height = Math.min(baseline - minTop, Math.round(38 * veilScale) + order * 5);
+        const width = Math.min(maxRx * 2, Math.round((tallCaster ? 52 : 38) * veilScale) + order * 6);
+        const height = Math.min(baseline - minTop, Math.round((tallCaster ? 57 : 38) * veilScale) + order * 5);
         drawBattleWard(ctx, x, baseline - height, width, baseline, false);
       });
     } finally {
@@ -165,7 +165,7 @@ export function drawBattleShield(ctx, x, baseline, protection, { cast, progress,
   const size = protection.grand ? 3 : protection.large ? 1.8 : 1;
   const phase = reducedMotion ? .5 : now / 2400;
   const open = cast && !reducedMotion ? 1 - (1 - clamp(progress / .35)) ** 3 : 1;
-  const opacity = open * (hit && !reducedMotion ? 1 : .83);
+  const opacity = open * (hit && !reducedMotion ? 1 : tallCaster ? .62 : .83);
   const rows = elementalLayers.map(({ effects }) => {
     const [a,b] = effects.map(id => id === 'blast' ? 'fire' : id === 'akki-blast' ? 'akki' : id);
     const fusion = a && b ? getFusedElementFromComponents(a,b) : null;
@@ -177,8 +177,8 @@ export function drawBattleShield(ctx, x, baseline, protection, { cast, progress,
   try {
     const visibleCount = Math.min(rows.length, 4);
     const layerPad = Math.max(0, visibleCount - 1) * 2;
-    const width = Math.min(maxRx - layerPad, 23 * size * (.76 + .24 * open));
-    const height = Math.min(maxRy - layerPad, 26 * size * (.76 + .24 * open));
+    const width = Math.min(maxRx - layerPad, (tallCaster ? 28 : 23) * size * (.76 + .24 * open));
+    const height = Math.min(maxRy - layerPad, (tallCaster ? 32 : 26) * size * (.76 + .24 * open));
     const maxLayerRy = height + layerPad;
     const center = Math.max(minTop + maxLayerRy, Math.min(maxBottom - maxLayerRy, baseline - Math.min(height * .79, 56)));
     // Summon aura clips its left edge for summons. Shift the input anchor to keep both of the player's flanks.

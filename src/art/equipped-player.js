@@ -1,14 +1,7 @@
 import { brush, ink, stamp, trim, weaponHead } from './gear-pixels.js';
 
-export function wearArmor(grid, armor, lean, cloth) {
+export function wearArmor(put, armor, cloth) {
   const { base:b, accent:a, shape } = armor;
-  // Only the layers below the head inherit the garment's dye.
-  for (const row of grid) {
-    for (let i=0; i<row.length; i++) {
-      const key = row[i];
-      if (key?.length === 2 && key[0] === 's') row[i] = b[Number(key[1])];
-    }
-  }
   const pixels = [];
   const { line:l, gem, oval } = brush((color,x,y) => pixels.push([color,x,y]));
   const wing = ['wing','angel','phoenix','dragon','bat','demon'].includes(shape);
@@ -53,7 +46,7 @@ export function wearArmor(grid, armor, lean, cloth) {
   if (shape==='tunic') l(a[2],11,21,14,23,18,21);
   else gem(a,14,21,shape==='void'?3:2);
   // Keep the arm and head in front of the mantle.
-  stamp(pixels,(color,x,y) => { grid[y][x+lean]=color; });
+  stamp(pixels, put);
 }
 
 export function holdWeapon(put, weapon, tx, ty, bx, by) {
@@ -73,24 +66,27 @@ export function holdWeapon(put, weapon, tx, ty, bx, by) {
   stamp(weaponHead(weapon),(c,x,y)=>put(c,x+tx-6,y+ty-11));
 }
 
-export function wearAccessory(put, accessory, gripX, gripY, head) {
+export function wearAccessory(put, accessory, { head, wrist, belt }) {
   const { base:b, accent:a, shape, id } = accessory;
-  const { line:l, oval, gem } = brush(put);
+  const onWrist = /^(ring|bangle|bracelet)_/.test(id);
+  const [dx,dy] = shape === 'crown' ? head : onWrist ? wrist : belt;
+  const [x0,y0] = shape === 'crown' ? [21,7] : onWrist ? [0,0] : [10,29];
+  const { line:l, oval, gem, dot } = brush((c,x,y)=>put(c,x+dx-x0,y+dy-y0));
   if (shape === 'crown') {
     for (let i=0; i<3; i++) {
-      const x=16+i*5, y=7+head;
+      const x=16+i*5, y=7;
       l(ink,x-2,y,x,y-4,x+2,y);
       l(b[3],x-1,y,x,y-3,x+1,y);
     }
-    l(b[2],14,8+head,28,8+head);
-    gem(a,21,7+head);
-  } else if (/^(ring|bangle|bracelet)_/.test(id)) {
-    const x=gripX-1,y=gripY;
+    l(b[2],14,8,28,8);
+    gem(a,21,7);
+  } else if (onWrist) {
+    const x=0,y=0;
     oval(ink,x,y,2,3); oval(b[2],x,y,1,3);
     if (shape==='band' || shape==='knot') l(b[4],x-2,y-2,x-2,y+2);
     gem(a,x,y-1,2);
     if (shape==='twins') gem(a,x,y+2,1);
-    if (shape==='eye' || shape==='void') put(ink,x,y-1);
+    if (shape==='eye' || shape==='void') dot(ink,x,y-1);
   } else {
     l(trim[1],14,24,12,28,9,29);
     oval(ink,10,29,3,4); oval(b[2],10,29,2,3);

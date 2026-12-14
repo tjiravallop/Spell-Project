@@ -1192,6 +1192,7 @@ export class Battlefield {
         pose, time: timeMs, progress, reducedMotion: Boolean(this.settings.reducedMotion), scale: 1,
         appearance: scene?.player?.appearance,
         equippedGear: scene?.player?.equippedGear,
+        castLight: ELEMENT_IMPACT[hitElement]?.rim,
       });
       if (playerPose !== false) return playerPose;
     }
@@ -2061,14 +2062,25 @@ export class Battlefield {
     const buffTurn = this.state?.turn ?? 0;
     const isCastingEvent = ['projectile', 'shield', 'shield-delay', 'heal', 'blast', 'fizzle', 'blackhole-open', 'timestop', 'ascension', 'summon', 'summon_invoke'].includes(event?.type)
       || (event?.type === 'damage' && event.element === 'death');
-    const playerPose = isCastingEvent || event?.castGlyph ? 'cast' : event?.type === 'attack' && impact && event.amount > 0 ? 'hurt' : this.state?.player.hp === 0 ? 'dead' : 'idle';
+    const playerHit = event?.type === 'attack' && impact && event.amount > 0;
+    const defending = event?.type === 'brace' || (event?.type === 'shield' && event.shieldKind === 'guard')
+      || (event?.type === 'attack' && impact && event.playerAbsorbed > 0);
+    const playerPose = event?.type === 'fall' ? 'fall' : playerHit ? 'hurt' : defending ? 'guard'
+      : event?.type === 'heal' && event.target !== 'player' ? 'idle'
+      : isCastingEvent || event?.castGlyph ? 'cast' : this.state?.player.hp === 0 ? 'dead' : 'idle';
+    // Recoil begins at contact. Before this, most of the hurt sequence ran
+    // while the projectile was still travelling and was never visible.
+    const playerProgress = event?.type === 'attack' && impact
+      ? Math.max(0, (animationTime - contactDelay) / Math.max(1, segment - contactDelay))
+      : playerPose === 'cast' && event?.type === 'projectile'
+        ? (progress < .3 ? progress * 1.5 : .45 + (progress - .3) * .55 / .7) : progress;
     g.fillStyle = C[0]; g.fillRect(38, 146, 27, 3);
-    if (!castGlyph && !labShape && isCastingEvent && event.type !== 'fizzle' && !this.settings.reducedMotion) {
+    if (!castGlyph && !labShape && playerPose === 'cast' && isCastingEvent && event.type !== 'fizzle' && !this.settings.reducedMotion) {
       const castColor = elementColor[event?.element] ?? (event?.type === 'heal' ? C[26] : event?.type === 'shield' ? C[27] : C[31]);
       this.drawCasterAura(now, castColor, progress);
     }
     const playerX = 51 + (!this.summonVisuals?.playerArtV2 && playerPose === 'hurt' && !this.settings.reducedMotion && frame % 2 ? -2 : 0);
-    this.sprite('wizard', playerX, 147, frame, playerPose, null, progress, false, null, now);
+    this.sprite('wizard', playerX, 147, frame, playerPose, event?.element ?? event?.castGlyph?.elements?.[0], playerProgress, false, null, now);
 
     if (event?.castGlyph && !this.settings.reducedMotion) {
       drawCastGlyph(g, event.castGlyph, playerX, 146, progress);
@@ -2107,6 +2119,7 @@ export class Battlefield {
       const shieldBroke = shieldHit && protection.layers > (event.protection?.layers ?? 0);
       const labShield = drawBattleShield(g, 51, 146, { ...protection, shieldKind: shieldOpts.shieldKind }, {
         cast: shieldCasting, hit: shieldHit, progress, now, reducedMotion: this.settings.reducedMotion,
+        tallCaster: this.summonVisuals?.playerArtV2,
       });
       if (!labShield) {
         const outerLayers = Math.max(protection.layers - 1, front?.[1] ? 1 : 0);
@@ -2119,8 +2132,8 @@ export class Battlefield {
         const shieldImpact = shieldHit && protection.layers > 0 && event.type === 'attack' && !this.settings.reducedMotion
           && drawCombatSprite(g, combatSpriteSheets.shieldBlock, Math.max(0, (progress - 0.62) / 0.38) * (shieldBroke ? 1 : 0.40), 51, 146, 0.76 * shieldScale);
         if (!shieldImpact || !shieldBroke) {
-          const baseDomeW = shieldOpts.shieldKind === 'guard' ? 34 : 42;
-          const baseDomeH = shieldOpts.shieldKind === 'guard' ? 38 : 45;
+          const baseDomeW = this.summonVisuals?.playerArtV2 ? 52 : shieldOpts.shieldKind === 'guard' ? 34 : 42;
+          const baseDomeH = this.summonVisuals?.playerArtV2 ? 57 : shieldOpts.shieldKind === 'guard' ? 38 : 45;
           const domeW = Math.round(baseDomeW * shieldScale);
           const domeTop = 148 - Math.round(baseDomeH * shieldScale);
           const domeColor = elementColor[primaryElem]
